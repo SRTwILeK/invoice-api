@@ -7,9 +7,35 @@ Official, free and open-source developer resources for the **EasyInvoice public 
 - **API Explorer**: a local, browser-based graphical tool for exploring and testing the EasyInvoice API.
 - **API Test Runner**: an automated test runner for EasyInvoice API integrations, usable from the command line and from the Explorer.
 
-> **Status: early development.** Milestone API-DEV-M00 (initialization) is complete; API-DEV-M01 (public
-> documentation and contract) is in progress. No tool is usable yet. The roadmap is in [docs/roadmap.md](docs/roadmap.md). The current state of the
-> EasyInvoice API itself is in [docs/api-status.md](docs/api-status.md).
+> **Status: early development.** Milestone API-DEV-M01 (public documentation and contract) is complete. The
+> documentation, the OpenAPI specifications and the examples are here; the API Explorer and the Test Runner are not
+> usable yet. The EasyInvoice API itself currently implements `GET /me` and `GET /capabilities`; everything else is
+> planned ([API status](docs/api-status.md)).
+
+## Documentation
+
+**Start with [Getting started](docs/getting-started.md).** The full index is [docs/README.md](docs/README.md).
+
+| Topic | |
+| --- | --- |
+| First steps | [Getting started](docs/getting-started.md) · [Authentication](docs/authentication.md) · [API key management](docs/api-keys.md) · [DEMO and PROD](docs/environments.md) |
+| Using the API | [Permissions and scopes](docs/permissions.md) · [Capabilities](docs/capabilities.md) · [Error handling](docs/errors.md) · [Rate limiting](docs/rate-limits.md) · [Pagination and filtering](docs/pagination.md) |
+| Reliable integrations | [Idempotency](docs/idempotency.md) · [External references](docs/external-references.md) · [Asynchronous operations](docs/operations.md) |
+| Workflows (planned) | [Invoices](docs/workflows/invoices.md) · [Fiscalization and eRačun](docs/workflows/fiscalization-and-eracun.md) |
+| Reference | [Endpoint reference](docs/reference.md) · [API versioning](docs/versioning.md) · [API changelog](docs/api-changelog.md) · [API status](docs/api-status.md) |
+| Code | [Examples: cURL, PHP, Python, JavaScript](examples/README.md) |
+
+## OpenAPI specification
+
+| File | Contents |
+| --- | --- |
+| [openapi/openapi.yaml](openapi/openapi.yaml) · [.json](openapi/openapi.json) | **release**: the implemented operations only |
+| [openapi/openapi-preview.yaml](openapi/openapi-preview.yaml) · [.json](openapi/openapi-preview.json) | **preview**: implemented and planned operations, marked by `x-status` |
+| [openapi/manifest.json](openapi/manifest.json) | contract revision, release status, operation lists, checksums |
+
+The files are generated from the authoritative API contract by one export run and are never edited by hand
+([publication rules](docs/publication.md)). Current release status: **released** (contract revision 2026-12-16). Released means published as the public
+contract, not deployed or enabled on a server: see [versioning](docs/versioning.md#planned-implemented-released-available).
 
 ## What this repository is and is not
 
@@ -34,20 +60,31 @@ EasyInvoice has two explicit, fully separated environments:
 
 A key is bound to one environment; it cannot be used in the other.
 
-## Planned layout
+## Repository layout
 
 ```text
-openapi/          release and preview OpenAPI specifications (YAML and JSON) and their manifest
+openapi/          release and preview OpenAPI specifications (YAML and JSON) and their manifest (generated)
 docs/             developer documentation and project documents
-packages/core     the shared API Core (transport, authentication, environments, validation, redaction)
-packages/explorer the API Explorer (local server and browser UI)
-packages/test-runner  the API Test Runner (CLI)
 examples/         synthetic integration examples (cURL, PHP, Python, JavaScript)
-tests/            unit, contract and suite tests
+scripts/          contract export, verification, content and link checks, reference generator
+tests/            tests and synthetic fixtures
 tasks/            milestone task documents
 ```
 
-Folders appear when the milestone that needs them starts; see [docs/architecture.md](docs/architecture.md).
+The Core, the Explorer and the Test Runner (`packages/`) arrive with their milestones; see
+[docs/architecture.md](docs/architecture.md).
+
+## Development
+
+Node.js 22.18 or newer.
+
+```sh
+npm ci
+npm run check            # type check, tests, contract verification, content scan, link check, reference check
+```
+
+Details, including the contract export (which needs read access to the private backend contract), are in
+[CONTRIBUTING.md](CONTRIBUTING.md) and [docs/publication.md](docs/publication.md).
 
 ## Project documents
 
@@ -62,8 +99,13 @@ Folders appear when the milestone that needs them starts; see [docs/architecture
 
 ## License
 
-- Developer tools, source code and examples: [MIT](LICENSE).
-- Public documentation (`docs/` and other prose documentation): [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
-- The licence of the published OpenAPI specification files is not decided yet (see [docs/roadmap.md](docs/roadmap.md), API-DEV-M01). Until it is, no OpenAPI specification is published in this repository.
+| Part | Licence |
+| --- | --- |
+| Developer tools and source code (API Explorer, Test Runner, shared Core, scripts) | [MIT](LICENSE) |
+| OpenAPI specification (`openapi/`) | [MIT](LICENSE) |
+| Integration examples (`examples/`) | [MIT](LICENSE) |
+| Developer documentation (`docs/` and other prose documentation) | [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/) |
+
+The EasyInvoice application and server are proprietary and not part of this repository (decision D08).
 
 © 2026 KRK TODAY d.o.o. "EasyInvoice" is a product name of KRK TODAY d.o.o.; the licences above do not grant trademark rights.

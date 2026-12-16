@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many requests for this key. Retry after the given number of seconds.",
+    "request_id": "req_0example0000000000000003",
+    "retry_after": 12
+  }
+}

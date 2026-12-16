@@ -51,31 +51,62 @@ Output: `openapi/` in this repository.
 | --- | --- |
 | `openapi/openapi.yaml`, `openapi/openapi.json` | **release** specification: only released operations, only the schemas they reach |
 | `openapi/openapi-preview.yaml`, `openapi/openapi-preview.json` | **preview** specification: released and planned operations, each with its `x-status` |
-| `openapi/manifest.json` | source revision and contract version, generation time, export tool version, the operation lists of both specifications, file checksums |
+| `openapi/manifest.json` | API version, contract revision and source checksum, release status, licences, documentation URL, export tool version, counts per specification, every operation with its lifecycle state, file checksums |
 
 Rules:
 
 1. **One run, one source.** All five files come from one run over one source revision. Neither specification is
    ever maintained on its own (decision D04).
-2. **Repeatable.** The same source revision gives byte-identical output (stable key order, no timestamps except in
-   the manifest).
-3. **Release selection.** The release specification contains the operations that the contract marks
-   `x-status: available` (the default rule; to be confirmed by the owner in M01). It never contains a planned
-   operation. Schemas, parameters and responses that only planned operations use are removed from it.
-4. **Filtering.** Every description and extension value is checked against the publication rules above.
-   Internal references (internal class names, internal document paths, internal decision IDs, migration numbers,
-   notes about internal tasks) are removed or rewritten. The export **fails** when it finds content it cannot
-   classify, rather than publishing it.
+2. **Repeatable.** The same source revision and configuration give byte-identical output: the source's key order is
+   kept, and there is no timestamp and no private commit id anywhere, not even in the manifest (decision P05).
+3. **Release selection** (decision D09). The release specification contains exactly the operations that the contract
+   marks `x-status: available`. It never contains a planned operation. Path items left without operations, and the
+   schemas, parameters, responses and tags that only planned operations use, are removed from it.
+4. **Filtering** (decisions D10, P04). Every `description` and `summary` is either replaced by a reviewed public
+   rewrite from `scripts/contract/public-text.json`, or must be free of internal content (internal class and
+   function names, internal document paths, internal decision, audit, project and milestone identifiers, migration
+   numbers, credentials, absolute paths). Every other string and key of the output is checked against the same
+   patterns. Every vendor extension must be listed as public or as removed. The export **fails** on anything it
+   cannot classify, rather than publishing it. Free text that describes internal implementation in plain words is
+   caught by review: new rewrite rules are part of the reviewed diff.
 5. **Validation.** Both specifications must pass an OpenAPI 3.1 validator, and every `$ref` must resolve, before
    files are written.
 6. **Review.** The diff of `openapi/` is reviewed like any other change before it is committed.
 7. **No contract changes here.** If the export reveals a contract defect, it is reported to the backend project;
    the export is not patched to hide it.
-8. **Licence.** The licence of the published specification files is decided by the owner before the first export
-   is committed (the backend contract currently states a proprietary licence; it is never changed by this project).
+8. **Licence** (decision D08). Both specifications are published under MIT (`info.license`); the documentation's
+   CC BY 4.0 licence is named in `info.description`, `externalDocs` and the manifest. The source contract's own licence
+   statement is not changed by this project.
+9. **Source revision.** The export refuses a source file with uncommitted changes, or one that differs from its
+   committed version, unless `--allow-uncommitted` is given for a local trial. Git is used read-only.
 
 Milestone API-DEV-M01 implements the export as a simple, repeatable script. Milestone M07 automates it
 (change detection, CI checks); it does not replace it.
+
+### Running the export
+
+Requires the backend repository as a sibling checkout (read access only) and Node.js 22.18 or newer.
+
+```sh
+npm ci
+npm run export:contract                        # reads ../invoice/docs/api/openapi.yaml, writes openapi/
+npm run export:contract -- --source <path>     # another location of the contract
+npm run export:contract -- --check             # prove the committed openapi/ matches the source
+npm run docs:reference                         # regenerate docs/reference.md from openapi/
+npm run check                                  # everything CI runs
+```
+
+The settings are in `scripts/contract/publication.config.json` (documentation URL, licences, release status,
+public and removed extensions, summaries) and the public text rules in `scripts/contract/public-text.json`. When the
+export stops on a text, it prints the JSON Pointer and the source text's SHA-256: write a public rewrite (or confirm
+that the text is public and remove the internal part in the backend), add the rule, and review the diff.
+
+### Checks without the private repository
+
+Public CI cannot read the backend, so it cannot repeat the export. `npm run verify:contract` checks the committed
+files instead: both specifications are valid OpenAPI 3.1, every `$ref` resolves, YAML and JSON are identical for
+YAML 1.1 and 1.2 readers, the release has no planned operation, no removed extension or internal content is present,
+the licence is right, and the manifest's counts, operation lists and checksums match the files.
 
 ## Vendor extensions
 
@@ -92,12 +123,13 @@ The export keeps the API-relevant vendor extensions of the contract:
 | `x-access-models` | operation | access models allowed to call the operation |
 | `x-scope` | response property | scope without which the property is omitted from the reply |
 
-Extensions that only make sense inside the backend project (for example its internal milestone numbers, deferred
-route notes, or internal registries) are evaluated in M01 and either removed or rewritten into a public form.
+Removed by the export (decision D10), with their whole value: `x-milestone` (internal milestone numbers),
+`x-deferred-routes` (internal planning notes), `x-unrouted-scopes` (an internal registry note). Any other extension
+stops the export until it is classified in `scripts/contract/publication.config.json`.
 
 ## Checks before every commit
 
-From M01 on, a script and CI run these checks; until then they are done by hand:
+`npm run check:content` and CI run these checks on every file Git would commit:
 
 - no credential-shaped strings (`inv_demo_…` / `inv_prod_…` with a real-looking secret, private keys, tokens)
 - no absolute local paths, no internal host names

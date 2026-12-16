@@ -1,0 +1,568 @@
+{
+  "manifestVersion": 1,
+  "title": "EasyInvoice public REST API",
+  "api": {
+    "version": "v1",
+    "contractRevision": "2026-12-16",
+    "sourceSha256": "80798a694e3347250323873b06560010aae8de80f937debd84788991482a5a0c"
+  },
+  "release": {
+    "status": "released",
+    "statusNote": "The release specification is released by the owner as the public contract. This does not mean that its operations are deployed or enabled on any server: only a server's GET /capabilities says that."
+  },
+  "licenses": {
+    "specification": "MIT",
+    "documentation": "CC-BY-4.0"
+  },
+  "documentationBaseUrl": "https://github.com/SRTwILeK/invoice-api",
+  "exportTool": {
+    "name": "easyinvoice-contract-export",
+    "version": "0.0.0"
+  },
+  "lifecycle": {
+    "planned": "designed in the contract, not implemented (x-status: planned); preview specification only",
+    "implemented": "implemented in this contract revision (x-status: available)",
+    "released": "implemented and in the release specification, with release.status \"released\"",
+    "serverAvailable": "not recorded here: whether an operation is available on a given server, for a given key, is only known from that server's GET /capabilities"
+  },
+  "specifications": [
+    {
+      "type": "release",
+      "files": {
+        "yaml": {
+          "path": "openapi.yaml",
+          "sha256": "a85515261c646b0467e04e063f607d2e030a991cb78161c87cb01dd7436d767e"
+        },
+        "json": {
+          "path": "openapi.json",
+          "sha256": "6514ca04b0486c455ff705706e94bc41d807f579355a4d72545603f1c34a6f5e"
+        }
+      },
+      "openapi": "3.1.0",
+      "pathCount": 2,
+      "operationCount": 2,
+      "availableOperationCount": 2,
+      "plannedOperationCount": 0,
+      "schemaCount": 9,
+      "componentCounts": {
+        "schemas": 9,
+        "parameters": 0,
+        "responses": 1,
+        "securitySchemes": 1
+      }
+    },
+    {
+      "type": "preview",
+      "files": {
+        "yaml": {
+          "path": "openapi-preview.yaml",
+          "sha256": "34ba89f6228d51a299890fba11c2005ff590a8aa692ad74ea4601d4c77841dfa"
+        },
+        "json": {
+          "path": "openapi-preview.json",
+          "sha256": "092639fa9a5c4d862f1d47a4765311237c3a3f22dbdd82afc4da095fdea3437c"
+        }
+      },
+      "openapi": "3.1.0",
+      "pathCount": 45,
+      "operationCount": 54,
+      "availableOperationCount": 2,
+      "plannedOperationCount": 52,
+      "schemaCount": 54,
+      "componentCounts": {
+        "schemas": 54,
+        "parameters": 8,
+        "responses": 4,
+        "securitySchemes": 1
+      }
+    }
+  ],
+  "operations": [
+    {
+      "operationId": "me",
+      "method": "GET",
+      "path": "/me",
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
+      "released": true
+    },
+    {
+      "operationId": "capabilities",
+      "method": "GET",
+      "path": "/capabilities",
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
+      "released": true
+    },
+    {
+      "operationId": "companyGet",
+      "method": "GET",
+      "path": "/company",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "bankAccountsList",
+      "method": "GET",
+      "path": "/bank-accounts",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "referenceData",
+      "method": "GET",
+      "path": "/reference-data/{set}",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "contactsList",
+      "method": "GET",
+      "path": "/contacts",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "contactCreate",
+      "method": "POST",
+      "path": "/contacts",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "contactGet",
+      "method": "GET",
+      "path": "/contacts/{id}",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "contactUpdate",
+      "method": "PUT",
+      "path": "/contacts/{id}",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "contactByRef",
+      "method": "GET",
+      "path": "/contacts/by-ref/{external_ref}",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "contactVies",
+      "method": "POST",
+      "path": "/contacts/{id}/vies",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "itemsList",
+      "method": "GET",
+      "path": "/items",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "itemCreate",
+      "method": "POST",
+      "path": "/items",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "itemGet",
+      "method": "GET",
+      "path": "/items/{id}",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "itemUpdate",
+      "method": "PUT",
+      "path": "/items/{id}",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "itemByRef",
+      "method": "GET",
+      "path": "/items/by-ref/{external_ref}",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "itemBySku",
+      "method": "GET",
+      "path": "/items/by-sku/{sku}",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoicesList",
+      "method": "GET",
+      "path": "/invoices",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoiceCreate",
+      "method": "POST",
+      "path": "/invoices",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoiceValidate",
+      "method": "POST",
+      "path": "/invoices/validate",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoiceCreateAndIssue",
+      "method": "POST",
+      "path": "/invoices/issue",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoiceGet",
+      "method": "GET",
+      "path": "/invoices/{id}",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoiceUpdate",
+      "method": "PUT",
+      "path": "/invoices/{id}",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoiceDelete",
+      "method": "DELETE",
+      "path": "/invoices/{id}",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoiceByRef",
+      "method": "GET",
+      "path": "/invoices/by-ref/{external_ref}",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoiceIssue",
+      "method": "POST",
+      "path": "/invoices/{id}/issue",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoiceStorno",
+      "method": "POST",
+      "path": "/invoices/{id}/storno",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoiceCreditNote",
+      "method": "POST",
+      "path": "/invoices/{id}/credit-notes",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoiceDebitNote",
+      "method": "POST",
+      "path": "/invoices/{id}/debit-notes",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoiceApplyCredit",
+      "method": "POST",
+      "path": "/invoices/{id}/apply-credit",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoiceRelated",
+      "method": "GET",
+      "path": "/invoices/{id}/related",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoicePdf",
+      "method": "GET",
+      "path": "/invoices/{id}/pdf",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoiceUbl",
+      "method": "GET",
+      "path": "/invoices/{id}/ubl",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "paymentsList",
+      "method": "GET",
+      "path": "/invoices/{id}/payments",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "paymentRecord",
+      "method": "POST",
+      "path": "/invoices/{id}/payments",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "paymentDelete",
+      "method": "DELETE",
+      "path": "/invoices/{id}/payments/{payment_id}",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "fiscalizationGet",
+      "method": "GET",
+      "path": "/invoices/{id}/fiscalization",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "fiscalizationRetry",
+      "method": "POST",
+      "path": "/invoices/{id}/fiscalization/retry",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "eracunGet",
+      "method": "GET",
+      "path": "/invoices/{id}/eracun",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "eracunSend",
+      "method": "POST",
+      "path": "/invoices/{id}/eracun/send",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "eracunRetry",
+      "method": "POST",
+      "path": "/invoices/{id}/eracun/retry",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "advanceCandidates",
+      "method": "GET",
+      "path": "/advances/candidates",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "advancesGet",
+      "method": "GET",
+      "path": "/invoices/{id}/advances",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "advancePlan",
+      "method": "POST",
+      "path": "/invoices/{id}/advances",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "advanceUnplan",
+      "method": "DELETE",
+      "path": "/invoices/{id}/advances/{advance_id}",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "operationsList",
+      "method": "GET",
+      "path": "/operations",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "operationGet",
+      "method": "GET",
+      "path": "/operations/{operation_id}",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "operationRetry",
+      "method": "POST",
+      "path": "/operations/{operation_id}/retry",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "reportSales",
+      "method": "GET",
+      "path": "/reports/sales",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "reportVat",
+      "method": "GET",
+      "path": "/reports/vat",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "reportReceivables",
+      "method": "GET",
+      "path": "/reports/receivables",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "contactClaimRef",
+      "method": "POST",
+      "path": "/contacts/{id}/external-refs",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "itemClaimRef",
+      "method": "POST",
+      "path": "/items/{id}/external-refs",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    },
+    {
+      "operationId": "invoiceClaimRef",
+      "method": "POST",
+      "path": "/invoices/{id}/external-refs",
+      "status": "planned",
+      "lifecycle": "planned",
+      "inReleaseSpecification": false,
+      "released": false
+    }
+  ]
+}

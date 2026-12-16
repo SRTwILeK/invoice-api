@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "forbidden",
+    "message": "The API key lacks a required scope.",
+    "request_id": "req_0example0000000000000004",
+    "required_scopes": ["invoices.read"]
+  }
+}

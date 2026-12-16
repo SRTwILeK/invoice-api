@@ -1,0 +1,13 @@
+{
+  "$comment": "Publication settings of the contract export. Decisions: D08 (licences), D09 (release status), D10 (extensions), D11 (documentation URL). See docs/publication.md.",
+  "documentationBaseUrl": "https://github.com/SRTwILeK/invoice-api",
+  "specificationLicense": { "name": "MIT", "identifier": "MIT" },
+  "documentationLicense": { "name": "CC BY 4.0", "identifier": "CC-BY-4.0", "url": "https://creativecommons.org/licenses/by/4.0/" },
+  "releaseStatus": "released",
+  "publicExtensions": ["x-status", "x-environments", "x-scopes", "x-conditional-scopes", "x-errors", "x-feature", "x-access-models", "x-scope"],
+  "removedExtensions": ["x-milestone", "x-deferred-routes", "x-unrouted-scopes"],
+  "summaries": {
+    "release": "Release specification: only the operations implemented in this contract revision.",
+    "preview": "Preview specification: implemented and planned operations; planned operations are not usable yet and may change."
+  }
+}

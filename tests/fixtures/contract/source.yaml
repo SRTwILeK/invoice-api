@@ -1,0 +1,151 @@
+# Synthetic contract for the export tests. Everything here is invented: the "internal" references below are
+# fake on purpose, so the tests can prove that the export removes or refuses them.
+openapi: 3.1.0
+info:
+  title: Example Billing API
+  version: "2030-01-15"
+  summary: Internal draft of PRJ-07 (M03)
+  description: |
+    Synthetic contract. Implemented by `WidgetStore::persist` (see docs/internal/widgets.md, decision OD-ABC-3).
+  x-deferred-routes:
+    - {name: gadgets, note: "deferred to M09 by FAKE-02"}
+  x-unrouted-scopes: [gadgets.read]
+  license:
+    name: Proprietary
+servers:
+  - url: https://{host}/api/v1/{environment}
+    variables:
+      host: {default: app.example.invalid}
+      environment: {enum: [demo, prod], default: demo}
+security:
+  - bearerKey: []
+tags:
+  - {name: health, description: liveness}
+  - {name: widgets, description: widget catalogue}
+paths:
+  /ping:
+    get:
+      tags: [health]
+      summary: Liveness
+      operationId: ping
+      x-status: available
+      x-milestone: M01
+      x-scopes: []
+      x-environments: [demo, prod]
+      x-errors: []
+      x-feature: public_api
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Pong"}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /status:
+    get:
+      tags: [health]
+      summary: Switch states
+      operationId: status
+      x-status: available
+      x-milestone: M01
+      x-scopes: []
+      x-environments: [demo, prod]
+      x-errors: []
+      x-feature: public_api
+      x-access-models: [company]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Status"}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /widgets:
+    get:
+      tags: [widgets]
+      summary: List widgets (WidgetStore::list)
+      operationId: widgetsList
+      x-status: planned
+      x-milestone: M02
+      x-scopes: [widgets.read]
+      x-environments: [demo, prod]
+      x-errors: [validation_failed]
+      x-feature: public_api
+      parameters:
+        - {$ref: "#/components/parameters/limit"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/WidgetList"}}}}
+        default: {$ref: "#/components/responses/Error"}
+    post:
+      tags: [widgets]
+      summary: Create a widget
+      operationId: widgetCreate
+      x-status: planned
+      x-milestone: M03
+      x-scopes: [widgets.write]
+      x-environments: [demo, prod]
+      x-errors: [validation_failed, idempotency_conflict]
+      x-feature: public_api
+      x-conditional-scopes:
+        description: added by the server from the request body
+        kind: {premium: [widgets.premium]}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Widget"}}}}
+      responses:
+        "201": {description: Created, content: {application/json: {schema: {$ref: "#/components/schemas/Widget"}}}}
+        default: {$ref: "#/components/responses/Error"}
+  /widgets/{id}:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    get:
+      tags: [widgets]
+      operationId: widgetGet
+      x-status: planned
+      x-milestone: M02
+      x-scopes: [widgets.read]
+      x-environments: [demo, prod]
+      x-errors: []
+      x-feature: public_api
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Widget"}}}}
+        default: {$ref: "#/components/responses/Error"}
+components:
+  securitySchemes:
+    bearerKey: {type: http, scheme: bearer, bearerFormat: "exk_<env>_<account>.<secret>"}
+  parameters:
+    id: {name: id, in: path, required: true, schema: {type: integer, minimum: 1}}
+    limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+  responses:
+    Error:
+      description: Error envelope (docs/internal/errors.md)
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code: {type: string}
+            message: {type: string}
+            request_id: {type: string}
+    Pong:
+      type: object
+      properties:
+        ok: {type: boolean}
+        at: {$ref: "#/components/schemas/Timestamp"}
+    Timestamp: {type: string, format: date-time, description: "RFC 3339, UTC"}
+    Status:
+      type: object
+      properties:
+        switch: {type: string, enum: ["on", "off"]}
+        mode: {type: string, enum: ["yes", "no"]}
+        secret_field: {type: string, x-scope: status.secrets, description: present only with status.secrets}
+    Widget:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        parts: {type: array, items: {$ref: "#/components/schemas/WidgetPart"}}
+        description: {type: string, description: "free text of the widget"}
+    WidgetPart:
+      type: object
+      properties:
+        sku: {type: string}
+    WidgetList:
+      type: object
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/Widget"}}
+        next_cursor: {type: [string, "null"]}

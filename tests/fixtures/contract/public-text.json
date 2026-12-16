@@ -1,0 +1,20 @@
+{
+  "texts": {
+    "/info/summary": {
+      "sourceSha256": "3fda6ceeacaa79cb7ead095d7863c0ca48308a0559745fcbe8a7c209bdaaa426",
+      "text": null
+    },
+    "/info/description": {
+      "sourceSha256": "f15d4542f5114681f5e363c45281a91faca8c33a02e30d93c09c2ebbfa0e7ffe",
+      "text": "Synthetic contract for tests. Documentation: {documentationBaseUrl} ({documentationLicense}). Specification licence: {specificationLicense}."
+    },
+    "/paths/~1widgets/get/summary": {
+      "sourceSha256": "829b5f3feeaf745c8998c3baaf88304e2e2a0534ea50a36cc763aa9d3ccc6735",
+      "text": "List widgets"
+    },
+    "/components/responses/Error/description": {
+      "sourceSha256": "2e13a9aba6a6bf7521a5df061090930291e5ab103a307af6d9424857324ac325",
+      "text": "Error envelope"
+    }
+  }
+}

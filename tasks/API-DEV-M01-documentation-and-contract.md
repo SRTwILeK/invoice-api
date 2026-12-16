@@ -1,6 +1,6 @@
 # API-DEV-M01: Public documentation and contract
 
-Status: in progress (started 2026-12-16)
+Status: **DONE / ACCEPTED** (accepted by the owner on 2026-12-16 without a further audit; published to `main`).
 
 ## Goal
 
@@ -18,7 +18,7 @@ export, together with the first complete public developer documentation.
 
 ### 1. Backend contract investigation
 
-- Read the backend contract (`docs/api/openapi.yaml` and the contract documents in `docs/api/`) at the current
+- Read the backend contract (`docs/api/openapi.yaml` and the contract documents next to it) at the current
   backend `main` revision. Do not copy the documents.
 - List every vendor extension and every description that carries internal content. The 2026-12-16 contract
   (OpenAPI 3.1.0, 45 paths, 54 operations, 2 `available`) contains, among others: references to internal
@@ -71,7 +71,11 @@ On every push and pull request: OpenAPI validation of the committed `openapi/` f
 credential patterns, absolute paths and internal identifiers. Public CI has no access to the private backend, so
 it cannot re-run the export itself; that stays a local step until M07 decides otherwise.
 
-## Open questions for the owner (needed before the first export is committed)
+## Open questions for the owner (answered 2026-12-16)
+
+Answered by decisions D08 (licence: MIT for the specification), D09 (release rule: `x-status: available`), D10
+(`x-milestone` removed) and D11 (documentation URL: the public repository, configurable). See
+[docs/decisions.md](../docs/decisions.md). The original questions:
 
 1. **Licence of the published specification files.** The backend contract states `Proprietary`. Options: CC BY 4.0
    (like the documentation), MIT (like the tools), or another licence. This project does not change the backend
@@ -96,3 +100,45 @@ Core, Explorer, Test Runner, documentation website, automated synchronization (M
 - Examples run against a DEMO server with a DEMO key supplied by the developer (manual check by the owner, optional).
 - CI passes.
 - Open questions answered and recorded in `docs/decisions.md`.
+
+## Result
+
+Accepted by the owner on 2026-12-16 and published. The first public OpenAPI contract, the documentation, the examples
+and the publication tooling are approved for publication. The release specification's status is `released`
+(`openapi/manifest.json`); publication does not mean that any operation is deployed or enabled on a server.
+
+Test results at acceptance: `npm run check` passes: type check; 52 of 52 tests (export against the synthetic
+fixture, the published files, the repository content scan, the example replies, and the examples in
+JavaScript, Python and PHP against a loopback mock server); contract verification; content scan; link check;
+reference check. No request was sent to a real server.
+
+| Deliverable | Where |
+| --- | --- |
+| Export tool | `scripts/contract/` (`npm run export:contract`), settings `publication.config.json`, public text rules `public-text.json` |
+| Verification without the private repository | `npm run verify:contract` |
+| Release and preview specifications, manifest | `openapi/` (contract revision 2026-12-16) |
+| Public documentation | `docs/` (index: `docs/README.md`), generated endpoint reference `docs/reference.md` |
+| Examples | `examples/` (cURL, PHP, Python, JavaScript; synthetic example replies) |
+| Tests | `tests/` (synthetic fixture contract; examples against a loopback mock server) |
+| Content scan, link check | `npm run check:content`, `npm run check:links` |
+| CI | `.github/workflows/ci.yml` (Ubuntu, Windows, macOS; Node.js 22 and 24) |
+| Decisions | D08–D12, P01–P05 in `docs/decisions.md` |
+
+Export result: release specification 2 operations, 2 paths, 9 schemas; preview specification 54 operations
+(2 available, 52 planned), 45 paths, 54 schemas. Removed: 54 `x-milestone`, `x-deferred-routes`,
+`x-unrouted-scopes`; 30 texts rewritten, 1 removed.
+
+Remaining items, as decided at acceptance:
+
+- `Capability.milestone` stays in the public specification as long as it is part of the actual backend reply
+  (neutral description; clients must not build on it).
+- A configurable documentation URL for the error envelope's `docs` field is an **API-01 responsibility**. Until a
+  long-term documentation URL is decided, the public repository is the documentation location (D11).
+- Switching on GitHub private vulnerability reporting is a non-blocking repository administration task (D12).
+- **Live DEMO acceptance is pending**: the examples and the documentation have not yet been exercised against a real
+  DEMO server.
+- Source descriptions with internal references (implementation class and function names, internal document paths,
+  internal decision identifiers) are rewritten by the export; cleaner public wording in the contract itself would
+  reduce the rewrite rules.
+
+Not done in M01: the documentation website (M05), automated synchronisation (M07).

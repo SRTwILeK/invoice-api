@@ -1,0 +1,740 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "EasyInvoice public REST API",
+    "version": "2026-12-16",
+    "summary": "Release specification: only the operations implemented in this contract revision.",
+    "description": "The EasyInvoice public REST API.\n\nBase path: `/api/v1/{environment}/`, where `environment` is `demo` or `prod`. Every request names its environment explicitly; the server has no default environment.\n\nAuthentication: `Authorization: Bearer inv_<env>_<company>.<secret>`. A key belongs to one company, one environment and one integration, and works only in its own environment.\n\nEvery reply carries an `X-Request-Id` header. Errors use one JSON envelope (`components.schemas.Error`) with a stable `code`. Writes that claim a document number, record a payment or start an external operation require an `Idempotency-Key` header. Money, quantities and rates are decimal strings; timestamps are RFC 3339 in UTC. Clients must ignore unknown fields in replies.\n\n**Operation status.** `x-status: available` marks an operation implemented in this contract revision. `x-status: planned` marks an operation that is designed but not implemented yet; its shape may still change. Neither value says whether an operation is deployed or enabled on a particular server, for a particular company or key: the server's `GET /capabilities` reply answers that.\n\n**Vendor extensions.** On operations: `x-status` (see above); `x-environments`, the environments the operation exists in; `x-scopes`, the scopes the key must hold, all of them (`[]` means any valid key); `x-conditional-scopes`, scopes the server additionally requires depending on the request or the target document; `x-errors`, operation-specific error codes on top of the common set; `x-feature`, the feature that must be enabled for the company; `x-access-models`, the key access models allowed to call the operation. On response properties: `x-scope`, the scope without which the property is omitted from the reply.\n\n**Common errors.** Every operation can answer `unauthorized`, `forbidden`, `environment_mismatch`, `ip_not_allowed`, `integration_disabled`, `company_state`, `feature_disabled`, `rate_limited`, `not_found`, `method_not_allowed`, `not_acceptable`, `api_disabled`, `maintenance`, `environment_resetting` and `internal`.\n\n**Rate limits** apply per key (60 requests per minute by default) and in aggregate per company; `429 rate_limited` comes with `Retry-After`.\n\n**DEMO** simulates fiscalization and eRačun; it never contacts the tax authority or FINA.\n\nDeveloper documentation: https://github.com/SRTwILeK/invoice-api (licensed under CC BY 4.0). This specification is licensed under MIT.",
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://{host}/api/v1/{environment}",
+      "variables": {
+        "host": {
+          "default": "app.example.invalid"
+        },
+        "environment": {
+          "enum": [
+            "demo",
+            "prod"
+          ],
+          "default": "demo"
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "bearerKey": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "identity",
+      "description": "the key, the company and what it can do"
+    }
+  ],
+  "paths": {
+    "/me": {
+      "get": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "The calling key",
+        "operationId": "me",
+        "x-scopes": [],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "available",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/capabilities": {
+      "get": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "What this company can do through this key right now",
+        "operationId": "capabilities",
+        "x-scopes": [],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "available",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "inv_<env>_<company>.<secret>"
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Error: the JSON error envelope with a stable `code` (see the error handling documentation)",
+        "headers": {
+          "X-Request-Id": {
+            "schema": {
+              "type": "string"
+            }
+          },
+          "Retry-After": {
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "RFC 3339, UTC"
+      },
+      "DocumentKind": {
+        "type": "string",
+        "enum": [
+          "invoice",
+          "advance",
+          "proforma",
+          "quote",
+          "credit_note",
+          "debit_note"
+        ]
+      },
+      "PaymentMethod": {
+        "type": "string",
+        "enum": [
+          "transaction_account",
+          "cash",
+          "card",
+          "other"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message",
+              "request_id"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "request_id": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "required_scopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "retry_after": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "docs": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Integration": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Me": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "label": {
+                "type": "string"
+              },
+              "environment": {
+                "type": "string",
+                "enum": [
+                  "demo",
+                  "prod"
+                ]
+              },
+              "access_model": {
+                "type": "string",
+                "enum": [
+                  "company",
+                  "integration"
+                ]
+              },
+              "scopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "expires_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "created_at": {
+                "$ref": "#/components/schemas/Timestamp"
+              }
+            }
+          },
+          "integration": {
+            "$ref": "#/components/schemas/Integration"
+          },
+          "company": {
+            "type": "object",
+            "properties": {
+              "public_id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "api": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "contract": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Capabilities": {
+        "type": "object",
+        "description": "What the company can do through the calling key right now; computed live on every call. `available: true` means every check passed.",
+        "required": [
+          "company",
+          "environment",
+          "api",
+          "key",
+          "legal",
+          "capabilities",
+          "limits",
+          "computed_at",
+          "sources_unavailable"
+        ],
+        "properties": {
+          "company": {
+            "type": "object",
+            "required": [
+              "public_id",
+              "state",
+              "country",
+              "vat_status"
+            ],
+            "properties": {
+              "public_id": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "active"
+                ]
+              },
+              "country": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              "vat_status": {
+                "type": "string",
+                "enum": [
+                  "registered",
+                  "not_registered"
+                ]
+              }
+            }
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "demo",
+              "prod"
+            ]
+          },
+          "api": {
+            "type": "object",
+            "required": [
+              "version",
+              "contract",
+              "platform_switch",
+              "company_switch"
+            ],
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "contract": {
+                "type": "string",
+                "description": "the contract date (openapi info.version)"
+              },
+              "platform_switch": {
+                "type": "string",
+                "enum": [
+                  "on"
+                ]
+              },
+              "company_switch": {
+                "type": "string",
+                "enum": [
+                  "on"
+                ]
+              }
+            }
+          },
+          "key": {
+            "type": "object",
+            "required": [
+              "id",
+              "integration",
+              "access_model",
+              "scopes",
+              "expires_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "integration": {
+                "$ref": "#/components/schemas/Integration"
+              },
+              "access_model": {
+                "type": "string",
+                "enum": [
+                  "company",
+                  "integration"
+                ]
+              },
+              "scopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "restrictions": {
+                "type": "object",
+                "properties": {
+                  "document_kinds": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/DocumentKind"
+                    }
+                  }
+                }
+              },
+              "expires_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "rotation": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "grace_until": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "rotated_to_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "legal": {
+            "type": "object",
+            "required": [
+              "operate"
+            ],
+            "properties": {
+              "operate": {
+                "type": "boolean"
+              },
+              "pending_documents": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "capabilities": {
+            "type": "object",
+            "description": "one entry per capability id (a scope id or a sub-capability such as invoices.issue.consumer)",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Capability"
+            }
+          },
+          "reference": {
+            "type": "object",
+            "properties": {
+              "number_templates": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "premises_code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "device_code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "currencies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "languages": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "vat_rates": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "payment_methods": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PaymentMethod"
+                }
+              }
+            }
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "demo": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "DEMO only",
+            "properties": {
+              "generation": {
+                "type": "integer"
+              },
+              "simulate_header": {
+                "type": "string"
+              },
+              "simulate_values": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "email": {
+                "type": "string",
+                "enum": [
+                  "sink"
+                ]
+              }
+            }
+          },
+          "computed_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "sources_unavailable": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Capability": {
+        "type": "object",
+        "required": [
+          "available"
+        ],
+        "properties": {
+          "available": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "true = every layer passed; false = a blocker exists; null = unknown (a readiness source failed, listed in sources_unavailable)"
+          },
+          "in_scope": {
+            "type": "boolean",
+            "description": "whether the calling key holds the scope"
+          },
+          "milestone": {
+            "type": "string",
+            "description": "Informational only: the planned delivery stage of the operation family; absent once the family is delivered. Not a promise of availability: `available` is authoritative."
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "code"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "feature": {
+                  "type": "string"
+                },
+                "retryable": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fiscalization": {
+            "type": "string",
+            "enum": [
+              "none",
+              "external",
+              "direct",
+              "simulated"
+            ]
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "PROD",
+              "TEST",
+              "DEMO"
+            ]
+          },
+          "operator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prod_authorized": {
+            "type": "boolean"
+          },
+          "certificate": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "state": {
+                "type": "string"
+              },
+              "expires_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          },
+          "eracun": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string"
+              },
+              "send_ready": {
+                "type": "boolean"
+              },
+              "report_ready": {
+                "type": "boolean"
+              },
+              "traffic": {
+                "type": "string",
+                "enum": [
+                  "on",
+                  "off"
+                ]
+              },
+              "simulated": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "Limits": {
+        "type": "object",
+        "description": "The effective limits for this key. Configuration, not a performance guarantee.",
+        "properties": {
+          "rate": {
+            "type": "object",
+            "properties": {
+              "key_per_minute": {
+                "type": "integer",
+                "description": "requests per minute for this key; default 60, bounded by the operator's cap"
+              },
+              "company_per_minute": {
+                "type": "integer",
+                "description": "aggregate over every key of the company; creating more keys never raises it"
+              },
+              "classes": {
+                "type": "object",
+                "description": "additional limits per expensive operation class",
+                "properties": {
+                  "document_issue": {
+                    "type": "integer"
+                  },
+                  "pdf_render": {
+                    "type": "integer"
+                  },
+                  "reports": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          },
+          "body_bytes": {
+            "type": "integer"
+          },
+          "page_size_max": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "externalDocs": {
+    "description": "EasyInvoice API developer documentation (CC BY 4.0)",
+    "url": "https://github.com/SRTwILeK/invoice-api"
+  }
+}

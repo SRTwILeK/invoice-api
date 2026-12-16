@@ -1,10 +1,12 @@
 # EasyInvoice API status
 
-The state of the EasyInvoice public REST API as known to this repository. It is updated whenever the contract is
-exported again. **It is not a statement about any particular server**: what a server can do for your key right now
-is what its `GET /capabilities` reply says.
+The state of the EasyInvoice public REST API as published in this repository. It is updated with every contract
+export. **It is not a statement about any particular server**: what a server can do for your key right now is what
+its [`GET /capabilities`](capabilities.md) reply says.
 
-Last checked: **2026-12-16**, against contract version `2026-12-16` (OpenAPI 3.1.0).
+Contract revision: **2026-12-16** (OpenAPI 3.1.0, API `v1`), exported on 2026-12-16. Release status of the release
+specification: **released** (see [`openapi/manifest.json`](../openapi/manifest.json)). Released means published as
+the public contract; it says nothing about deployment or activation on any server.
 
 ## Summary
 
@@ -14,21 +16,22 @@ Last checked: **2026-12-16**, against contract version `2026-12-16` (OpenAPI 3.1
 | Operations in the contract | 54 |
 | Implemented (`x-status: available`) | **2** |
 | Planned (`x-status: planned`) | 52 |
+| Schemas: release specification / preview specification | 9 / 54 |
 
 | Operation | Status | Scopes | Environments |
 | --- | --- | --- | --- |
 | `GET /me`: the calling key, its company and environment | implemented | none (any valid key) | DEMO, PROD |
 | `GET /capabilities`: what this key can do on this server right now, and why not where not | implemented | none (any valid key) | DEMO, PROD |
 
-**Production availability is not confirmed.** Implemented means implemented in the API contract and the backend
-code; it does not mean deployed or switched on for a company. The public API is off by default for every company
-and is enabled by the company's administrator. This repository will not describe an operation as available in
-production on the basis of source code alone.
+**Implemented is not the same as available on your server.** Implemented means implemented in the API contract
+revision. It does not mean deployed, or switched on for a company: the public API is off by default for every
+company and is switched on by the company's administrator. This repository never describes an operation as
+available in production on the basis of the contract alone. See [versioning](versioning.md#planned-implemented-released-available).
 
 ## Planned operations by family
 
-All planned operations are designed in the contract and will be released incrementally. Their shape may still
-change before release.
+All planned operations are designed in the contract and will be implemented incrementally. Their shape may still
+change before they are implemented. Every operation: [endpoint reference](reference.md).
 
 | Family | Planned operations |
 | --- | --- |
@@ -44,16 +47,18 @@ change before release.
 | Operations (asynchronous) | list, read, retry (3) |
 | Reports | sales, VAT, receivables (3) |
 
-## Contract facts relevant to the tools
+## Contract facts in brief
 
-- Base path `/api/v1/{environment}/`, environment `demo` or `prod`, no default on the server side.
-- Authentication: `Authorization: Bearer inv_<env>_<company>.<secret>`; the key is bound to one company, one
-  environment and one integration; the environment in the URL must match the key's.
-- Every reply carries `X-Request-Id`; errors use one JSON error envelope with a stable `code`.
-- Money, quantities and rates are decimal strings; timestamps are RFC 3339 UTC.
-- Rate limits apply per key (default 60 requests per minute) and in aggregate; `429` comes with `Retry-After`.
+- Base path `/api/v1/{environment}/`, environment `demo` or `prod`, no default ([environments](environments.md)).
+- `Authorization: Bearer inv_<env>_<company>.<secret>`; a key belongs to one company, one environment and one
+  integration ([authentication](authentication.md)).
+- Every reply carries `X-Request-Id`; errors use one JSON envelope with a stable `code` ([errors](errors.md)).
+- Money, quantities and rates are decimal strings; timestamps are RFC 3339 in UTC.
+- Rate limits per key (60 requests per minute by default) and in aggregate; `429` with `Retry-After`
+  ([rate limits](rate-limits.md)).
 - DEMO simulates fiscalization and eRačun; it never contacts the tax authority or FINA.
-- Writes that claim a number, record a payment or start an external operation require an `Idempotency-Key`.
-- Clients must ignore unknown fields in replies.
+- Clients must ignore unknown fields in replies ([versioning](versioning.md)).
 
-These facts are documented in full, for external developers, in milestone API-DEV-M01.
+---
+*Part of the EasyInvoice API developer documentation, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*

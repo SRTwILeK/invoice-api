@@ -1,0 +1,106 @@
+# Invoice workflows
+
+> **Status: planned.** None of the operations on this page is implemented yet. They are designed in the contract
+> and appear in the [preview specification](../../openapi/openapi-preview.yaml); their details may change before
+> they are implemented. Check [`GET /capabilities`](../capabilities.md) for what your server offers today.
+
+## Document kinds
+
+| `kind` | Document | Type code (UNTDID 1001) |
+| --- | --- | --- |
+| `invoice` | invoice | 380 |
+| `advance` | advance invoice | 386 |
+| `credit_note` | credit note, created from its parent document | 381 |
+| `debit_note` | debit note, created from its parent document | 383 |
+| `proforma` | pro forma invoice | none |
+| `quote` | quote | none |
+
+A full cancellation (storno) of an issued invoice is a new document with type code 384.
+
+## The life of an invoice
+
+```text
+draft ──(validate)──> draft ──issue──> issued ──> payments, storno, credit / debit notes
+  │                                       │
+  └── update, delete                      └── fiscalization and eRačun (asynchronous, see operations)
+```
+
+1. **Create a draft**: `POST /invoices` with the kind, the buyer and the lines. Use an
+   [external reference](../external-references.md) so a repeat never creates a second draft.
+2. **Check it** (optional): `POST /invoices/validate` runs every issue-time check on a document body without creating
+   anything and lists refusals and warnings, and what fiscalization and eRačun the issue would trigger.
+3. **Change or delete** the draft: `PUT /invoices/{id}` (with `If-Match` against concurrent edits),
+   `DELETE /invoices/{id}`.
+4. **Issue**: `POST /invoices/{id}/issue` with an `Idempotency-Key`. The number is final when `201` is returned. The
+   reply contains the issued document and an [operation](../operations.md) for the external steps.
+
+Or create and issue in one request: `POST /invoices/issue` (scopes `invoices.draft.create` and `invoices.issue`,
+`Idempotency-Key` required).
+
+### A draft, by example
+
+```json
+{
+  "kind": "invoice",
+  "external_ref": "booking:4711",
+  "buyer": { "contact_id": 15 },
+  "currency": "EUR",
+  "payment_method": "transaction_account",
+  "lines": [
+    { "description": "Consulting, December", "quantity": "8", "unit": "h", "unit_price": "60.00", "vat_rate": "25" }
+  ]
+}
+```
+
+Amounts, quantities and rates are **decimal strings** (`"60.00"`), never JSON numbers: money has at most two
+decimal places, quantities and rates at most four. The buyer is either an existing contact (`contact_id`, whose data
+is copied into the document) or given inline.
+
+### Issue checks
+
+Issuing runs the same checks as the EasyInvoice web application, for example: the company's own data is complete,
+the buyer's data suffices for the document (tax number, address), each line has a valid KPD classification where
+required, the VAT treatment fits the company's VAT status, the company's working hours, and the fiscalization rules.
+Each refusal has its own [error code](../errors.md) with `details` naming the fields to fix.
+
+## After issue
+
+| Action | Operation | Scope |
+| --- | --- | --- |
+| Cancel in full (storno) | `POST /invoices/{id}/storno` | `invoices.storno` |
+| Credit note, full or partial | `POST /invoices/{id}/credit-notes` | `invoices.credit_note` |
+| Record a credit note as a payment on its parent | `POST /invoices/{id}/apply-credit` | `invoices.credit_note` |
+| Debit note (draft) | `POST /invoices/{id}/debit-notes` | `invoices.debit_note` |
+| Related documents | `GET /invoices/{id}/related` | `invoices.read` |
+| PDF | `GET /invoices/{id}/pdf` | `documents.pdf.read` |
+| UBL 2.1 / EN 16931 XML | `GET /invoices/{id}/ubl` | `documents.ubl.read` |
+
+An issued document never changes. Corrections are new documents (storno, credit note, debit note) linked to it.
+
+## Payments
+
+| Action | Operation | Scope |
+| --- | --- | --- |
+| List payments and the paid status | `GET /invoices/{id}/payments` | `payments.read` |
+| Record a payment | `POST /invoices/{id}/payments` (`Idempotency-Key` required) | `payments.record` |
+| Delete a recorded payment | `DELETE /invoices/{id}/payments/{payment_id}` | `payments.correct` |
+
+Payments are recorded on issued documents only (never on a quote or pro forma), in the document's currency.
+Payments created by the system (from credit notes and advances) cannot be deleted through the API.
+
+## Advance invoices
+
+1. Issue an advance invoice (`kind: advance`, scope `advances.create` plus `invoices.issue`).
+2. On the final invoice's draft, find what can be settled: `GET /advances/candidates?for={draft_id}`.
+3. Plan the settlement: `POST /invoices/{id}/advances` (or `settle_advances` in the draft), scope `advances.settle`.
+4. Issue the final invoice; the settlement documents are issued with it.
+
+## Concurrency and repeats
+
+- Use `external_ref` on every create and `Idempotency-Key` on every write. See [idempotency](../idempotency.md).
+- Use `If-Match` with the draft's `version` when several processes may edit the same draft
+  (`409 version_conflict` otherwise).
+
+---
+*Part of the EasyInvoice API developer documentation, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*

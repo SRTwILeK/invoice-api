@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "unauthorized",
+    "message": "The API key is missing, malformed, unknown, revoked or expired.",
+    "request_id": "req_0example0000000000000001"
+  }
+}

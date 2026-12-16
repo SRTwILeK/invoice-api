@@ -1,0 +1,6165 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "EasyInvoice public REST API",
+    "version": "2026-12-16",
+    "summary": "Preview specification: implemented and planned operations; planned operations are not usable yet and may change.",
+    "description": "The EasyInvoice public REST API.\n\nBase path: `/api/v1/{environment}/`, where `environment` is `demo` or `prod`. Every request names its environment explicitly; the server has no default environment.\n\nAuthentication: `Authorization: Bearer inv_<env>_<company>.<secret>`. A key belongs to one company, one environment and one integration, and works only in its own environment.\n\nEvery reply carries an `X-Request-Id` header. Errors use one JSON envelope (`components.schemas.Error`) with a stable `code`. Writes that claim a document number, record a payment or start an external operation require an `Idempotency-Key` header. Money, quantities and rates are decimal strings; timestamps are RFC 3339 in UTC. Clients must ignore unknown fields in replies.\n\n**Operation status.** `x-status: available` marks an operation implemented in this contract revision. `x-status: planned` marks an operation that is designed but not implemented yet; its shape may still change. Neither value says whether an operation is deployed or enabled on a particular server, for a particular company or key: the server's `GET /capabilities` reply answers that.\n\n**Vendor extensions.** On operations: `x-status` (see above); `x-environments`, the environments the operation exists in; `x-scopes`, the scopes the key must hold, all of them (`[]` means any valid key); `x-conditional-scopes`, scopes the server additionally requires depending on the request or the target document; `x-errors`, operation-specific error codes on top of the common set; `x-feature`, the feature that must be enabled for the company; `x-access-models`, the key access models allowed to call the operation. On response properties: `x-scope`, the scope without which the property is omitted from the reply.\n\n**Common errors.** Every operation can answer `unauthorized`, `forbidden`, `environment_mismatch`, `ip_not_allowed`, `integration_disabled`, `company_state`, `feature_disabled`, `rate_limited`, `not_found`, `method_not_allowed`, `not_acceptable`, `api_disabled`, `maintenance`, `environment_resetting` and `internal`.\n\n**Rate limits** apply per key (60 requests per minute by default) and in aggregate per company; `429 rate_limited` comes with `Retry-After`.\n\n**DEMO** simulates fiscalization and eRačun; it never contacts the tax authority or FINA.\n\nDeveloper documentation: https://github.com/SRTwILeK/invoice-api (licensed under CC BY 4.0). This specification is licensed under MIT.",
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://{host}/api/v1/{environment}",
+      "variables": {
+        "host": {
+          "default": "app.example.invalid"
+        },
+        "environment": {
+          "enum": [
+            "demo",
+            "prod"
+          ],
+          "default": "demo"
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "bearerKey": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "identity",
+      "description": "the key, the company and what it can do"
+    },
+    {
+      "name": "reference",
+      "description": "reference data"
+    },
+    {
+      "name": "contacts"
+    },
+    {
+      "name": "items"
+    },
+    {
+      "name": "invoices",
+      "description": "drafts, issue, reversals"
+    },
+    {
+      "name": "payments"
+    },
+    {
+      "name": "advances",
+      "description": "advance invoices (386) and their settlement"
+    },
+    {
+      "name": "fiscalization",
+      "description": "consumer (B2C) fiscalization state"
+    },
+    {
+      "name": "eracun",
+      "description": "eRačun delivery through FINA"
+    },
+    {
+      "name": "operations",
+      "description": "asynchronous operations"
+    },
+    {
+      "name": "reports"
+    }
+  ],
+  "paths": {
+    "/me": {
+      "get": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "The calling key",
+        "operationId": "me",
+        "x-scopes": [],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "available",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/capabilities": {
+      "get": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "What this company can do through this key right now",
+        "operationId": "capabilities",
+        "x-scopes": [],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "available",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/company": {
+      "get": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "The issuing company's public profile",
+        "operationId": "companyGet",
+        "x-scopes": [
+          "company.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Company"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/bank-accounts": {
+      "get": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "The company's bank accounts (IBAN, BIC, currency)",
+        "operationId": "bankAccountsList",
+        "x-scopes": [
+          "company.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BankAccount"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/reference-data/{set}": {
+      "get": {
+        "tags": [
+          "reference"
+        ],
+        "summary": "A reference data set",
+        "operationId": "referenceData",
+        "x-scopes": [
+          "reference_data.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed"
+        ],
+        "parameters": [
+          {
+            "name": "set",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vat-rates",
+                "vat-categories",
+                "payment-methods",
+                "party-types",
+                "units",
+                "currencies",
+                "languages",
+                "number-templates",
+                "document-kinds",
+                "countries",
+                "kpd"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "kpd only: search text or an exact code",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "description": "kpd only: the release effective on this date (default today)",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/cursor"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceSet"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/contacts": {
+      "get": {
+        "tags": [
+          "contacts"
+        ],
+        "summary": "List or search contacts",
+        "operationId": "contactsList",
+        "x-scopes": [
+          "contacts.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "name, OIB, VAT id, email"
+          },
+          {
+            "name": "oib",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vat_number",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "external_ref",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "external_ref_prefix",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updated_since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/cursor"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "contacts"
+        ],
+        "summary": "Create a contact (upsert by external_ref)",
+        "operationId": "contactCreate",
+        "x-scopes": [
+          "contacts.write"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed",
+          "external_ref_exists",
+          "legal_pending",
+          "payload_too_large",
+          "unsupported_media_type",
+          "idempotency_conflict",
+          "idempotency_in_progress"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/idempotencyKeyOptional"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "An existing contact holds this external_ref",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            }
+          },
+          "201": {
+            "$ref": "#/components/responses/ContactCreated"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/contacts/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "get": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contactGet",
+        "x-scopes": [
+          "contacts.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "contacts"
+        ],
+        "summary": "Update a contact (full replacement of writable fields; external_ref immutable)",
+        "operationId": "contactUpdate",
+        "x-scopes": [
+          "contacts.write"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed",
+          "external_ref_immutable",
+          "legal_pending",
+          "idempotency_conflict",
+          "idempotency_in_progress"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/contacts/by-ref/{external_ref}": {
+      "get": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contactByRef",
+        "x-scopes": [
+          "contacts.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/externalRef"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/contacts/{id}/vies": {
+      "post": {
+        "tags": [
+          "contacts"
+        ],
+        "summary": "Run or refresh the VIES check of the contact's EU VAT id (rate-limited; evidence recorded)",
+        "operationId": "contactVies",
+        "x-scopes": [
+          "contacts.write"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed",
+          "legal_pending",
+          "idempotency_conflict",
+          "idempotency_in_progress"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViesState"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/items": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "itemsList",
+        "x-scopes": [
+          "items.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sku",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "external_ref",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "external_ref_prefix",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updated_since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/cursor"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Create an item (upsert by external_ref)",
+        "operationId": "itemCreate",
+        "x-scopes": [
+          "items.write"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed",
+          "external_ref_exists",
+          "duplicate_sku",
+          "legal_pending",
+          "idempotency_conflict",
+          "idempotency_in_progress"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/idempotencyKeyOptional"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "An existing item holds this external_ref",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/items/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "itemGet",
+        "x-scopes": [
+          "items.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "itemUpdate",
+        "x-scopes": [
+          "items.write"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed",
+          "external_ref_immutable",
+          "duplicate_sku",
+          "legal_pending",
+          "idempotency_conflict",
+          "idempotency_in_progress"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/items/by-ref/{external_ref}": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "itemByRef",
+        "x-scopes": [
+          "items.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/externalRef"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/items/by-sku/{sku}": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "itemBySku",
+        "x-scopes": [
+          "items.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "parameters": [
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices": {
+      "get": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "List or search documents of every kind",
+        "operationId": "invoicesList",
+        "x-scopes": [
+          "invoices.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed"
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/DocumentKind"
+              }
+            },
+            "style": "form",
+            "explode": false
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "issued"
+              ]
+            }
+          },
+          {
+            "name": "paid_status",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "paid",
+                  "partial",
+                  "unpaid",
+                  "overdue"
+                ]
+              }
+            },
+            "style": "form",
+            "explode": false
+          },
+          {
+            "name": "contact_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "number",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "external_ref",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "external_ref_prefix",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "issued_from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "issued_to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "updated_since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/cursor"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "Create a draft (upsert by external_ref)",
+        "description": "Creates a draft of the requested kind. The draft is checked for shape and amounts when it is created; the issue-time checks (buyer readiness, KPD, seller identity, fiscalization rules, advances) are reported by `POST /invoices/validate` or at issue. With `external_ref`, a repeated request for the same reference returns the existing document (200).",
+        "operationId": "invoiceCreate",
+        "x-scopes": [
+          "invoices.draft.create"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed",
+          "external_ref_exists",
+          "unsupported_kind",
+          "kpd_invalid",
+          "amount_invalid",
+          "language_unsupported",
+          "currency_mismatch",
+          "legal_pending",
+          "environment_reset",
+          "idempotency_conflict",
+          "idempotency_in_progress"
+        ],
+        "x-conditional-scopes": {
+          "description": "added to x-scopes by the server from the request body or the target document (see the permissions documentation: conditional scopes)",
+          "kind": {
+            "advance": [
+              "advances.create"
+            ],
+            "credit_note": [
+              "invoices.credit_note"
+            ],
+            "debit_note": [
+              "invoices.debit_note"
+            ]
+          },
+          "settle_advances": [
+            "advances.settle"
+          ]
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/idempotencyKeyOptional"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Existing document for this external_ref",
+            "headers": {
+              "X-EasyInvoice-Existing": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/validate": {
+      "post": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "Dry-run every issue-time check on a document body without creating anything",
+        "operationId": "invoiceValidate",
+        "x-scopes": [
+          "invoices.draft.create"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed",
+          "unsupported_kind",
+          "legal_pending"
+        ],
+        "x-conditional-scopes": {
+          "description": "added to x-scopes by the server from the request body or the target document (see the permissions documentation: conditional scopes)",
+          "kind": {
+            "advance": [
+              "advances.create"
+            ],
+            "credit_note": [
+              "invoices.credit_note"
+            ],
+            "debit_note": [
+              "invoices.debit_note"
+            ]
+          },
+          "settle_advances": [
+            "advances.settle"
+          ]
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The validation result (never an error for business refusals)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/issue": {
+      "post": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "Create and issue in one request",
+        "description": "The same workflow as create then `POST /invoices/{id}/issue`, in one request. `external_ref`\nnaming an issued document returns it (200) without issuing again; naming a draft issues that\ndraft. Requires both `invoices.draft.create` and `invoices.issue`. Requires `Idempotency-Key`.\n",
+        "operationId": "invoiceCreateAndIssue",
+        "x-scopes": [
+          "invoices.draft.create",
+          "invoices.issue"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "idempotency_key_required",
+          "idempotency_conflict",
+          "idempotency_in_progress",
+          "external_ref_exists",
+          "unsupported_kind",
+          "validation_failed",
+          "buyer_not_ready",
+          "kpd_required",
+          "kpd_invalid",
+          "seller_identity_incomplete",
+          "vat_status_mismatch",
+          "working_hours",
+          "fiscal_refused",
+          "fiscal_issue_now",
+          "empty_document",
+          "language_unsupported",
+          "amount_invalid",
+          "currency_mismatch",
+          "advance_exhausted",
+          "over_settled",
+          "settlement_incomplete",
+          "advance_mismatch",
+          "capability_unavailable",
+          "legal_pending",
+          "environment_reset",
+          "simulation_not_allowed"
+        ],
+        "x-conditional-scopes": {
+          "description": "added to x-scopes by the server from the request body or the target document (see the permissions documentation: conditional scopes)",
+          "kind": {
+            "advance": [
+              "advances.create"
+            ],
+            "credit_note": [
+              "invoices.credit_note"
+            ],
+            "debit_note": [
+              "invoices.debit_note"
+            ]
+          },
+          "settle_advances": [
+            "advances.settle"
+          ]
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/idempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/simulate"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/InvoiceWrite"
+                  },
+                  {
+                    "$ref": "#/components/schemas/IssueOptions"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Already issued for this external_ref",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueResult"
+                }
+              }
+            }
+          },
+          "201": {
+            "$ref": "#/components/responses/Issued"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "get": {
+        "tags": [
+          "invoices"
+        ],
+        "operationId": "invoiceGet",
+        "x-scopes": [
+          "invoices.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "x-conditional-scopes": {
+          "description": "each `include` value needs its own scope; an include without the scope is refused with 403 forbidden + required_scopes (never silently dropped)",
+          "include": {
+            "payments": [
+              "payments.read"
+            ],
+            "fiscalization": [
+              "fiscalization.read"
+            ],
+            "eracun": [
+              "eracun.read"
+            ],
+            "advances": [
+              "advances.read"
+            ],
+            "related": [
+              "invoices.read"
+            ],
+            "operations": [],
+            "lines": []
+          }
+        },
+        "parameters": [
+          {
+            "name": "include",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "lines",
+                  "payments",
+                  "fiscalization",
+                  "eracun",
+                  "related",
+                  "operations",
+                  "advances"
+                ]
+              }
+            },
+            "style": "form",
+            "explode": false,
+            "description": "default lines"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "Replace a draft's content",
+        "operationId": "invoiceUpdate",
+        "x-scopes": [
+          "invoices.draft.update"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed",
+          "not_a_draft",
+          "version_conflict",
+          "external_ref_immutable",
+          "kpd_invalid",
+          "amount_invalid",
+          "legal_pending",
+          "environment_reset",
+          "idempotency_conflict",
+          "idempotency_in_progress"
+        ],
+        "x-conditional-scopes": {
+          "description": "by the draft's kind",
+          "kind": {
+            "advance": [
+              "advances.create"
+            ],
+            "credit_note": [
+              "invoices.credit_note"
+            ],
+            "debit_note": [
+              "invoices.debit_note"
+            ]
+          }
+        },
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "the draft's ETag / version; mismatch answers 409 version_conflict"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "Delete a draft",
+        "operationId": "invoiceDelete",
+        "x-scopes": [
+          "invoices.draft.delete"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "not_a_draft",
+          "settlement_incomplete",
+          "legal_pending",
+          "environment_reset"
+        ],
+        "x-conditional-scopes": {
+          "description": "by the draft's kind",
+          "kind": {
+            "advance": [
+              "advances.create"
+            ],
+            "credit_note": [
+              "invoices.credit_note"
+            ],
+            "debit_note": [
+              "invoices.debit_note"
+            ]
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/by-ref/{external_ref}": {
+      "get": {
+        "tags": [
+          "invoices"
+        ],
+        "operationId": "invoiceByRef",
+        "x-scopes": [
+          "invoices.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/externalRef"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/issue": {
+      "post": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "Issue a draft",
+        "description": "Issues the draft with the same checks and steps as issuing in the EasyInvoice web application: seller identity, working hours, VAT status, buyer readiness and VIES, KPD, the fiscalization rules, advance settlement; then the number is claimed and, where required, the protective code (ZKI) is computed; then the exchange rate is frozen, the document is sealed, one interactive fiscalization attempt is made, the PDF and UBL are produced, and the delivery route and the eRačun submission are recorded. Requires `Idempotency-Key`. The number is final when 201 is returned.",
+        "operationId": "invoiceIssue",
+        "x-scopes": [
+          "invoices.issue"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "idempotency_key_required",
+          "idempotency_conflict",
+          "idempotency_in_progress",
+          "not_a_draft",
+          "already_issued",
+          "validation_failed",
+          "buyer_not_ready",
+          "kpd_required",
+          "kpd_invalid",
+          "seller_identity_incomplete",
+          "vat_status_mismatch",
+          "working_hours",
+          "fiscal_refused",
+          "fiscal_issue_now",
+          "empty_document",
+          "language_unsupported",
+          "amount_invalid",
+          "currency_mismatch",
+          "advance_exhausted",
+          "over_settled",
+          "settlement_incomplete",
+          "advance_mismatch",
+          "capability_unavailable",
+          "legal_pending",
+          "environment_reset",
+          "simulation_not_allowed"
+        ],
+        "x-conditional-scopes": {
+          "description": "by the draft's kind and its planned settlements (see the permissions documentation: conditional scopes)",
+          "kind": {
+            "advance": [
+              "advances.create"
+            ],
+            "credit_note": [
+              "invoices.credit_note"
+            ],
+            "debit_note": [
+              "invoices.debit_note"
+            ]
+          },
+          "settle_advances": [
+            "advances.settle"
+          ]
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "$ref": "#/components/parameters/idempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/simulate"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueOptions"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Issued"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/storno": {
+      "post": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "Cancel an issued invoice in full (UNTDID 384) under the next invoice number",
+        "operationId": "invoiceStorno",
+        "x-scopes": [
+          "invoices.storno"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "idempotency_key_required",
+          "idempotency_conflict",
+          "idempotency_in_progress",
+          "already_reversed",
+          "not_a_draft",
+          "fiscal_refused",
+          "fiscal_issue_now",
+          "capability_unavailable",
+          "legal_pending",
+          "environment_reset",
+          "simulation_not_allowed"
+        ],
+        "x-conditional-scopes": {
+          "description": "a storno of an advance invoice (386) also needs advances.reverse",
+          "kind": {
+            "advance": [
+              "advances.reverse"
+            ]
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "$ref": "#/components/parameters/idempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/simulate"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "external_ref": {
+                    "$ref": "#/components/schemas/ExternalRef"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Issued"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/credit-notes": {
+      "post": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "Create a credit note (381) on an issued document",
+        "description": "`mode: full` creates and issues a credit note for the whole creditable remainder in one step (refused with `already_reversed` when anything was credited already). `mode: partial` creates a draft with the given lines, to be issued with `POST /invoices/{id}/issue`. `settle_parent` records the credit as a payment on the parent document.",
+        "operationId": "invoiceCreditNote",
+        "x-scopes": [
+          "invoices.credit_note"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "idempotency_key_required",
+          "idempotency_conflict",
+          "idempotency_in_progress",
+          "validation_failed",
+          "over_credit",
+          "already_reversed",
+          "empty_document",
+          "amount_invalid",
+          "kpd_invalid",
+          "fiscal_refused",
+          "capability_unavailable",
+          "legal_pending",
+          "environment_reset",
+          "simulation_not_allowed"
+        ],
+        "x-conditional-scopes": {
+          "description": "a credit note of an advance invoice (386) also needs advances.reverse",
+          "kind": {
+            "advance": [
+              "advances.reverse"
+            ]
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "$ref": "#/components/parameters/idempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/simulate"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditNoteWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created (a draft for partial, an issued document for full)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/debit-notes": {
+      "post": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "Create a debit note (383) draft on an issued document",
+        "operationId": "invoiceDebitNote",
+        "x-scopes": [
+          "invoices.debit_note"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "idempotency_key_required",
+          "idempotency_conflict",
+          "idempotency_in_progress",
+          "validation_failed",
+          "empty_document",
+          "amount_invalid",
+          "kpd_invalid",
+          "fiscal_refused",
+          "capability_unavailable",
+          "legal_pending",
+          "environment_reset",
+          "simulation_not_allowed"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "$ref": "#/components/parameters/idempotencyKeyOptional"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DebitNoteWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Draft created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/apply-credit": {
+      "post": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "Record an issued credit note as a payment on its parent (idempotent through the CN reference)",
+        "operationId": "invoiceApplyCredit",
+        "x-scopes": [
+          "invoices.credit_note"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "idempotency_key_required",
+          "idempotency_conflict",
+          "idempotency_in_progress",
+          "validation_failed",
+          "over_credit",
+          "currency_mismatch",
+          "legal_pending",
+          "environment_reset"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "$ref": "#/components/parameters/idempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRollup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/related": {
+      "get": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "The document's family (parent, stornos, credit and debit notes, advances, finals, conversions)",
+        "operationId": "invoiceRelated",
+        "x-scopes": [
+          "invoices.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RelatedDocument"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/pdf": {
+      "get": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "The PDF of an issued document (the stored render; rendered on first request when missing, from the verified snapshot only)",
+        "description": "When the PDF file is missing, the server renders it on request from the verified, frozen revision of the issued document; when that revision cannot be verified the reply is `409 snapshot_unavailable` and nothing is rendered. Rendering never modifies the document, claims a number, creates a revision, recalculates from current data, changes payments, or triggers fiscalization or eRačun. Rendering counts against the `pdf_render` rate limit class. `lang` must be one of the document's frozen languages.",
+        "operationId": "invoicePdf",
+        "x-scopes": [
+          "documents.pdf.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "not_a_draft",
+          "snapshot_unavailable",
+          "language_unsupported"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "one of the document's frozen languages (default the first)"
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "current",
+                "delivered"
+              ]
+            },
+            "description": "delivered = the copy handed to the buyer before a late JIR, when one exists"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/ubl": {
+      "get": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "The UBL 2.1 / EN 16931 XML of an issued document",
+        "operationId": "invoiceUbl",
+        "x-scopes": [
+          "documents.ubl.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "not_a_draft"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/payments": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "operationId": "paymentsList",
+        "x-scopes": [
+          "payments.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Record a payment on an issued document (never on a quote or proforma)",
+        "operationId": "paymentRecord",
+        "x-scopes": [
+          "payments.record"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "idempotency_key_required",
+          "idempotency_conflict",
+          "idempotency_in_progress",
+          "validation_failed",
+          "amount_invalid",
+          "currency_mismatch",
+          "reserved_reference",
+          "conflict",
+          "legal_pending",
+          "environment_reset"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/idempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/payments/{payment_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        },
+        {
+          "name": "payment_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "delete": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Delete a user-recorded payment (system rows CN / ADV / PRE are refused)",
+        "operationId": "paymentDelete",
+        "x-scopes": [
+          "payments.correct"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "idempotency_key_required",
+          "idempotency_conflict",
+          "idempotency_in_progress",
+          "system_payment",
+          "legal_pending",
+          "environment_reset"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/idempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted; the new rollup",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRollup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/fiscalization": {
+      "get": {
+        "tags": [
+          "fiscalization"
+        ],
+        "summary": "The consumer fiscalization record of the document",
+        "operationId": "fiscalizationGet",
+        "x-scopes": [
+          "fiscalization.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fiscalization"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/fiscalization/retry": {
+      "post": {
+        "tags": [
+          "fiscalization"
+        ],
+        "summary": "One manual fiscalization delivery attempt for the document (never a second ZKI)",
+        "operationId": "fiscalizationRetry",
+        "x-scopes": [
+          "fiscalization.retry"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "idempotency_key_required",
+          "idempotency_conflict",
+          "idempotency_in_progress",
+          "conflict",
+          "capability_unavailable",
+          "legal_pending",
+          "simulation_not_allowed"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "$ref": "#/components/parameters/idempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/simulate"
+          }
+        ],
+        "responses": {
+          "202": {
+            "$ref": "#/components/responses/OperationAccepted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/eracun": {
+      "get": {
+        "tags": [
+          "eracun"
+        ],
+        "summary": "Delivery route, submission state and recipient availability",
+        "operationId": "eracunGet",
+        "x-scopes": [
+          "eracun.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Eracun"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/eracun/send": {
+      "post": {
+        "tags": [
+          "eracun"
+        ],
+        "summary": "Send (or report) the document through FINA where its delivery route allows a manual send",
+        "operationId": "eracunSend",
+        "x-scopes": [
+          "eracun.send"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "idempotency_key_required",
+          "idempotency_conflict",
+          "idempotency_in_progress",
+          "conflict",
+          "capability_unavailable",
+          "legal_pending",
+          "simulation_not_allowed"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "$ref": "#/components/parameters/idempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/simulate"
+          }
+        ],
+        "responses": {
+          "202": {
+            "$ref": "#/components/responses/OperationAccepted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/eracun/retry": {
+      "post": {
+        "tags": [
+          "eracun"
+        ],
+        "summary": "Retry a failed or unknown eRačun submission (the server reconciles first; never a blind resend)",
+        "operationId": "eracunRetry",
+        "x-scopes": [
+          "eracun.retry"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "idempotency_key_required",
+          "idempotency_conflict",
+          "idempotency_in_progress",
+          "conflict",
+          "capability_unavailable",
+          "legal_pending",
+          "simulation_not_allowed"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "$ref": "#/components/parameters/idempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/simulate"
+          }
+        ],
+        "responses": {
+          "202": {
+            "$ref": "#/components/responses/OperationAccepted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/advances/candidates": {
+      "get": {
+        "tags": [
+          "advances"
+        ],
+        "summary": "Issued advances (386) a final draft may settle (same buyer, same currency, remaining > 0, not reversed)",
+        "operationId": "advanceCandidates",
+        "x-scopes": [
+          "advances.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed",
+          "not_a_draft"
+        ],
+        "parameters": [
+          {
+            "name": "for",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "the final draft's id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdvanceCandidate"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/advances": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "get": {
+        "tags": [
+          "advances"
+        ],
+        "summary": "The settlement plan of a final (draft or issued)",
+        "operationId": "advancesGet",
+        "x-scopes": [
+          "advances.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "advances"
+        ],
+        "summary": "Plan the settlement of an advance on a final draft",
+        "operationId": "advancePlan",
+        "x-scopes": [
+          "advances.settle"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "idempotency_key_required",
+          "idempotency_conflict",
+          "idempotency_in_progress",
+          "validation_failed",
+          "not_a_draft",
+          "advance_exhausted",
+          "over_settled",
+          "advance_mismatch",
+          "currency_mismatch",
+          "legal_pending",
+          "environment_reset"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/idempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "advance_id"
+                ],
+                "properties": {
+                  "advance_id": {
+                    "type": "integer"
+                  },
+                  "amount": {
+                    "$ref": "#/components/schemas/Decimal",
+                    "description": "gross to settle; default min(remaining, room)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/advances/{advance_id}": {
+      "delete": {
+        "tags": [
+          "advances"
+        ],
+        "summary": "Remove a planned (not yet reserved) settlement",
+        "operationId": "advanceUnplan",
+        "x-scopes": [
+          "advances.settle"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "idempotency_key_required",
+          "idempotency_conflict",
+          "idempotency_in_progress",
+          "not_a_draft",
+          "settlement_incomplete",
+          "legal_pending",
+          "environment_reset"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "name": "advance_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/idempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/operations": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "The calling integration's operations (the \"needs attention\" list with state=attention_required)",
+        "operationId": "operationsList",
+        "x-scopes": [],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed"
+        ],
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OperationState"
+              }
+            },
+            "style": "form",
+            "explode": false
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resource_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "updated_since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/cursor"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Operation"
+                      }
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/operations/{operation_id}": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "operationId": "operationGet",
+        "x-scopes": [],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/operationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/operations/{operation_id}/retry": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Retry the external step of an operation (needs the step's scope; never issues a second document)",
+        "operationId": "operationRetry",
+        "x-scopes": [],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "idempotency_key_required",
+          "idempotency_conflict",
+          "idempotency_in_progress",
+          "conflict",
+          "capability_unavailable",
+          "legal_pending",
+          "simulation_not_allowed"
+        ],
+        "x-conditional-scopes": {
+          "description": "the scope of the step being retried (the operation names it); a settlement step is not retryable here (409 conflict)",
+          "step": {
+            "fiscalization": [
+              "fiscalization.retry"
+            ],
+            "eracun": [
+              "eracun.retry"
+            ]
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/operationId"
+          },
+          {
+            "$ref": "#/components/parameters/idempotencyKey"
+          }
+        ],
+        "responses": {
+          "202": {
+            "$ref": "#/components/responses/OperationAccepted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/reports/sales": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Sales summary for a year and currency",
+        "operationId": "reportSales",
+        "x-scopes": [
+          "reports.sales.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed"
+        ],
+        "x-access-models": [
+          "company"
+        ],
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "internal",
+                "imported"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/reports/vat": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "The VAT summary of a period",
+        "operationId": "reportVat",
+        "x-scopes": [
+          "reports.tax.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed"
+        ],
+        "x-access-models": [
+          "company"
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}$"
+            }
+          },
+          {
+            "name": "quarter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/reports/receivables": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Aged receivables grouped by contact",
+        "operationId": "reportReceivables",
+        "x-scopes": [
+          "reports.receivables.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed"
+        ],
+        "x-access-models": [
+          "company"
+        ],
+        "parameters": [
+          {
+            "name": "as_of",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/contacts/{id}/external-refs": {
+      "post": {
+        "tags": [
+          "contacts"
+        ],
+        "summary": "Claim an external reference for an existing contact",
+        "operationId": "contactClaimRef",
+        "x-scopes": [
+          "external_refs.claim",
+          "contacts.write"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed",
+          "external_ref_exists",
+          "legal_pending"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalRefClaim"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/items/{id}/external-refs": {
+      "post": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Claim an external reference for an existing item",
+        "operationId": "itemClaimRef",
+        "x-scopes": [
+          "external_refs.claim",
+          "items.write"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed",
+          "external_ref_exists",
+          "legal_pending"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalRefClaim"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/invoices/{id}/external-refs": {
+      "post": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "Claim an external reference for an existing document (company-model keys; an integration-model key may claim only a document it owns)",
+        "operationId": "invoiceClaimRef",
+        "x-scopes": [
+          "external_refs.claim",
+          "invoices.read"
+        ],
+        "x-environments": [
+          "demo",
+          "prod"
+        ],
+        "x-status": "planned",
+        "x-feature": "public_api",
+        "x-errors": [
+          "validation_failed",
+          "external_ref_exists",
+          "legal_pending"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalRefClaim"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "inv_<env>_<company>.<secret>"
+      }
+    },
+    "parameters": {
+      "id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "operationId": {
+        "name": "operation_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^op_[0-9A-Za-z]{10,32}$"
+        }
+      },
+      "externalRef": {
+        "name": "external_ref",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/ExternalRef"
+        }
+      },
+      "cursor": {
+        "name": "cursor",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        },
+        "description": "opaque, from the previous page's next_cursor"
+      },
+      "limit": {
+        "name": "limit",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 50
+        }
+      },
+      "idempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/IdempotencyKey"
+        }
+      },
+      "idempotencyKeyOptional": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "$ref": "#/components/schemas/IdempotencyKey"
+        }
+      },
+      "simulate": {
+        "name": "X-EasyInvoice-Simulate",
+        "in": "header",
+        "required": false,
+        "description": "DEMO only. `fiscalization=success|failure|timeout|unknown`, `eracun=accepted|rejected|timeout`, comma separated. PROD answers 400 simulation_not_allowed.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Error: the JSON error envelope with a stable `code` (see the error handling documentation)",
+        "headers": {
+          "X-Request-Id": {
+            "schema": {
+              "type": "string"
+            }
+          },
+          "Retry-After": {
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ContactCreated": {
+        "description": "Created",
+        "headers": {
+          "Location": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Contact"
+            }
+          }
+        }
+      },
+      "Issued": {
+        "description": "The document is issued (number final) and the external steps are described by `operation`",
+        "headers": {
+          "Location": {
+            "schema": {
+              "type": "string"
+            }
+          },
+          "Idempotent-Replayed": {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/IssueResult"
+            }
+          }
+        }
+      },
+      "OperationAccepted": {
+        "description": "Accepted",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Operation"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Decimal": {
+        "type": "string",
+        "pattern": "^-?\\d{1,15}(\\.\\d{1,4})?$",
+        "description": "a decimal number as a string; money uses at most 2 places, quantities / rates / percentages at most 4"
+      },
+      "Money": {
+        "type": "object",
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "ExternalRef": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[\\x21-\\x7E\\u00A0-\\uFFFF]+$"
+      },
+      "IdempotencyKey": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[\\x21-\\x7E]+$"
+      },
+      "Timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "RFC 3339, UTC"
+      },
+      "DocumentKind": {
+        "type": "string",
+        "enum": [
+          "invoice",
+          "advance",
+          "proforma",
+          "quote",
+          "credit_note",
+          "debit_note"
+        ]
+      },
+      "DocumentTypeCode": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "380",
+          "381",
+          "383",
+          "384",
+          "386",
+          null
+        ],
+        "description": "UNTDID 1001 (null for quote / proforma)"
+      },
+      "PartyType": {
+        "type": "string",
+        "enum": [
+          "business",
+          "public_body",
+          "private"
+        ]
+      },
+      "PaymentMethod": {
+        "type": "string",
+        "enum": [
+          "transaction_account",
+          "cash",
+          "card",
+          "other"
+        ]
+      },
+      "PaymentRowMethod": {
+        "type": "string",
+        "enum": [
+          "cash",
+          "bank",
+          "card",
+          "other"
+        ]
+      },
+      "VatCategory": {
+        "type": "string",
+        "enum": [
+          "S",
+          "AE",
+          "E",
+          "Z",
+          "K",
+          "G",
+          "TM"
+        ],
+        "description": "TM only with the margin scheme feature"
+      },
+      "OperationState": {
+        "type": "string",
+        "enum": [
+          "accepted",
+          "processing",
+          "completed",
+          "failed",
+          "external_pending",
+          "external_unknown",
+          "attention_required",
+          "cancelled"
+        ],
+        "description": "The state of an operation, computed live from the underlying records"
+      },
+      "OperationStepState": {
+        "type": "string",
+        "enum": [
+          "not_required",
+          "external",
+          "not_configured",
+          "blocked",
+          "pending",
+          "processing",
+          "unknown",
+          "attention_required",
+          "completed",
+          "failed",
+          "cancelled"
+        ],
+        "description": "The state of one step of an operation"
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message",
+              "request_id"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "request_id": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "required_scopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "retry_after": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "docs": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Integration": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Me": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "label": {
+                "type": "string"
+              },
+              "environment": {
+                "type": "string",
+                "enum": [
+                  "demo",
+                  "prod"
+                ]
+              },
+              "access_model": {
+                "type": "string",
+                "enum": [
+                  "company",
+                  "integration"
+                ]
+              },
+              "scopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "expires_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "created_at": {
+                "$ref": "#/components/schemas/Timestamp"
+              }
+            }
+          },
+          "integration": {
+            "$ref": "#/components/schemas/Integration"
+          },
+          "company": {
+            "type": "object",
+            "properties": {
+              "public_id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "api": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "contract": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Capabilities": {
+        "type": "object",
+        "description": "What the company can do through the calling key right now; computed live on every call. `available: true` means every check passed.",
+        "required": [
+          "company",
+          "environment",
+          "api",
+          "key",
+          "legal",
+          "capabilities",
+          "limits",
+          "computed_at",
+          "sources_unavailable"
+        ],
+        "properties": {
+          "company": {
+            "type": "object",
+            "required": [
+              "public_id",
+              "state",
+              "country",
+              "vat_status"
+            ],
+            "properties": {
+              "public_id": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "active"
+                ]
+              },
+              "country": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              "vat_status": {
+                "type": "string",
+                "enum": [
+                  "registered",
+                  "not_registered"
+                ]
+              }
+            }
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "demo",
+              "prod"
+            ]
+          },
+          "api": {
+            "type": "object",
+            "required": [
+              "version",
+              "contract",
+              "platform_switch",
+              "company_switch"
+            ],
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "contract": {
+                "type": "string",
+                "description": "the contract date (openapi info.version)"
+              },
+              "platform_switch": {
+                "type": "string",
+                "enum": [
+                  "on"
+                ]
+              },
+              "company_switch": {
+                "type": "string",
+                "enum": [
+                  "on"
+                ]
+              }
+            }
+          },
+          "key": {
+            "type": "object",
+            "required": [
+              "id",
+              "integration",
+              "access_model",
+              "scopes",
+              "expires_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "integration": {
+                "$ref": "#/components/schemas/Integration"
+              },
+              "access_model": {
+                "type": "string",
+                "enum": [
+                  "company",
+                  "integration"
+                ]
+              },
+              "scopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "restrictions": {
+                "type": "object",
+                "properties": {
+                  "document_kinds": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/DocumentKind"
+                    }
+                  }
+                }
+              },
+              "expires_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "rotation": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "grace_until": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "rotated_to_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "legal": {
+            "type": "object",
+            "required": [
+              "operate"
+            ],
+            "properties": {
+              "operate": {
+                "type": "boolean"
+              },
+              "pending_documents": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "capabilities": {
+            "type": "object",
+            "description": "one entry per capability id (a scope id or a sub-capability such as invoices.issue.consumer)",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Capability"
+            }
+          },
+          "reference": {
+            "type": "object",
+            "properties": {
+              "number_templates": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "premises_code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "device_code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "currencies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "languages": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "vat_rates": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "payment_methods": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PaymentMethod"
+                }
+              }
+            }
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "demo": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "DEMO only",
+            "properties": {
+              "generation": {
+                "type": "integer"
+              },
+              "simulate_header": {
+                "type": "string"
+              },
+              "simulate_values": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "email": {
+                "type": "string",
+                "enum": [
+                  "sink"
+                ]
+              }
+            }
+          },
+          "computed_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "sources_unavailable": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Capability": {
+        "type": "object",
+        "required": [
+          "available"
+        ],
+        "properties": {
+          "available": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "true = every layer passed; false = a blocker exists; null = unknown (a readiness source failed, listed in sources_unavailable)"
+          },
+          "in_scope": {
+            "type": "boolean",
+            "description": "whether the calling key holds the scope"
+          },
+          "milestone": {
+            "type": "string",
+            "description": "Informational only: the planned delivery stage of the operation family; absent once the family is delivered. Not a promise of availability: `available` is authoritative."
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "code"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "feature": {
+                  "type": "string"
+                },
+                "retryable": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fiscalization": {
+            "type": "string",
+            "enum": [
+              "none",
+              "external",
+              "direct",
+              "simulated"
+            ]
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "PROD",
+              "TEST",
+              "DEMO"
+            ]
+          },
+          "operator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prod_authorized": {
+            "type": "boolean"
+          },
+          "certificate": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "state": {
+                "type": "string"
+              },
+              "expires_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          },
+          "eracun": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string"
+              },
+              "send_ready": {
+                "type": "boolean"
+              },
+              "report_ready": {
+                "type": "boolean"
+              },
+              "traffic": {
+                "type": "string",
+                "enum": [
+                  "on",
+                  "off"
+                ]
+              },
+              "simulated": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "Limits": {
+        "type": "object",
+        "description": "The effective limits for this key. Configuration, not a performance guarantee.",
+        "properties": {
+          "rate": {
+            "type": "object",
+            "properties": {
+              "key_per_minute": {
+                "type": "integer",
+                "description": "requests per minute for this key; default 60, bounded by the operator's cap"
+              },
+              "company_per_minute": {
+                "type": "integer",
+                "description": "aggregate over every key of the company; creating more keys never raises it"
+              },
+              "classes": {
+                "type": "object",
+                "description": "additional limits per expensive operation class",
+                "properties": {
+                  "document_issue": {
+                    "type": "integer"
+                  },
+                  "pdf_render": {
+                    "type": "integer"
+                  },
+                  "reports": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          },
+          "body_bytes": {
+            "type": "integer"
+          },
+          "page_size_max": {
+            "type": "integer"
+          }
+        }
+      },
+      "Company": {
+        "type": "object",
+        "properties": {
+          "public_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "oib": {
+            "type": "string"
+          },
+          "vat_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vat_status": {
+            "type": "string",
+            "enum": [
+              "registered",
+              "not_registered"
+            ]
+          },
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "base_currency": {
+            "type": "string"
+          },
+          "premises_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number_templates": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "BankAccount": {
+        "type": "object",
+        "properties": {
+          "iban": {
+            "type": "string"
+          },
+          "bic": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "primary": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Address": {
+        "type": "object",
+        "required": [
+          "street",
+          "city",
+          "postal_code",
+          "country"
+        ],
+        "properties": {
+          "street": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "postal_code": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2"
+          }
+        }
+      },
+      "ExternalRefClaim": {
+        "type": "object",
+        "required": [
+          "external_ref"
+        ],
+        "properties": {
+          "external_ref": {
+            "$ref": "#/components/schemas/ExternalRef"
+          }
+        }
+      },
+      "Report": {
+        "type": "object",
+        "description": "A report. Money as decimal strings. A report can contain fields not listed here; clients must ignore unknown fields.",
+        "required": [
+          "report",
+          "generated_at",
+          "truncated"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "report": {
+            "type": "string",
+            "enum": [
+              "sales",
+              "vat",
+              "receivables"
+            ]
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "period": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date"
+              },
+              "to": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "the time budget cut the computation short; narrow the period"
+          }
+        }
+      },
+      "ReferenceSet": {
+        "type": "object",
+        "properties": {
+          "set": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ContactWrite": {
+        "type": "object",
+        "required": [
+          "name",
+          "party_type",
+          "address"
+        ],
+        "properties": {
+          "external_ref": {
+            "$ref": "#/components/schemas/ExternalRef"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "party_type": {
+            "$ref": "#/components/schemas/PartyType"
+          },
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "registration_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "OIB for Croatian parties (MOD 11,10 validated), other registration ids otherwise"
+          },
+          "vat_number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "EU VAT id with country prefix; foreign tax ids accepted (format classified, VIES on EU)"
+          },
+          "hr_establishment": {
+            "type": "boolean",
+            "description": "a foreign party with a Croatian establishment"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "defaults": {
+            "type": "object",
+            "properties": {
+              "currency": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "language": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "payment_days": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "vat_rate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "late_fee_rate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "suppress_reminders": {
+                "type": "boolean"
+              }
+            }
+          },
+          "credit_limit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Contact": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ContactWrite"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "integration": {
+                "$ref": "#/components/schemas/Integration"
+              },
+              "external_refs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "integration": {
+                      "$ref": "#/components/schemas/Integration"
+                    },
+                    "external_ref": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "vies": {
+                "$ref": "#/components/schemas/ViesState"
+              },
+              "sample": {
+                "type": "boolean",
+                "description": "DEMO sample row"
+              },
+              "created_at": {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              "updated_at": {
+                "$ref": "#/components/schemas/Timestamp"
+              }
+            }
+          }
+        ]
+      },
+      "ContactList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Contact"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ViesState": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "absent",
+              "pending",
+              "valid",
+              "invalid",
+              "malformed",
+              "unavailable",
+              "stale"
+            ]
+          },
+          "vat_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "request_identifier": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "definite": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ItemWrite": {
+        "type": "object",
+        "required": [
+          "names",
+          "rate"
+        ],
+        "properties": {
+          "external_ref": {
+            "$ref": "#/components/schemas/ExternalRef"
+          },
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "names": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "minProperties": 1,
+            "description": "per language, at least one; keys en / hr / hu / de / it"
+          },
+          "units": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "rate": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "cost": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "kpd_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "validated against the catalogue effective today"
+          },
+          "tracks_stock": {
+            "type": "boolean"
+          },
+          "stock_threshold": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opening_stock": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "accepted only while the item has no ledger history"
+          }
+        }
+      },
+      "Item": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ItemWrite"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "integration": {
+                "$ref": "#/components/schemas/Integration"
+              },
+              "kpd": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "missing",
+                      "invalid",
+                      "expiring",
+                      "renamed"
+                    ]
+                  },
+                  "review_status": {
+                    "type": "string"
+                  }
+                }
+              },
+              "stock_level": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "is_bundle": {
+                "type": "boolean"
+              },
+              "version": {
+                "type": "integer",
+                "description": "the KPD optimistic-lock version"
+              },
+              "sample": {
+                "type": "boolean"
+              },
+              "created_at": {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              "updated_at": {
+                "$ref": "#/components/schemas/Timestamp"
+              }
+            }
+          }
+        ]
+      },
+      "ItemList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Buyer": {
+        "type": "object",
+        "description": "Either `contact_id` (the contact's current data is snapshotted into the document) or an inline buyer; with both, inline fields override the snapshot for this document only.",
+        "properties": {
+          "contact_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "party_type": {
+            "$ref": "#/components/schemas/PartyType"
+          },
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "registration_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vat_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hr_establishment": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "LineWrite": {
+        "type": "object",
+        "required": [
+          "description",
+          "quantity",
+          "unit_price"
+        ],
+        "properties": {
+          "item_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "fills description, unit, unit_price and KPD from the catalogue; explicit fields override"
+          },
+          "item_external_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "item_sku": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit_price": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "discount_percent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vat_rate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "percent; default the document's"
+          },
+          "vat_category": {
+            "$ref": "#/components/schemas/VatCategory"
+          },
+          "kpd_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "section": {
+            "type": "boolean",
+            "description": "a heading row without money"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Line": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LineWrite"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "net": {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              "vat": {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              "gross": {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              "kpd": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "display": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "InvoiceWrite": {
+        "type": "object",
+        "required": [
+          "kind",
+          "buyer",
+          "lines"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/DocumentKind"
+          },
+          "external_ref": {
+            "$ref": "#/components/schemas/ExternalRef"
+          },
+          "buyer": {
+            "$ref": "#/components/schemas/Buyer"
+          },
+          "currency": {
+            "type": "string",
+            "default": "EUR"
+          },
+          "date_issued": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "default today; a consumer invoice under direct fiscalization must be today or carry confirm_issue_now at issue"
+          },
+          "due_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "payment_term_days": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "payment_method": {
+            "$ref": "#/components/schemas/PaymentMethod"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "PDF languages; default the company's"
+          },
+          "vat_rate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "document default percent"
+          },
+          "vat_category": {
+            "$ref": "#/components/schemas/VatCategory"
+          },
+          "business_process": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "BT-23 (P1…P12); defaults per kind"
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "buyer reference (BT-10 / order)"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manual_exchange_rate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prepaid_received": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "čl. 159/4 amount already received outside an advance invoice (plain invoices only)"
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/LineWrite"
+            }
+          },
+          "settle_advances": {
+            "type": "array",
+            "description": "advances to settle on this final (planned before issue; same as POST /invoices/{id}/advances)",
+            "items": {
+              "type": "object",
+              "required": [
+                "advance_id"
+              ],
+              "properties": {
+                "advance_id": {
+                  "type": "integer"
+                },
+                "amount": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "metadata": {
+            "type": "object",
+            "propertyNames": {
+              "maxLength": 40
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "maxProperties": 20,
+            "description": "opaque client data stored with the document (keys at most 40, values at most 500 characters)"
+          }
+        }
+      },
+      "IssueOptions": {
+        "type": "object",
+        "properties": {
+          "confirm_issue_now": {
+            "type": "boolean",
+            "description": "accept that a consumer invoice dated another day is issued with today's date (the fiscal rule)"
+          },
+          "settle_parent": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Invoice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DocumentKind"
+          },
+          "type_code": {
+            "$ref": "#/components/schemas/DocumentTypeCode"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "issued"
+            ]
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_refs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "integration": {
+                  "$ref": "#/components/schemas/Integration"
+                },
+                "external_ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "integration": {
+            "$ref": "#/components/schemas/Integration"
+          },
+          "buyer": {
+            "$ref": "#/components/schemas/Buyer"
+          },
+          "seller_snapshot": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "currency": {
+            "type": "string"
+          },
+          "date_issued": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "due_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "issued_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "payment_method": {
+            "$ref": "#/components/schemas/PaymentMethod"
+          },
+          "business_process": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "net": {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              "vat": {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              "gross": {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              "prepaid": {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              "due": {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              "vat_breakdown": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "rate": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string"
+                    },
+                    "net": {
+                      "type": "string"
+                    },
+                    "vat": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "fx": {
+            "type": "object",
+            "properties": {
+              "base_currency": {
+                "type": "string"
+              },
+              "rate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rate_date": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "base_total": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            }
+          },
+          "payment": {
+            "$ref": "#/components/schemas/PaymentRollup",
+            "x-scope": "payments.read",
+            "description": "present only when the key holds payments.read (see the permissions documentation: field visibility)"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Payment"
+            },
+            "x-scope": "payments.read",
+            "description": "include=payments"
+          },
+          "fiscalization": {
+            "$ref": "#/components/schemas/Fiscalization",
+            "x-scope": "fiscalization.read",
+            "description": "include=fiscalization"
+          },
+          "eracun": {
+            "$ref": "#/components/schemas/Eracun",
+            "x-scope": "eracun.read",
+            "description": "include=eracun"
+          },
+          "advances": {
+            "$ref": "#/components/schemas/SettlementPlan",
+            "x-scope": "advances.read",
+            "description": "include=advances"
+          },
+          "related": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelatedDocument"
+            },
+            "x-scope": "invoices.read",
+            "description": "include=related; ownership-filtered for integration-model keys"
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Operation"
+            },
+            "description": "include=operations; the calling integration's own operations only"
+          },
+          "parent_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "the document this storno / credit / debit note targets"
+          },
+          "converted_to_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "string",
+            "description": "the draft's version for If-Match"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "pdf": {
+                "type": "string",
+                "x-scope": "documents.pdf.read"
+              },
+              "ubl": {
+                "type": "string",
+                "x-scope": "documents.ubl.read"
+              },
+              "self": {
+                "type": "string"
+              }
+            },
+            "description": "pdf / ubl links appear only with their scope"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "sample": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        }
+      },
+      "InvoiceList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Invoice"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "IssueResult": {
+        "type": "object",
+        "required": [
+          "invoice",
+          "operation"
+        ],
+        "properties": {
+          "invoice": {
+            "$ref": "#/components/schemas/Invoice"
+          },
+          "operation": {
+            "$ref": "#/components/schemas/Operation"
+          },
+          "settlement_stornos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Invoice"
+            },
+            "description": "the 381 stornos issued for settled advances"
+          },
+          "simulated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ValidationResult": {
+        "type": "object",
+        "properties": {
+          "would_issue": {
+            "type": "boolean"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "refusals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "fiscalization": {
+            "type": "object",
+            "properties": {
+              "obligation": {
+                "type": "string"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "execution": {
+                "type": "string"
+              },
+              "would_fiscalize": {
+                "type": "boolean"
+              }
+            }
+          },
+          "delivery_route": {
+            "type": "object",
+            "properties": {
+              "route": {
+                "type": "string"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "CreditNoteWrite": {
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "full",
+              "partial"
+            ]
+          },
+          "external_ref": {
+            "$ref": "#/components/schemas/ExternalRef"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineWrite"
+            },
+            "description": "partial only; line quantities follow the same sign rules as credit notes created in the EasyInvoice web application"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "settle_parent": {
+            "type": "boolean"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DebitNoteWrite": {
+        "type": "object",
+        "required": [
+          "lines"
+        ],
+        "properties": {
+          "external_ref": {
+            "$ref": "#/components/schemas/ExternalRef"
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/LineWrite"
+            }
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RelatedDocument": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "parent",
+              "storno",
+              "credit_note",
+              "debit_note",
+              "advance",
+              "final",
+              "settlement_storno",
+              "converted_from",
+              "converted_to"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DocumentKind"
+          },
+          "type_code": {
+            "$ref": "#/components/schemas/DocumentTypeCode"
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "gross": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      },
+      "PaymentWrite": {
+        "type": "object",
+        "required": [
+          "amount",
+          "paid_on"
+        ],
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "paid_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "method": {
+            "$ref": "#/components/schemas/PaymentRowMethod"
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "never a CN / ADV / PRE prefix"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "external_ref": {
+            "$ref": "#/components/schemas/ExternalRef"
+          }
+        }
+      },
+      "Payment": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PaymentWrite"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "system_kind": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "CN",
+                  "ADV",
+                  "PRE",
+                  null
+                ]
+              },
+              "credit_note_number": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "integration": {
+                "$ref": "#/components/schemas/Integration"
+              },
+              "created_at": {
+                "$ref": "#/components/schemas/Timestamp"
+              }
+            }
+          }
+        ]
+      },
+      "PaymentList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Payment"
+            }
+          },
+          "rollup": {
+            "$ref": "#/components/schemas/PaymentRollup"
+          }
+        }
+      },
+      "PaymentRollup": {
+        "type": "object",
+        "properties": {
+          "amount_paid": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "outstanding": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "overpaid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paid_status": {
+            "type": "string",
+            "enum": [
+              "paid",
+              "partial",
+              "unpaid",
+              "overdue",
+              "credit",
+              "converted",
+              "accepted",
+              "declined",
+              "expired",
+              "sent",
+              "open"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      },
+      "PaymentResult": {
+        "type": "object",
+        "properties": {
+          "payment": {
+            "$ref": "#/components/schemas/Payment"
+          },
+          "rollup": {
+            "$ref": "#/components/schemas/PaymentRollup"
+          },
+          "obligations": {
+            "type": "object",
+            "description": "Art. 53 payment-report evaluation, when applicable",
+            "additionalProperties": true
+          }
+        }
+      },
+      "Fiscalization": {
+        "type": "object",
+        "description": "The fiscalization record of the document (without the XML messages)",
+        "properties": {
+          "obligation": {
+            "type": "string",
+            "enum": [
+              "REQUIRED",
+              "NOT_REQUIRED",
+              "REVIEW"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "execution": {
+            "type": "string",
+            "enum": [
+              "none",
+              "external",
+              "direct",
+              "simulated"
+            ]
+          },
+          "environment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "PROD",
+              "TEST",
+              "DEMO",
+              null
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "prepared",
+              "pending",
+              "confirmed",
+              "action_required",
+              "technically_expired",
+              "not_required",
+              "review",
+              "not_configured",
+              "external_unverified",
+              "external_recorded"
+            ]
+          },
+          "zki": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "jir": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "jir_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "qr_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_means": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "G",
+              "K",
+              "T",
+              "O",
+              null
+            ]
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "next_attempt_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "legal_deadline_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "deadline_state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ok",
+              "approaching",
+              "missed",
+              null
+            ]
+          },
+          "last_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "simulated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Eracun": {
+        "type": "object",
+        "description": "The eRačun state of the document: delivery route, recipient availability, delivery job and submission",
+        "properties": {
+          "route": {
+            "type": "string",
+            "enum": [
+              "FINA_EINVOICE",
+              "FINA_EIZVJESTAVANJE",
+              "CLASSIC_FISCALIZATION",
+              "NON_DOMESTIC",
+              "NO_ERACUN",
+              "MANUAL_REVIEW"
+            ]
+          },
+          "route_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipient": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "UNKNOWN",
+                  "AVAILABLE",
+                  "NOT_AVAILABLE",
+                  "ERROR",
+                  "STALE"
+                ]
+              },
+              "checked_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "job": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "done",
+                  "permanent_failure",
+                  "cancelled"
+                ]
+              },
+              "phase": {
+                "type": "string"
+              },
+              "attempts": {
+                "type": "integer"
+              },
+              "next_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "category": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "submission": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "in_flight",
+                  "accepted",
+                  "rejected",
+                  "unknown",
+                  "absent"
+                ]
+              },
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "send",
+                  "report"
+                ]
+              },
+              "message_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "blocked_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "simulated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AdvanceCandidate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "number": {
+            "type": "string"
+          },
+          "date_issued": {
+            "type": "string",
+            "format": "date"
+          },
+          "gross": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "remaining": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "external_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "SettlementPlan": {
+        "type": "object",
+        "properties": {
+          "final_id": {
+            "type": "integer"
+          },
+          "room": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "prepaid_received": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "settlements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "advance_id": {
+                  "type": "integer"
+                },
+                "advance_number": {
+                  "type": "string"
+                },
+                "amount": {
+                  "$ref": "#/components/schemas/Decimal"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "planned",
+                    "storno_draft",
+                    "storno_issued",
+                    "settled"
+                  ]
+                },
+                "storno_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "storno_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "Operation": {
+        "type": "object",
+        "description": "An asynchronous operation of the calling integration and the state of each of its steps (see the asynchronous operations documentation)",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "invoice.issue",
+              "invoice.storno",
+              "invoice.credit_note",
+              "invoice.debit_note",
+              "fiscalization.retry",
+              "eracun.send",
+              "eracun.retry",
+              "advances.settle"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/OperationState"
+          },
+          "resource": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "number": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "enum": [
+                    "issue",
+                    "settlement",
+                    "fiscalization",
+                    "eracun"
+                  ]
+                },
+                "state": {
+                  "$ref": "#/components/schemas/OperationStepState"
+                },
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "the underlying fiscalization or eRačun record's own status code, unchanged"
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "attempts": {
+                  "type": "integer"
+                },
+                "next_attempt_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "legal_deadline_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "last_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "attention": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string"
+              }
+            }
+          },
+          "poll_after_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "simulated": {
+            "type": "boolean"
+          },
+          "revoked_during_operation": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        }
+      }
+    }
+  },
+  "externalDocs": {
+    "description": "EasyInvoice API developer documentation (CC BY 4.0)",
+    "url": "https://github.com/SRTwILeK/invoice-api"
+  }
+}

@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Generated files are checksummed byte for byte: keep LF on every platform
+openapi/** text eol=lf
+tests/fixtures/** text eol=lf
+docs/reference.md text eol=lf

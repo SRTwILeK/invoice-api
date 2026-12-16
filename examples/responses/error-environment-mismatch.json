@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "environment_mismatch",
+    "message": "This key belongs to the demo environment; use /api/v1/demo/.",
+    "request_id": "req_0example0000000000000002"
+  }
+}

@@ -3,13 +3,20 @@
 All notable changes to the EasyInvoice Developer Tools are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
-Changes of the EasyInvoice API itself are recorded in the API changelog, which is published with the OpenAPI
-specification (from milestone API-DEV-M01 on).
+Changes of the EasyInvoice API itself are recorded in the [API changelog](docs/api-changelog.md).
 
 ## [Unreleased]
 
 ### Added
 
+- API-DEV-M01 (accepted 2026-12-16; release specification of contract revision 2026-12-16 released): contract export tool (`npm run export:contract`) producing the release and preview
+  OpenAPI 3.1 specifications in YAML and JSON with a manifest, deterministically, from the backend contract
+  revision 2026-12-16; verification of the published files without the private repository
+  (`npm run verify:contract`); public content scan, Markdown link check, generated endpoint reference; public
+  developer documentation (getting started, authentication, API keys, DEMO and PROD, permissions, capabilities,
+  errors, rate limits, pagination, idempotency, external references, asynchronous operations, invoice workflows,
+  fiscalization and eRačun, versioning, API changelog); integration examples for `GET /me` and `GET /capabilities`
+  in cURL, PHP, Python and JavaScript; tests; CI; owner decisions D08–D12 and project decisions P01–P05.
 - API-DEV-M00 (accepted 2026-12-16): repository initialization: README, licence (MIT for tools, CC BY 4.0 for documentation), security
   policy, contribution guide, architecture, roadmap, owner decisions D01–D07, publication rules, API status
   baseline, and task documents for milestones API-DEV-M00 to M07.

@@ -15,6 +15,11 @@ here and referenced from the decision it supersedes.
 | D05 | MIT licence for the developer tools; CC BY 4.0 for the public documentation | APPROVED | 2026-12-16 |
 | D06 | The `invoice-api` repository is public from the start of development | APPROVED | 2026-12-16 |
 | D07 | The first usable release does not wait for the complete EasyInvoice API | APPROVED | 2026-12-16 |
+| D08 | Licences: MIT for tools, Core, examples and the public OpenAPI specification; CC BY 4.0 for documentation | APPROVED | 2026-12-16 |
+| D09 | Release specification = `x-status: available` operations; preview = available and planned; four lifecycle states | APPROVED | 2026-12-16 |
+| D10 | No internal milestone identifiers in the public specification; public vendor extensions kept | APPROVED | 2026-12-16 |
+| D11 | Until the first release, the public GitHub repository is the official documentation location, configured in one place | APPROVED | 2026-12-16 |
+| D12 | Vulnerability reports through GitHub private vulnerability reporting | APPROVED | 2026-12-16 |
 
 ### What each decision means in practice
 
@@ -37,8 +42,7 @@ operations; the preview specification may also contain planned ones. Both are pr
 from the same contract revision, so they can never drift apart. See [publication.md](publication.md).
 
 **D05: Licences.** Code, tools and examples: MIT ([LICENSE](../LICENSE)). Public documentation: CC BY 4.0. The
-licence under which the OpenAPI specification files are published is an open question for milestone API-DEV-M01:
-the backend contract currently states a proprietary licence, and only the owner changes that.
+licence of the published OpenAPI specification, open at M00, is decided by D08.
 
 **D06: Public from the start.** Every commit is public. This makes the security and publication rules
 ([SECURITY.md](../SECURITY.md), [publication.md](publication.md)) mandatory from the first commit, not from the
@@ -48,6 +52,43 @@ first release.
 `GET /capabilities`. An unimplemented business endpoint is never a release blocker. New operations become visible
 in the Explorer by loading a newer specification, without a new tool release, as long as they fit the supported
 contract structure.
+
+**D08: Licences of every public part.**
+
+| Part | Licence |
+| --- | --- |
+| API Explorer, API Test Runner, shared API Core | MIT |
+| Public OpenAPI specification (`openapi/`) | MIT |
+| Integration code examples (`examples/`) | MIT |
+| Public developer documentation (`docs/` and other prose) | CC BY 4.0 |
+| The private EasyInvoice backend | proprietary (not in this repository) |
+
+The export writes `info.license` (`MIT`, SPDX identifier `MIT`) into both published specifications and names the
+documentation's different licence in `info.description`, `externalDocs` and the manifest. The licence statement of
+the private source contract is not changed by this project.
+
+**D09: Release and preview specifications.** The release specification contains exactly the operations the current
+backend contract marks `x-status: available`; the preview specification contains available and planned operations.
+Implementation is not proof of deployment or of activation on a server. The manifest and the documentation
+distinguish four states: **Planned** (`x-status: planned`), **Implemented** (`x-status: available`), **Released**
+(implemented, in the release specification, with the manifest's `release.status` set to `released` after the
+owner accepts the export), **Server-available** (decided at run time by a client from the server's reply and
+`GET /capabilities`; never recorded in the repository). See [versioning.md](versioning.md).
+
+**D10: Internal milestone identifiers.** `x-milestone` and every reference to private development milestones are
+removed from the public specification. The externally relevant vendor extensions are kept unchanged:
+`x-status`, `x-environments`, `x-scopes`, `x-conditional-scopes`, `x-errors`, `x-feature`, `x-access-models`,
+`x-scope`. The backend-internal `x-deferred-routes` and `x-unrouted-scopes` are removed as well.
+
+**D11: Documentation URL.** Until the first release, the official documentation location is the public repository,
+`https://github.com/SRTwILeK/invoice-api`. It is configured once, as `documentationBaseUrl` in
+`scripts/contract/publication.config.json`, and used from there by the export. The long-term documentation URL is a
+separate, later decision. The backend's error envelope has a `docs` link field; its URL is the backend's to set
+(reported to API-01, not changed here).
+
+**D12: Vulnerability reporting.** GitHub private vulnerability reporting is the accepted channel. SECURITY.md
+presents a channel as working only when it actually is: until private reporting is switched on for the repository,
+it describes the interim way to make contact without disclosing details.
 
 ## Standing rules from the project brief
 
@@ -66,4 +107,37 @@ Not separate decisions, but binding on every milestone:
 ## Project decisions
 
 Technical decisions taken inside a milestone (library choices, formats) are recorded here with an ID `P<nn>`, so
-the reasoning stays findable. None yet.
+the reasoning stays findable.
+
+| ID | Decision | Milestone |
+| --- | --- | --- |
+| P01 | YAML: the `yaml` package (YAML 1.2 parser and writer, no dependencies) | API-DEV-M01 |
+| P02 | OpenAPI validation: `@seriousme/openapi-schema-validator` (official OpenAPI 3.1 JSON Schema, Ajv) | API-DEV-M01 |
+| P03 | Tooling scripts in TypeScript, run directly by Node.js type stripping; `tsc --noEmit` for type checking | API-DEV-M01 |
+| P04 | Public text rules: internal texts are replaced by reviewed rewrites pinned to the source text's SHA-256 | API-DEV-M01 |
+| P05 | The manifest has no generation time and no private commit id, so an export is byte-for-byte repeatable | API-DEV-M01 |
+
+**P01: `yaml`.** The most widely used maintained YAML library for JavaScript, without dependencies; supports YAML
+1.1 and 1.2 schemas, which the export uses to make the published YAML mean the same to YAML 1.1 and 1.2 readers
+(strings such as `"on"` are quoted).
+
+**P02: `@seriousme/openapi-schema-validator`.** Validates against the official OpenAPI 3.0/3.1/3.2 JSON Schemas with
+Ajv, which the Core is going to use anyway (architecture), and has few dependencies. Rejected: `@redocly/cli` (a
+large tool chain for one check), `@readme/openapi-parser` (more dependencies for the same check). `$ref` resolution
+is additionally checked by the export itself (local references only; a public specification is self-contained).
+
+**P03: TypeScript without a build step.** Node.js runs `.ts` files directly (type stripping, Node.js 22.18 and
+newer); only erasable syntax is used. `typescript` is a development dependency for `npm run typecheck`. The packages
+of later milestones may still compile with `tsc` where they need emitted JavaScript.
+
+**P04: Public text rules.** `scripts/contract/public-text.json` maps the JSON Pointer of each source text that
+carries internal content to a public replacement (or to removal), together with the SHA-256 of the exact source
+text it was reviewed against. The export stops when a text with internal content has no rule, when a source text
+changed since its rule was reviewed, and when a rule no longer matches any text. Internal content is recognised by
+generic patterns (class and function name shapes, internal paths, decision, audit and milestone identifiers), not
+by a list of real internal names, which would itself publish them.
+
+**P05: A repeatable manifest.** Without a timestamp and without the private commit id, the same contract revision
+and configuration always give identical files, so `npm run export:contract -- --check` can prove that the committed
+export matches the source. The manifest identifies the source by its contract revision (`info.version`) and the
+SHA-256 of the source file; the private commit id is printed locally by the export and is not published.

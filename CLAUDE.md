@@ -66,5 +66,14 @@ task), [docs/decisions.md](docs/decisions.md) (D01–D07), [docs/architecture.md
 
 ## Commands
 
-None yet: the first `package.json` arrives with API-DEV-M01 (contract export). Add the build, test and run
-commands here when they exist.
+Node.js 22.18+ (TypeScript runs directly through type stripping; no build step).
+
+- `npm ci`: install the pinned development dependencies.
+- `npm run check`: everything CI runs (typecheck, tests, contract verification, content scan, link check,
+  reference check). Run before handing work back.
+- `npm test`: `node:test` suites in `tests/` (synthetic fixtures; examples run against a loopback mock server).
+- `npm run export:contract`: regenerate `openapi/` from `../invoice/docs/api/openapi.yaml` (read-only; refuses an
+  uncommitted source). `-- --check` verifies the committed export is current. Settings:
+  `scripts/contract/publication.config.json`; public text rules: `scripts/contract/public-text.json`.
+- `npm run docs:reference`: regenerate `docs/reference.md` from `openapi/`.
+- `npm run check:content`: public content scan (credentials, absolute paths, internal references).

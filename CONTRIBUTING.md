@@ -2,7 +2,7 @@
 
 Thank you for your interest in the EasyInvoice Developer Tools.
 
-The project is in its initialization phase (see [docs/roadmap.md](docs/roadmap.md)). Issues with questions,
+The project is in early development (see [docs/roadmap.md](docs/roadmap.md)). Issues with questions,
 documentation corrections and bug reports are welcome. Larger code contributions are best discussed in an issue
 first, because the architecture is still being built milestone by milestone.
 
@@ -22,8 +22,37 @@ first, because the architecture is still being built milestone by milestone.
 
 ## Development
 
-Prerequisites (from milestone API-DEV-M02 on): Node.js LTS and npm. Build, test and run commands are added to
-this file when the packages exist.
+Prerequisites: Node.js 22.18 or newer (it runs the TypeScript scripts directly) and npm.
+
+```sh
+npm ci                      # install the pinned development dependencies
+npm run check               # everything CI runs:
+npm run typecheck           #   TypeScript type check (no build output)
+npm test                    #   tests (node:test), including the examples against a local mock server
+npm run verify:contract     #   the committed openapi/ files are valid and consistent with their manifest
+npm run check:content       #   no credentials, absolute paths or internal references in public files
+npm run check:links         #   relative Markdown links and anchors resolve
+npm run docs:reference -- --check   # docs/reference.md matches openapi/
+```
+
+Run `npm run check:content` before every commit.
+
+### Updating the OpenAPI files (maintainers)
+
+The files in `openapi/` are generated from the authoritative API contract, which lives in a private repository.
+Only maintainers with read access to it can run the export:
+
+```sh
+npm run export:contract     # reads ../invoice/docs/api/openapi.yaml (read-only), writes openapi/
+npm run docs:reference      # regenerate docs/reference.md
+```
+
+The export refuses uncommitted contract files, removes internal content, and stops on anything it cannot classify.
+Rules and settings: [docs/publication.md](docs/publication.md#the-contract-export). Review the diff of `openapi/`
+like any other change.
+
+The tests use only the synthetic fixture contract in `tests/fixtures/contract/`; they never need the private
+repository and never send requests to a real server.
 
 ## Pull requests
 
