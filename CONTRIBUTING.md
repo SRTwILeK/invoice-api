@@ -28,11 +28,12 @@ Prerequisites: Node.js 22.18 or newer (it runs the TypeScript scripts directly) 
 npm ci                      # install the pinned development dependencies
 npm run check               # everything CI runs:
 npm run typecheck           #   TypeScript type check (no build output)
-npm test                    #   tests (node:test), including the examples against a local mock server
+npm test                    #   tests (node:test), including the examples and the Core against local mock servers
 npm run verify:contract     #   the committed openapi/ files are valid and consistent with their manifest
 npm run check:content       #   no credentials, absolute paths or internal references in public files
 npm run check:links         #   relative Markdown links and anchors resolve
 npm run docs:reference -- --check   # docs/reference.md matches openapi/
+npm run test:core           # only the API Core's tests (part of npm test)
 ```
 
 Run `npm run check:content` before every commit.

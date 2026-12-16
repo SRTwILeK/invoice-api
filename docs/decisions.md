@@ -116,6 +116,12 @@ the reasoning stays findable.
 | P03 | Tooling scripts in TypeScript, run directly by Node.js type stripping; `tsc --noEmit` for type checking | API-DEV-M01 |
 | P04 | Public text rules: internal texts are replaced by reviewed rewrites pinned to the source text's SHA-256 | API-DEV-M01 |
 | P05 | The manifest has no generation time and no private commit id, so an export is byte-for-byte repeatable | API-DEV-M01 |
+| P06 | npm workspaces (`packages/*`); supported Node.js: 22.18 or newer (LTS 22 and 24 in CI) | API-DEV-M02 |
+| P07 | Core OpenAPI processing: `yaml` plus a small registry over the published 3.1 document; validation with Ajv 2020 and `ajv-formats` | API-DEV-M02 |
+| P08 | The execution policy judges the final method and URL; ambiguous URLs are refused (deny by default) | API-DEV-M02 |
+| P09 | The execution context has no default mode; an unknown caller is refused | API-DEV-M02 |
+| P10 | Negative authentication uses fixed synthetic keys and always the connection's own environment | API-DEV-M02 |
+| P11 | The Core offers no way to disable TLS verification | API-DEV-M02 |
 
 **P01: `yaml`.** The most widely used maintained YAML library for JavaScript, without dependencies; supports YAML
 1.1 and 1.2 schemas, which the export uses to make the published YAML mean the same to YAML 1.1 and 1.2 readers
@@ -141,3 +147,36 @@ by a list of real internal names, which would itself publish them.
 and configuration always give identical files, so `npm run export:contract -- --check` can prove that the committed
 export matches the source. The manifest identifies the source by its contract revision (`info.version`) and the
 SHA-256 of the source file; the private commit id is printed locally by the export and is not published.
+
+**P06: npm workspaces, Node.js 22.18+.** The root `package.json` declares `packages/*` as workspaces, so the Core,
+the Explorer and the Test Runner share one lock file and one `npm ci`. The minimum is Node.js 22.18, the first LTS
+release that runs TypeScript by type stripping without a flag (P03); CI runs the LTS lines 22 and 24 on Linux,
+macOS and Windows.
+
+**P07: OpenAPI processing in the Core.** The published specifications are self-contained OpenAPI 3.1 documents
+with local references only (M01), so the Core parses them with `yaml` (P01) and builds its operation registry
+directly, without a separate OpenAPI parser or dereferencer. Schemas are validated by Ajv in JSON Schema 2020-12
+mode, the dialect of OpenAPI 3.1, with the whole document registered so that `$ref`s resolve in place. Rejected:
+`@apidevtools/swagger-parser` and `@readme/openapi-parser` (dereferencing copies schemas and loses the JSON Pointer
+of each, which the field paths and the registry use; more dependencies for what a local-reference document does
+not need).
+
+**P08: Policy on the final request; ambiguous URLs refused.** The policy is evaluated on the method and URL that
+are actually sent, not on the operation the caller named, so edited URLs, raw requests and negative mode cannot
+route around it. Because a server, a proxy or a framework may decode or normalise a path more leniently than the
+Core, any path that could be read in more than one way (encoded slashes or backslashes, dot segments, empty
+segments, control characters, a non-canonical environment segment, a path outside the API base) is refused, and
+PROD rules apply to it. Cost: a path parameter that contains `/` cannot be sent; the published contract has none.
+
+**P09: No default execution mode.** Every execution states `manual` or `automated`; a missing or unknown mode is
+refused. A default would have to be one of the two, and either default would be wrong for some caller.
+
+**P10: Negative authentication.** `missing`, `invalid` and `environment-mismatch` are explicit request options that
+need a negative execution context. They send no key, or a fixed synthetic placeholder key, to the connection's own
+environment; a real key is never altered and an environment-mismatch test never addresses the other environment.
+Ordinary connections keep the key-shape and key-environment checks.
+
+**P11: TLS verification cannot be disabled.** The Core uses `fetch` with Node.js's certificate verification and
+refuses remote requests when the process has disabled it (`NODE_TLS_REJECT_UNAUTHORIZED=0`). Local mock servers
+use plain `http://` on a loopback address instead. A per-connection DEMO exception (architecture) is not
+implemented; it would need a recorded decision with a concrete need.

@@ -1,0 +1,19 @@
+{
+  "name": "@easyinvoice/api-core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared EasyInvoice API client core for the API Explorer and the API Test Runner: connections, transport, OpenAPI operation registry, validation, execution policy, redaction.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "yaml": "2.9.1"
+  }
+}

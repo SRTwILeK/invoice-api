@@ -1,0 +1,216 @@
+# Synthetic test specification for the Core tests. Not the EasyInvoice contract.
+openapi: 3.1.0
+info:
+  title: Synthetic test API
+  version: "2000-01-01"
+servers:
+  - url: https://{host}/api/v1/{environment}
+    variables:
+      host: { default: api.example.invalid }
+      environment: { enum: [demo, prod], default: demo }
+tags:
+  - name: identity
+  - name: invoices
+paths:
+  /me:
+    get:
+      operationId: me
+      tags: [identity]
+      summary: The calling key
+      x-status: available
+      x-scopes: []
+      x-environments: [demo, prod]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        default: { $ref: "#/components/responses/Error" }
+  /capabilities:
+    get:
+      operationId: capabilities
+      tags: [identity]
+      summary: What the key can do
+      x-status: available
+      x-scopes: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, required: [capabilities], properties: { capabilities: { type: object } } }
+        default: { $ref: "#/components/responses/Error" }
+  /invoices:
+    get:
+      operationId: invoicesList
+      tags: [invoices]
+      summary: List invoices
+      x-status: available
+      x-scopes: [invoices.read]
+      x-errors: [invalid_cursor]
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - name: status
+          in: query
+          schema: { type: array, items: { type: string, enum: [draft, issued] } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Invoice" } }
+        "4XX": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: invoiceCreate
+      tags: [invoices]
+      summary: Create a draft invoice
+      x-status: available
+      x-scopes: [invoices.write]
+      x-conditional-scopes: { issue: [invoices.issue] }
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InvoiceInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invoice" }
+        default: { $ref: "#/components/responses/Error" }
+  /invoices/validate:
+    post:
+      operationId: invoiceValidate
+      tags: [invoices]
+      summary: Validate without saving
+      x-status: available
+      x-scopes: [invoices.write]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InvoiceInput" }
+      responses:
+        "204": { description: Valid }
+        default: { $ref: "#/components/responses/Error" }
+  /invoices/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, minLength: 1 }
+    get:
+      operationId: invoiceGet
+      tags: [invoices]
+      summary: One invoice
+      x-status: available
+      x-scopes: [invoices.read]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invoice" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: invoiceDelete
+      tags: [invoices]
+      summary: Delete a draft
+      x-status: planned
+      x-scopes: [invoices.write]
+      x-environments: [demo]
+      responses:
+        "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Error" }
+  /invoices/{id}/pdf:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: invoicePdf
+      tags: [invoices]
+      summary: The invoice as PDF
+      x-status: available
+      x-scopes: [invoices.read]
+      responses:
+        "200":
+          description: PDF
+          content:
+            application/pdf:
+              schema: { type: string, contentMediaType: application/pdf }
+        default: { $ref: "#/components/responses/Error" }
+components:
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 8, maxLength: 200 }
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Me:
+      type: object
+      required: [key]
+      properties:
+        key:
+          type: object
+          required: [id, environment]
+          properties:
+            id: { type: integer }
+            environment: { type: string, enum: [demo, prod] }
+            # Synthetic, for the "validate before redaction" test only: a field whose value a redaction would alter.
+            echo: { type: string, pattern: "^inv_[a-z]+_[a-z0-9]+\\.[A-Za-z0-9_-]{16,}$" }
+    Invoice:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [draft, issued] }
+        issued_at: { type: [string, "null"], format: date-time }
+    InvoiceInput:
+      type: object
+      required: [customer, lines]
+      additionalProperties: false
+      properties:
+        customer: { type: string, minLength: 1 }
+        lines:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/Line" }
+    Line:
+      type: object
+      required: [description, quantity]
+      properties:
+        description: { type: string }
+        quantity: { type: number, exclusiveMinimum: 0 }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            request_id: { type: string }
+            required_scopes: { type: array, items: { type: string } }

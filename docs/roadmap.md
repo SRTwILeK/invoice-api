@@ -10,7 +10,7 @@ the next one does not start automatically.
 | --- | --- | --- | --- |
 | API-DEV-M00 | Initialization | **DONE** (accepted 2026-12-16) | [M00](../tasks/API-DEV-M00-initialization.md) |
 | API-DEV-M01 | Public documentation and contract | **DONE** (accepted 2026-12-16) | [M01](../tasks/API-DEV-M01-documentation-and-contract.md) |
-| API-DEV-M02 | Shared API Core | not started | [M02](../tasks/API-DEV-M02-api-core.md) |
+| API-DEV-M02 | Shared API Core | **DONE** (accepted 2026-12-16) | [M02](../tasks/API-DEV-M02-api-core.md) |
 | API-DEV-M03 | API Explorer V1 | not started | [M03](../tasks/API-DEV-M03-explorer.md) |
 | API-DEV-M04 | Test Runner V1 | not started | [M04](../tasks/API-DEV-M04-test-runner.md) |
 | API-DEV-M05 | Public v0.1.0 release | not started | [M05](../tasks/API-DEV-M05-release-0.1.0.md) |

@@ -50,6 +50,8 @@ Not used unless a later decision records a demonstrated need: React, Angular, El
 
 ## API Core
 
+Status: **implemented** in API-DEV-M02 (accepted); interface reference: [packages/core/README.md](../packages/core/README.md).
+
 The Core is a library without UI and without CLI. Its public surface, by area:
 
 | Area | Responsibility |
@@ -117,7 +119,8 @@ The tools handle real credentials for real companies. These rules apply to all c
 - Requests go directly from the developer's machine to the configured server. No central proxy, no telemetry, no
   analytics, no third-party calls (no CDN fonts or scripts in the UI either).
 - TLS certificates are verified. Disabling verification is not offered for PROD; for DEMO on a development host it
-  is at most a visible per-connection option, never a default.
+  is at most a visible per-connection option, never a default. The M02 Core offers no such option at all (P11);
+  local mock servers use `http://` on a loopback address.
 - Redirects are never followed automatically (`redirect: "manual"`). A redirect is shown to the user with its
   target; credentials are never sent to another host.
 

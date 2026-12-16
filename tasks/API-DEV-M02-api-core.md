@@ -1,6 +1,6 @@
 # API-DEV-M02: Shared API Core
 
-Status: not started
+Status: **DONE** (accepted by the owner 2026-12-16 after the final checks below)
 
 ## Goal
 
@@ -49,3 +49,71 @@ UI, CLI, local Explorer server, business test suites, keychain persistence.
 - Redirects are never followed; a cross-host redirect never carries the key (tested).
 - No automatic retry of non-GET requests (tested).
 - Tests pass on macOS, Windows and Linux in CI.
+
+## Result
+
+Implemented in `packages/core` (npm workspace `@easyinvoice/api-core`, private, not published). Interface
+reference: [packages/core/README.md](../packages/core/README.md). Project decisions P06–P11 in
+[decisions.md](../docs/decisions.md).
+
+| Area | Delivered |
+| --- | --- |
+| Connections | `ConnectionProfile` (serializable) separate from `ApiKey` (module-private secret); DEMO default; https only, http for loopback only; key shape and key/environment check; timeouts; response size limit |
+| Transport | native `fetch`; GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE; path, query and header parameters; JSON and raw bodies; empty, JSON, text and binary responses; timeouts and cancellation (`AbortSignal`); `redirect: "manual"`; exactly one attempt |
+| Prepared request | frozen, redacted inspection object (method, final URL, environment, headers, body, operationId, scopes, idempotency key, validation, confirmation target); executable form kept privately; key added only while sending |
+| Results | `refused`, `invalid-request`, `transport-error` (with `writeOutcome: "unknown"` for writes), `response` (all statuses inspectable, error envelope, request id, redirect report, contract validation) |
+| Operation registry | release or preview specification (text or object) plus optional manifest; filter and search; path matching; every field of the contract's operations and vendor extensions; nothing hard-coded |
+| Validation | Ajv 2020 + `ajv-formats`; request (parameters, body, content type, unknown query parameters) and response (status → range → default); field paths; explicit `not-validated` with a reason |
+| Policy | the DEMO/PROD matrix on the final method and URL; mandatory execution mode; manual PROD writes need an exact confirmation; automated PROD writes never; automated PROD reads only with opt-in and only for known implemented reads; ambiguous URLs, foreign origins, environment mismatches, planned operations and disabled TLS verification refused |
+| Negative testing | invalid bodies and parameters sent and reported; negative authentication (`missing`, `invalid`, `environment-mismatch`) with synthetic placeholder keys, own environment only; PROD needs an extra opt-in and keeps every PROD rule |
+| Identity | `getIdentity` (`GET /me`), `getCapabilities` (`GET /capabilities`), tolerant parsers, restrictions list, `capabilityStatus`; missing scope and unavailable capability reported as such |
+| Redaction | one module for headers, URLs, text and JSON values; used for every inspection object, response header and text body, error and transport messages |
+| Test primitives | `TestResult` with `PASS` / `FAIL` / `SKIPPED` and skip reasons; refused requests are `SKIPPED`, never `PASS` |
+
+### Tests
+
+`npm run test:core`: 83 tests (77 at first review, 6 added by the acceptance checks), all passing locally (macOS, Node.js 26). The full `npm run check`
+passes: 129 tests, typecheck, contract verification, content scan, link check and reference check. Every test
+uses synthetic data and loopback mock servers only; no request reaches a real server and `../invoice` is not used.
+
+Covered: connection configuration and DEMO default; base URL validation; key shape, key/environment mismatch and
+key secrecy (serialization, inspection, errors); URL and parameter encoding; request construction; authentication
+header; redaction (headers, URLs, bodies, error messages); response parsing (empty, JSON, invalid JSON, text,
+binary); HTTP 4xx/5xx with error envelope; network failure; timeout; cancellation; response size limit (declared
+and streamed); no retry (connection reset, 503); redirects reported and not followed, nothing reaching the redirect
+target; request and response validation; operation discovery, planned operations, published release and preview
+specifications against the manifest; identity and capabilities parsing and helpers; negative mode and negative
+authentication; the full PROD matrix; bypass attempts through raw requests, edited URLs in many spellings, foreign
+origins, forged or reused prepared requests. For each refused request the tests assert that the mock server
+received no request and no TCP connection.
+
+### Limitations
+
+- A path parameter containing `/` is refused as ambiguous (P08); the published contract has none.
+- Binary response bodies are returned as received (not redacted) for explicit download; diagnostics omit them.
+- No per-connection TLS exception (P11); the Core reads no files and does not persist profiles: the Explorer and
+  the CLI decide where profiles are stored (keys are never stored).
+- Timing is total duration only (`fetch` exposes no DNS/connect/TLS phases).
+- No live DEMO acceptance was run (none was requested).
+
+### Acceptance checks (2026-12-16)
+
+The owner accepted M02 subject to four final checks. Result of each:
+
+| Check | Finding | Change | Regression test |
+| --- | --- | --- | --- |
+| PROD write confirmation bound to the exact request | Gap: the confirmation compared method and URL only; a request with the same URL and another body was accepted | `confirmationTarget.fingerprint` (SHA-256 of method, URL, headers, body bytes, authentication mode); the policy requires all three to match | `acceptance-checks.test.ts`: changed body, header, idempotency key, raw spelling; method/URL-only and forged fingerprints refused |
+| Binary bodies kept out of diagnostics and reports | No serializer existed; `JSON.stringify` of a result would include the bytes | `toDiagnostic` (one diagnostic form for history and reports): binary bodies summarized by type and size; the `ApiResponse` keeps the bytes for an explicit download | binary summarized, bytes absent from the serialized record |
+| Response validation on the original content | Gap: JSON text was redacted before parsing and validation | parse and validate the original; redact only the display copy | a schema-valid value that redaction would alter validates as `valid`; an invalid one is still `invalid` |
+| User headers cannot override authentication | Already enforced: `Authorization`, `Proxy-Authorization`, `Cookie` are reserved and refused at `prepare` | none (documented) | every spelling refused, also in negative mode; `auth: "missing"` still works |
+
+`npm run check` after the changes: 135 tests, typecheck, contract verification, content scan, link check and
+reference check pass.
+
+### Ready for M03 / M04
+
+The Explorer (M03) gets, from one library: connections and profiles, the operation browser data (registry), a
+request builder (`prepare` with its redacted view), PROD confirmation (`confirmationTarget`), execution with
+cancellation, a response inspector (`ApiResponse` with validation), negative testing and the identity/capabilities
+overview. The Test Runner (M04) gets the same plus the automated-mode policy and the test result primitives.
+
