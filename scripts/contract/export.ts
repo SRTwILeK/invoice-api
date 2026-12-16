@@ -7,7 +7,7 @@
 // committed text of a real revision. The private commit id is printed locally and never written to a file.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { PublicationError } from "./lib/publish.ts";
@@ -27,24 +27,39 @@ function git(cwd: string, args: string[]): string {
 interface SourceRevision {
   commit: string | null;
   problem: string | null;
+  /** The committed text of the source (LF line breaks as stored by git), when it could be read. */
+  committedText: string | null;
 }
 
-/** The commit the source file is committed in, or why the file cannot be tied to one. */
+const toLf = (text: string): string => text.replace(/\r\n/g, "\n");
+
+/**
+ * The commit the source file is committed in, or why the file cannot be tied to one. Every git call runs in the
+ * file's own folder with paths relative to it (`HEAD:./name`), so no path arithmetic is needed (symlinked temp
+ * folders, Windows drive letters and short names).
+ */
 function sourceRevision(sourcePath: string, sourceText: string): SourceRevision {
+  const dir = path.dirname(sourcePath);
+  const name = path.basename(sourcePath);
+  let commit: string;
   try {
-    // Real paths on both sides: git reports the resolved top level (symlinked temp or home folders).
-    const realSource = realpathSync(sourcePath);
-    const top = realpathSync(git(path.dirname(realSource), ["rev-parse", "--show-toplevel"]).trim());
-    const relative = path.relative(top, realSource).split(path.sep).join("/");
-    const commit = git(top, ["rev-parse", "HEAD"]).trim();
-    const status = git(top, ["status", "--porcelain", "--", relative]).trim();
-    if (status !== "") return { commit, problem: `the source file has uncommitted changes (${status})` };
-    const committed = git(top, ["show", `HEAD:${relative}`]);
-    if (committed !== sourceText) return { commit, problem: "the source file differs from its committed version" };
-    return { commit, problem: null };
+    commit = git(dir, ["rev-parse", "HEAD"]).trim();
   } catch {
-    return { commit: null, problem: "the source file is not inside a git working tree" };
+    return { commit: null, problem: "the source file is not inside a git working tree with a commit", committedText: null };
   }
+  let committed: string;
+  try {
+    const status = git(dir, ["status", "--porcelain", "--", name]).trim();
+    if (status !== "") return { commit, problem: `the source file has uncommitted changes (${status})`, committedText: null };
+    committed = git(dir, ["show", `HEAD:./${name}`]);
+  } catch {
+    return { commit, problem: "the source file is not committed in this repository", committedText: null };
+  }
+  // A checkout may convert line breaks (Windows); the content must otherwise be identical.
+  if (toLf(committed) !== toLf(sourceText)) {
+    return { commit, problem: "the source file differs from its committed version", committedText: null };
+  }
+  return { commit, problem: null, committedText: committed };
 }
 
 async function main(): Promise<number> {
@@ -66,9 +81,9 @@ async function main(): Promise<number> {
     console.error("Pass --source <path to the backend contract openapi.yaml>.");
     return 2;
   }
-  const sourceText = readFileSync(sourcePath, "utf8");
+  const fileText = readFileSync(sourcePath, "utf8");
 
-  const revision = sourceRevision(sourcePath, sourceText);
+  const revision = sourceRevision(sourcePath, fileText);
   if (revision.problem !== null) {
     if (!values["allow-uncommitted"]) {
       console.error(`Refusing to export: ${revision.problem}.`);
@@ -77,6 +92,8 @@ async function main(): Promise<number> {
     }
     console.warn(`Warning: ${revision.problem}; exporting anyway (--allow-uncommitted).`);
   }
+  // Export the committed text, so that the result does not depend on how the checkout stores line breaks.
+  const sourceText = revision.committedText ?? toLf(fileText);
 
   const settings = loadPublicationSettings(
     values.config ? path.resolve(REPOSITORY_ROOT, values.config) : undefined,
