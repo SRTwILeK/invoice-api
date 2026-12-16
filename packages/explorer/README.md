@@ -25,7 +25,8 @@ Ctrl+C.
 | `--ipv6` |  | Listen on `::1` instead of `127.0.0.1` |
 | `--no-open` | `EASYINVOICE_EXPLORER_NO_OPEN=1` | Do not open the browser |
 | `--data-dir <dir>` | `EASYINVOICE_EXPLORER_DATA_DIR` | Where connection profiles are saved |
-| `--no-persist` |  | Keep connection profiles in memory only |
+| `--no-persist` |  | Keep connection profiles in memory only (implies `--no-keychain`) |
+| `--no-keychain` |  | Never save API keys; every key is used for the current session only |
 
 Options go after `--`: `npm start -- --port 0 --no-open`. When the port is taken, the Explorer says so and suggests
 another one; it does not pick a different port silently.
@@ -85,11 +86,25 @@ another one; it does not pick a different port silently.
   current start, which only the Explorer's own page carries. There is no CORS.
 - It is not a proxy: it sends API requests only to the server of a configured connection, through the Core's
   policy; other hosts are refused before anything is sent.
-- **API keys are held in the memory of the Explorer server only.** They are never written to disk, never returned
-  to the browser (the page shows only the public prefix), and never appear in history, logs, error messages,
-  generated code or browser storage. After a restart you enter the key again; changing a connection's server or
-  environment forgets its key.
-- Connection profiles (name, server URL, environment, timeout) are saved without keys in `connections.json` in the
+- **API keys are held in the memory of the Explorer server**, and never returned to the browser (the page shows
+  only the public prefix). They never appear in a file, history, logs, error messages, diagnostics, generated code,
+  browser storage or a process's command line.
+- **Remember API key on this device** (decision D13, checked by default when available): the key is also saved in
+  the operating system's credential store (macOS Keychain, Windows Credential Manager, or a Linux Secret Service
+  such as GNOME Keyring or KWallet) under the service name `EasyInvoice API Explorer`, one entry per connection.
+  After a restart the connection shows "Saved on this device"; the key is read from the store only when it is first
+  needed (Test connection or a request), and a saved key never makes the Explorer connect by itself. Unchecked, the
+  key is kept for the session only, and a key saved earlier for that connection is removed.
+- A saved key belongs to one connection, server and environment. **Remove saved key** deletes it; deleting the
+  connection deletes it; changing the server URL or DEMO/PROD deletes it (renaming keeps it). An entry that does not
+  match its connection's server and environment is discarded, never used.
+- When the credential store is not available (no Secret Service on Linux, a locked store, an unsupported platform,
+  `--no-keychain`), the Explorer says so below the checkbox and works with session-only keys. It never falls back
+  to a plaintext file and never reports a key as saved when saving failed.
+- Verified on macOS (Keychain). Windows Credential Manager and Linux Secret Service support comes from the library
+  and has not yet been tested on those platforms.
+- Connection profiles (name, server URL, environment, timeout, and whether a key is saved) are saved without keys
+  in `connections.json` in the
   data folder: `~/Library/Application Support/EasyInvoice API Explorer` on macOS, `%APPDATA%\EasyInvoice API
   Explorer` on Windows, `$XDG_CONFIG_HOME/easyinvoice-api-explorer` (or `~/.config/…`) on Linux. Only the theme
   choice is kept in the browser.
@@ -115,20 +130,27 @@ For the owner, with a real DEMO key; automated tests use only the local mock ser
 7. **History**: the requests are listed with status and request id; load one into the builder (nothing is sent);
    clear the history.
 8. Switch the theme (light, dark, system) and check the layout on a narrow window.
-9. Stop with Ctrl+C, start again: the connection is still there, the key is not.
+9. Stop with Ctrl+C, start again: the connection is still there and shows "Saved on this device" (if "Remember API
+   key on this device" was checked in step 2); **Test connection** works without entering the key again. Then
+   **Remove saved key**, restart, and confirm that the key is gone. (A key entered with the box unchecked is gone
+   after a restart.)
 10. Optional, only with a PROD key and without a write: add a PROD connection, check the red banner, and test the
     connection (reads only). Do not confirm a PROD write unless it is intended.
 
 ## Development
 
 ```bash
-npm run test:explorer   # server, session, code generation, documentation, UI logic, theme
+npm run test:explorer   # server, session, saved keys (mock credential store), code generation, documentation, UI logic, theme
 npm run test:e2e        # real-browser smoke test (headless Chrome, Chromium or Edge)
 ```
 
 The end-to-end test looks for an installed Chrome, Chromium or Edge; set `EXPLORER_E2E_BROWSER` to the browser's
 executable to choose one, and `EXPLORER_E2E_SCREENSHOTS` to a folder to save screenshots. Outside CI it is skipped
 when no browser is found; in CI a missing browser fails it.
+
+`EXPLORER_KEYCHAIN_TEST=1 node --test test/keychain.integration.ts` (from this folder) checks saving, restoring and
+deleting against the real credential store of the machine, with synthetic keys only; it is not part of `npm test`
+or CI and removes every entry it creates.
 
 `node test/mock-api.ts` (from this folder) starts the mock EasyInvoice API used by the tests and prints its address
 and synthetic keys, for trying the Explorer without a real server.
@@ -139,7 +161,9 @@ when it serves them), `test`.
 
 ## Limitations
 
-- History and keys last for one run of the Explorer; history is not saved (by design).
+- History lasts for one run of the Explorer and is not saved (by design); so do session-only keys.
+- A saved key whose connection was removed while the credential store was unavailable may stay in the store; the
+  Explorer never uses it again, and it can be deleted there (`EasyInvoice API Explorer`).
 - XML and PDF responses can be downloaded but not previewed.
 - The UI is in English only.
 - The browser is opened with the platform's default handler; on systems without one, open the printed address.

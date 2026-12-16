@@ -427,7 +427,7 @@ function setupChecklist(testBtn: () => HTMLElement): HTMLElement {
       "ol",
       { class: "setup-steps" },
       step(true, "Connection created", `${c.name} · ${c.environment.toUpperCase()} · ${c.baseUrl}`, h("a", { class: "btn btn-ghost btn-sm", href: "#/settings" }, "Edit"), "setup-connection"),
-      step(c.key.present, "API key entered", c.key.present ? `Key ${c.key.hint ?? ""}, held in the Explorer's memory for this session only.` : "Your own key for this environment. It is held in memory only and never stored.", c.key.present ? null : h("a", { class: "btn btn-primary btn-sm", href: "#/settings", "data-testid": "goto-key" }, icon("key", 14), h("span", null, "Enter API key")), "setup-key"),
+      step(c.key.present, "API key entered", c.key.present ? (c.key.storage === "device" ? `Key ${c.key.hint ?? ""} saved on this device; it is read from the system's credential store when first used.` : `Key ${c.key.hint ?? ""}, held in the Explorer's memory for this session only.`) : "Your own key for this environment: for this session only, or saved in your system's credential store if you choose to remember it.", c.key.present ? null : h("a", { class: "btn btn-primary btn-sm", href: "#/settings", "data-testid": "goto-key" }, icon("key", 14), h("span", null, "Enter API key")), "setup-key"),
       step(false, "Connection tested", "Sends GET /me and GET /capabilities once. Nothing is sent before you press the button, and the server counts as connected only after a successful test.", c.key.present ? testBtn() : null, "setup-test"),
     ),
   );
@@ -456,6 +456,8 @@ export function mountOverview(host: HTMLElement): () => void {
           toast(result.ok ? "Connected." : "The connection test failed. See the details.", result.ok ? "success" : "danger");
         } catch (e) {
           toast((e as Error).message, "danger");
+          // A saved key that could not be used may have been discarded: show the current key status.
+          await store.refresh().catch(() => undefined);
         } finally {
           testing = false;
           render();

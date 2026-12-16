@@ -1,7 +1,9 @@
 # DEMO and PROD
 
 > **Status: implemented**: the two environments, the environment check, the DEMO environment's creation and
-> reset. **Planned**: the simulation header and every business operation that would use DEMO data.
+> reset, and the business reads and the master data and draft writes of the current contract revision, which use
+> DEMO's own data in DEMO. **Planned**: the simulation header and the
+> operations that issue documents or start external steps.
 
 EasyInvoice has two explicit, fully separated environments. Every request names one of them in its path.
 
@@ -82,8 +84,8 @@ Combine values with a comma: `X-EasyInvoice-Simulate: fiscalization=timeout,erac
 [capabilities](capabilities.md) reply of a DEMO key lists the values the server accepts (`demo.simulate_values`).
 See [fiscalization and eRačun](workflows/fiscalization-and-eracun.md).
 
-One external check is real in DEMO as well: the EU VIES VAT number lookup (planned operation
-`POST /contacts/{id}/vies`), because it is a read-only validation without financial effect.
+One external check is real in DEMO as well: the EU VIES VAT number lookup (`POST /contacts/{id}/vies`;
+its evidence stays in DEMO), because it is a read-only validation without financial effect.
 
 ## A company with logins disabled
 

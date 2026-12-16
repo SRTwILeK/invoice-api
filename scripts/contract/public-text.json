@@ -2,16 +2,16 @@
   "$comment": "Public replacements for contract texts that carry internal content. Keyed by JSON Pointer into the source contract; sourceSha256 is the SHA-256 of the exact source text the replacement was reviewed against, so a changed source text stops the export until it is reviewed again. text null removes the text. See docs/publication.md.",
   "texts": {
     "/info/summary": {
-      "sourceSha256": "b2d0de0cb0e6d84f35d8f59478b81e3a6c020b75ac6b3e8bfa10b446fc2e6dc7",
+      "sourceSha256": "dbcc0d76317ef0c704a646d6ef5bdbc75afdfbfd92a3bcad20fa596dc4a9f6e5",
       "text": null
     },
     "/info/description": {
-      "sourceSha256": "b53b2298c60ce5fbca3f8ab6509cfbde2bc0ca2ad5a90f263c03e380de6f5fe0",
+      "sourceSha256": "0ba8a65e91e21e8b893328d8720525ef8ef7a96dd3ae330ec7459b9ebd6bde7c",
       "text": "The EasyInvoice public REST API.\n\nBase path: `/api/v1/{environment}/`, where `environment` is `demo` or `prod`. Every request names its environment explicitly; the server has no default environment.\n\nAuthentication: `Authorization: Bearer inv_<env>_<company>.<secret>`. A key belongs to one company, one environment and one integration, and works only in its own environment.\n\nEvery reply carries an `X-Request-Id` header. Errors use one JSON envelope (`components.schemas.Error`) with a stable `code`. Writes that claim a document number, record a payment or start an external operation require an `Idempotency-Key` header. Money, quantities and rates are decimal strings; timestamps are RFC 3339 in UTC. Clients must ignore unknown fields in replies.\n\n**Operation status.** `x-status: available` marks an operation implemented in this contract revision. `x-status: planned` marks an operation that is designed but not implemented yet; its shape may still change. Neither value says whether an operation is deployed or enabled on a particular server, for a particular company or key: the server's `GET /capabilities` reply answers that.\n\n**Vendor extensions.** On operations: `x-status` (see above); `x-environments`, the environments the operation exists in; `x-scopes`, the scopes the key must hold, all of them (`[]` means any valid key); `x-conditional-scopes`, scopes the server additionally requires depending on the request or the target document; `x-errors`, operation-specific error codes on top of the common set; `x-feature`, the feature that must be enabled for the company; `x-access-models`, the key access models allowed to call the operation. On response properties: `x-scope`, the scope without which the property is omitted from the reply.\n\n**Common errors.** Every operation can answer `unauthorized`, `forbidden`, `environment_mismatch`, `ip_not_allowed`, `integration_disabled`, `company_state`, `feature_disabled`, `rate_limited`, `not_found`, `method_not_allowed`, `not_acceptable`, `api_disabled`, `maintenance`, `environment_resetting` and `internal`.\n\n**Rate limits** apply per key (60 requests per minute by default) and in aggregate per company; `429 rate_limited` comes with `Retry-After`.\n\n**DEMO** simulates fiscalization and eRačun; it never contacts the tax authority or FINA.\n\nDeveloper documentation: {documentationBaseUrl} (licensed under {documentationLicense}). This specification is licensed under {specificationLicense}."
     },
     "/paths/~1invoices/post/description": {
-      "sourceSha256": "abfb80af30c49014920e4d07a487912e7f967a83980df92fe348691e9f170f28",
-      "text": "Creates a draft of the requested kind. The draft is checked for shape and amounts when it is created; the issue-time checks (buyer readiness, KPD, seller identity, fiscalization rules, advances) are reported by `POST /invoices/validate` or at issue. With `external_ref`, a repeated request for the same reference returns the existing document (200)."
+      "sourceSha256": "1c8fabfaa010c644b612eece27e3267221d3fe0fd1bcfc9a2a42e3dd2fd2ddd7",
+      "text": "Creates a draft of the requested kind. Every total is computed by the server; no client total is accepted. Kinds available in this revision: `invoice`, `quote` and `proforma`; `advance`, `credit_note` and `debit_note` answer `422 unsupported_kind`. The draft is checked for shape and amounts when it is created; the issue-time checks (buyer readiness, KPD, seller identity, fiscalization rules, advances) are reported by `POST /invoices/validate` or at issue. With `external_ref`, a repeat with equivalent business intent returns the existing document (200, `X-EasyInvoice-Existing: true`); a materially different one is `409 external_ref_conflict` (see the external references documentation: equivalence); the reference of a deleted draft is `409 external_ref_exists`."
     },
     "/paths/~1invoices/post/x-conditional-scopes/description": {
       "sourceSha256": "1843f2127a75d026b512fd65a9019d48d4da731d05dae520d73c53fd5ce3433b",
@@ -102,8 +102,8 @@
       "text": "A report. Money as decimal strings. A report can contain fields not listed here; clients must ignore unknown fields."
     },
     "/components/schemas/Invoice/properties/payment/description": {
-      "sourceSha256": "2f99f820229d1ad65651c5bac06ea69b69f76d92c24abc2ab5627cfc05ed6f73",
-      "text": "present only when the key holds payments.read (see the permissions documentation: field visibility)"
+      "sourceSha256": "de2ee07f09b199f25edac68c433a21593332a329ea39aa2835e568e0d2b007de",
+      "text": "present only when the key holds payments.read (see the permissions documentation: field visibility); null on a draft"
     },
     "/components/schemas/CreditNoteWrite/properties/lines/description": {
       "sourceSha256": "266233998784ea86d6f8f8513b160257b2e8297d707611cfc4f126249b4a9041",
@@ -124,6 +124,62 @@
     "/components/schemas/Operation/properties/steps/items/properties/code/description": {
       "sourceSha256": "4756ca9c9c90cec8929677e13890e6dec9d9ccb31c8840726b6919436f966946",
       "text": "the underlying fiscalization or eRačun record's own status code, unchanged"
+    },
+    "/paths/~1contacts~1{id}~1vies/post/description": {
+      "sourceSha256": "3feeaa04e1b3e89f4cd93ef0e2955d9b48327d4f4abdca5e654cf6bfb87662b6",
+      "text": "No request body. Checks the contact's VAT number in VIES now (one number per request, with its own rate limit) and stores the result as evidence in the environment. When there is nothing to check, the error details say `vat_required` or `private_buyer`. DEMO uses the real public VIES lookup; its evidence stays in DEMO."
+    },
+    "/paths/~1invoices~1validate/post/summary": {
+      "sourceSha256": "011bad458ddb686a451e78b2b2dbf78babb71e652d6a2451158d31c21493402b",
+      "text": "Dry-run the issue-time checks available in this revision on a document body, without creating anything"
+    },
+    "/paths/~1invoices~1validate/post/description": {
+      "sourceSha256": "4071822518b4891fd159278eda0b323a778a5116feccc94be1ba5c08c8c03a4a",
+      "text": "Non-persistent: the body is evaluated as a draft inside a transaction that is rolled back, so nothing is created or sent: no draft, contact, item, number, revision, financial operation, fiscalization, eRačun or external request. Evaluated now: the total's sign, seller identity, working hours, the VAT status rule, the buyer gate (from stored VIES evidence only) and the KPD gate. Reported as `not_evaluated` in `checks[]`: the fiscalization plan, the delivery route, advances and numbering, which need the full issue preflight of a later revision. `would_issue` is therefore `null` in this revision, and never `true` on a partial check."
+    },
+    "/components/schemas/Contact/description": {
+      "sourceSha256": "dc77e29cd07c9231afa7337a0fd53cbdf08f83219e4c2f7272a3ab149415f59a",
+      "text": "A contact as stored (the read shape; `ContactWrite` is the shape that create and update accept)"
+    },
+    "/components/schemas/Contact/properties/vies/description": {
+      "sourceSha256": "a678755b344c536e09147f6f614c4d737e09334e177c8c0c25906394603c5507",
+      "text": "The contact's stored VIES evidence"
+    },
+    "/components/schemas/Item/description": {
+      "sourceSha256": "b8ab9bdaa4b15c1a30438725eaa37e43d1ce0db609cf6c8f3b6ef1fef50bc900",
+      "text": "An item as stored (the read shape; `ItemWrite` is the shape that create and update accept). A bundle's rate is its derived total, as the items page shows it."
+    },
+    "/components/schemas/InvoiceWrite/properties/settle_advances/description": {
+      "sourceSha256": "877ff1eac2243cc6131e6a480466fb4295a2ebdeba88f2eb2568d0de9afc6df8",
+      "text": "Advances to settle on this final invoice (planned before issue; the same as `POST /invoices/{id}/advances`). Not available in this revision: a non-empty list is refused (`validation_failed`, `not_available`)."
+    },
+    "/components/schemas/Invoice/properties/version/description": {
+      "sourceSha256": "5ab0d2d0d097c74a573ed30fb5bd36942ff9b9ce53858beee1709d650d25fb17",
+      "text": "The document's version token (also the `ETag` of `GET /invoices/{id}`); send it as `If-Match` when replacing the draft."
+    },
+    "/components/schemas/Invoice/properties/metadata/description": {
+      "sourceSha256": "6cb1e416df29aa110a6e5957a72f891805d5262d28ddda44232cc87e0fa6cd81",
+      "text": "Client data stored with the document; always `{}` in this revision, because storing it is not available yet"
+    },
+    "/components/schemas/ValidationResult/properties/would_issue/description": {
+      "sourceSha256": "2b62188a9799976db5aa51b8744571f158a8f918e4ced160c8f033f2fcaa40ce",
+      "text": "`null` while any check is `not_evaluated`; always `null` in this revision, because the full issue preflight is not available yet"
+    },
+    "/components/schemas/Payment/description": {
+      "sourceSha256": "fedb369c0cf7161eb8126b6c476ff31e280fb8256db9a4a775addb0af107ce7b",
+      "text": "A recorded payment (the read shape; recording payments through the API is planned). CN / ADV rows are written by the application (a credit note's settlement, an advance settled on a final invoice); PRE marks an advance received without an advance invoice."
+    },
+    "/paths/~1invoices~1{id}/put/description": {
+      "sourceSha256": "6dd32a593e2a0977e7fe8a8457fc368e04ec39ce5e24865bcdd1b4239287a354",
+      "text": "A full replacement of the draft's content. `If-Match` is required (`400 validation_failed` without it) and is checked under the update's write lock; a stale value answers `409 version_conflict`. An issued document answers `409 not_a_draft`, an imported one `409 conflict` (details code `imported`); a draft of a kind that is not available in this revision (`advance`, `credit_note`, `debit_note`) answers `422 unsupported_kind`."
+    },
+    "/paths/~1invoices~1{id}/put/x-conditional-scopes/description": {
+      "sourceSha256": "9563a1d1ab5aea93d36122f61c7fc353f49755244bd9b0d843c54307ee3913be",
+      "text": "by the draft's kind (in this revision a kind that is not available is refused with `422 unsupported_kind` first)"
+    },
+    "/paths/~1invoices~1{id}/delete/x-conditional-scopes/description": {
+      "sourceSha256": "9563a1d1ab5aea93d36122f61c7fc353f49755244bd9b0d843c54307ee3913be",
+      "text": "by the draft's kind (in this revision a kind that is not available is refused with `422 unsupported_kind` first)"
     }
   }
 }

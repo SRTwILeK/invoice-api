@@ -106,13 +106,21 @@ The tools handle real credentials for real companies. These rules apply to all c
 
 **Credentials**
 
-- The API key is held in memory only, by default. Persisting it (for example in the operating system's keychain)
-  is a possible later, explicit opt-in, never the default, and never in a plain file inside the project.
+- The API key is held in memory. The API Explorer can also save it, when the developer chooses "Remember API key
+  on this device" (decision D13), in the operating system's credential store: macOS Keychain, Windows Credential
+  Manager or a Linux Secret Service (P16). Never in plaintext: not in profile or configuration files, browser
+  storage, cookies, logs, history, reports, diagnostics, generated code or process arguments. Session-only keys
+  stay available; when the credential store is unavailable the Explorer says so and works with session-only keys,
+  never with a plaintext fallback.
+- A saved key belongs to one profile, server and environment: it is stored with that identity and checked against
+  it when loaded, removed when the profile is deleted, and removed when the server URL or the environment changes
+  (a rename keeps it). It is loaded into the local server's memory only when needed (a connection test or a
+  request), never sent to the browser, and its existence never makes the Explorer connect by itself.
 - A key is never written to logs, request history, reports, exported JSON, generated example code or error messages.
   Redaction happens in the Core; generated code uses a placeholder or an environment variable
   (`EASYINVOICE_API_KEY`).
 - The Explorer UI receives the key from the user once and passes it to the local server; the browser does not
-  store it (`localStorage`, `sessionStorage`, cookies, URLs).
+  store it (`localStorage`, `sessionStorage`, cookies, URLs) and never receives it back, only its masked hint.
 
 **Network**
 

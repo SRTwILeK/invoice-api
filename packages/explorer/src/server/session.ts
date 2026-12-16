@@ -1,4 +1,8 @@
-// The Explorer session: connection profiles, API keys (memory only), prepared requests, executions and history.
+// The Explorer session: connection profiles, API keys, prepared requests, executions and history.
+//
+// API keys are held in memory. A key the developer chose to remember is also saved in the operating system's
+// credential store (credentials.ts), bound to its profile's id, server and environment, and loaded into memory
+// when it is first needed after a restart; it is never sent to the browser.
 // Every request goes through the shared API Core: preparation, validation, the DEMO/PROD policy, transport and
 // redaction all happen there. The Explorer only ever executes in manual mode.
 
@@ -23,6 +27,7 @@ import {
   type SpecificationType,
 } from "@easyinvoice/api-core";
 import { generateCode } from "./codegen.ts";
+import { unavailableCredentialStore, type CredentialStore, type CredentialStoreStatus } from "./credentials.ts";
 import type { ProfileStore, StoredProfile } from "./profiles.ts";
 import type {
   BuilderInput,
@@ -32,6 +37,7 @@ import type {
   ConnectionView,
   HistoryEntry,
   HistorySummary,
+  KeyChangeResult,
   KeyStatus,
   OutcomeKind,
   OverviewView,
@@ -89,6 +95,31 @@ const MAX_BINARY_TOTAL = 64 * 1024 * 1024;
 export interface SessionOptions {
   readonly store: ProfileStore;
   readonly specs: Readonly<Record<SpecificationType, OperationRegistry>>;
+  /** Where remembered keys are saved. Default: none (session-only keys). */
+  readonly credentials?: CredentialStore;
+}
+
+/** What is saved in the credential store for one profile: the key and the connection identity it belongs to. */
+interface SavedKey {
+  readonly v: 1;
+  readonly profileId: string;
+  readonly baseUrl: string;
+  readonly environment: string;
+  readonly apiKey: string;
+}
+
+function parseSavedKey(raw: string): SavedKey | undefined {
+  try {
+    const o = JSON.parse(raw) as Partial<SavedKey>;
+    if (o && o.v === 1 && typeof o.profileId === "string" && typeof o.baseUrl === "string" && typeof o.environment === "string" && typeof o.apiKey === "string") return o as SavedKey;
+  } catch {
+    // not ours, or damaged
+  }
+  return undefined;
+}
+
+function errorMessage(e: unknown): string {
+  return redactText(e instanceof Error ? e.message : String(e));
 }
 
 export class Session {
@@ -97,6 +128,9 @@ export class Session {
   #profiles: StoredProfile[];
   #active: string | undefined;
   readonly #keys = new Map<string, ApiKey>();
+  readonly #credentials: CredentialStore;
+  #credentialStatus: CredentialStoreStatus;
+  readonly #loading = new Map<string, Promise<void>>();
   readonly #prepared = new Map<string, PreparedEntry>();
   readonly #running = new Map<string, AbortController>();
   #history: StoredHistory[] = [];
@@ -106,9 +140,21 @@ export class Session {
   constructor(options: SessionOptions) {
     this.#store = options.store;
     this.#specs = options.specs;
+    this.#credentials = options.credentials ?? unavailableCredentialStore("Saving keys is turned off for this Explorer.");
+    this.#credentialStatus = { available: false, name: this.#credentials.name, reason: "Not checked yet." };
     const loaded = this.#store.load();
     this.#profiles = [...loaded.profiles];
     this.#active = loaded.activeConnectionId ?? this.#profiles[0]?.id;
+  }
+
+  /** Checks the credential store once, at start. Saved profiles are restored either way; no key is read here. */
+  async initCredentials(): Promise<CredentialStoreStatus> {
+    this.#credentialStatus = await this.#credentials.probe();
+    return this.#credentialStatus;
+  }
+
+  get credentialStatus(): CredentialStoreStatus {
+    return this.#credentialStatus;
   }
 
   get persistenceLocation(): string | undefined {
@@ -137,14 +183,101 @@ export class Session {
 
   #keyStatus(id: string): KeyStatus {
     const k = this.#keys.get(id);
-    return { present: k !== undefined, hint: k?.hint, environment: k?.environment, companyId: k?.companyId };
+    const saved = this.#profiles.find((p) => p.id === id)?.keySaved === true;
+    return {
+      present: k !== undefined || saved,
+      storage: saved ? "device" : k ? "session" : "none",
+      loaded: k !== undefined,
+      hint: k?.hint,
+      environment: k?.environment,
+      companyId: k?.companyId,
+    };
   }
 
   connections(): ConnectionView[] {
-    return this.#profiles.map((p) => {
+    return this.#profiles.map(({ keySaved: _saved, ...p }) => {
       const o = this.#overview.get(p.id);
       return { ...p, key: this.#keyStatus(p.id), lastCheck: o ? { checkedAt: o.checkedAt, ok: o.ok } : undefined };
     });
+  }
+
+  #view(id: string, warning?: string): ConnectionView {
+    const view = this.connections().find((c) => c.id === id) as ConnectionView;
+    return warning ? { ...view, warning } : view;
+  }
+
+  #setKeySaved(id: string, saved: boolean): void {
+    if ((this.#profiles.find((p) => p.id === id)?.keySaved === true) === saved) return;
+    this.#profiles = this.#profiles.map((p) => {
+      if (p.id !== id) return p;
+      const { keySaved: _k, ...rest } = p;
+      return saved ? { ...rest, keySaved: true } : rest;
+    });
+    this.#save();
+  }
+
+  /**
+   * Removes the saved key of a profile from the credential store. Returns a warning when an entry may remain;
+   * the profile's marker is cleared either way, so the Explorer never loads that entry again.
+   */
+  async #deleteSaved(id: string, hadSaved: boolean): Promise<string | undefined> {
+    if (!hadSaved && !this.#credentialStatus.available) return undefined;
+    try {
+      await this.#credentials.delete(id);
+      return undefined;
+    } catch (e) {
+      return hadSaved
+        ? `The saved key could not be removed from ${this.#credentials.name}: ${errorMessage(e)} The Explorer will not use it again; you can delete the "EasyInvoice API Explorer" entry there yourself.`
+        : undefined;
+    }
+  }
+
+  /** Loads a saved key into memory when it is needed: before a connection test or a request. */
+  async #ensureKey(id: string): Promise<void> {
+    if (this.#keys.has(id) || this.#profile(id).keySaved !== true) return;
+    let pending = this.#loading.get(id);
+    if (!pending) {
+      pending = this.#loadSaved(id).finally(() => this.#loading.delete(id));
+      this.#loading.set(id, pending);
+    }
+    await pending;
+  }
+
+  async #loadSaved(id: string): Promise<void> {
+    const p = this.#profile(id);
+    const store = this.#credentials.name;
+    if (!this.#credentialStatus.available) {
+      throw new SessionError("saved_key_unavailable", `The saved API key cannot be read: ${store} is not available (${this.#credentialStatus.reason ?? "unknown reason"}). Enter the key again to use it for this session.`, 409);
+    }
+    let raw: string | undefined;
+    try {
+      raw = await this.#credentials.get(id);
+    } catch (e) {
+      throw new SessionError("saved_key_unavailable", `The saved API key could not be read from ${store}: ${errorMessage(e)}`, 409);
+    }
+    // The profile may have changed or gone while the store was being read.
+    const now = this.#profiles.find((x) => x.id === id);
+    if (!now || now.keySaved !== true || now.baseUrl !== p.baseUrl || now.environment !== p.environment || this.#keys.has(id)) return;
+    if (raw === undefined) {
+      this.#setKeySaved(id, false);
+      throw new SessionError("saved_key_missing", `No saved API key for "${p.name}" was found in ${store}; it may have been removed there. Enter the key again.`, 409);
+    }
+    const saved = parseSavedKey(raw);
+    // A saved key is used only for the exact profile, server and environment it was saved for.
+    if (!saved || saved.profileId !== id || saved.baseUrl !== p.baseUrl || saved.environment !== p.environment) {
+      await this.#deleteSaved(id, true);
+      this.#setKeySaved(id, false);
+      throw new SessionError("saved_key_mismatch", `The saved API key for "${p.name}" was saved for another server or environment and has been discarded. Enter the key for ${p.baseUrl} (${p.environment.toUpperCase()}).`, 409);
+    }
+    try {
+      const apiKey = ApiKey.from(saved.apiKey);
+      createConnection({ name: p.name, baseUrl: p.baseUrl, environment: p.environment }, apiKey);
+      this.#keys.set(id, apiKey);
+    } catch {
+      await this.#deleteSaved(id, true);
+      this.#setKeySaved(id, false);
+      throw new SessionError("saved_key_invalid", `The saved API key for "${p.name}" cannot be used with this connection and has been discarded. Enter the key again.`, 409);
+    }
   }
 
   #validated(input: ConnectionInput, id: string): StoredProfile {
@@ -171,28 +304,33 @@ export class Session {
     return this.connections().find((c) => c.id === profile.id) as ConnectionView;
   }
 
-  updateConnection(id: string, input: ConnectionInput): ConnectionView {
+  async updateConnection(id: string, input: ConnectionInput): Promise<ConnectionView> {
     const old = this.#profile(id);
     const next = this.#validated({ ...old, ...input }, id);
-    // A key belongs to one server and one environment: it is dropped when either changes.
-    if (next.baseUrl !== old.baseUrl || next.environment !== old.environment) {
+    // A key belongs to one server and one environment: it is dropped, in memory and on the device, when either
+    // changes. A rename keeps it (the profile id does not change).
+    const identityChanged = next.baseUrl !== old.baseUrl || next.environment !== old.environment;
+    if (identityChanged) {
       this.#keys.delete(id);
       this.#overview.delete(id);
     }
-    this.#profiles = this.#profiles.map((p) => (p.id === id ? next : p));
+    const keySaved = old.keySaved === true && !identityChanged;
+    this.#profiles = this.#profiles.map((p) => (p.id === id ? (keySaved ? { ...next, keySaved: true } : next) : p));
     this.#forgetPrepared(id);
     this.#save();
-    return this.connections().find((c) => c.id === id) as ConnectionView;
+    const warning = identityChanged ? await this.#deleteSaved(id, old.keySaved === true) : undefined;
+    return this.#view(id, warning);
   }
 
-  deleteConnection(id: string): void {
-    this.#profile(id);
+  async deleteConnection(id: string): Promise<string | undefined> {
+    const old = this.#profile(id);
     this.#profiles = this.#profiles.filter((p) => p.id !== id);
     this.#keys.delete(id);
     this.#overview.delete(id);
     this.#forgetPrepared(id);
     if (this.#active === id) this.#active = this.#profiles[0]?.id;
     this.#save();
+    return this.#deleteSaved(id, old.keySaved === true);
   }
 
   activate(id: string): void {
@@ -201,29 +339,63 @@ export class Session {
     this.#save();
   }
 
-  setKey(id: string, key: unknown): KeyStatus {
+  /**
+   * Uses a key for a connection. `remember: true` also saves it in the credential store; when that is not
+   * possible the key is still used for this session and the result carries a warning (it is never reported as
+   * saved). `remember: false` keeps it in memory only and removes a key saved earlier for this connection.
+   */
+  async setKey(id: string, key: unknown, remember = false): Promise<KeyChangeResult> {
     const profile = this.#profile(id);
     if (typeof key !== "string" || key.trim() === "") throw new SessionError("invalid_api_key_format", "Enter an API key.");
+    let apiKey: ApiKey;
     try {
-      const apiKey = ApiKey.from(key);
+      apiKey = ApiKey.from(key);
       createConnection({ name: profile.name, baseUrl: profile.baseUrl, environment: profile.environment }, apiKey);
-      this.#keys.set(id, apiKey);
     } catch (e) {
       // Core messages never contain the key.
       if (e instanceof CoreError) throw new SessionError(e.code, e.message);
       throw new SessionError("invalid_api_key_format", "The API key could not be used.");
     }
+    this.#keys.set(id, apiKey);
     this.#overview.delete(id);
     this.#forgetPrepared(id);
-    return this.#keyStatus(id);
+
+    const hadSaved = profile.keySaved === true;
+    const store = this.#credentials.name;
+    let warning: string | undefined;
+    if (remember) {
+      if (!this.#credentialStatus.available) {
+        warning = `The key was not saved: ${store} is not available (${this.#credentialStatus.reason ?? "unknown reason"}). It is used for this session only.`;
+      } else {
+        const saved: SavedKey = { v: 1, profileId: id, baseUrl: profile.baseUrl, environment: profile.environment, apiKey: key.trim() };
+        try {
+          await this.#credentials.set(id, JSON.stringify(saved));
+          this.#setKeySaved(id, true);
+          return { ...this.#keyStatus(id), warning: undefined };
+        } catch (e) {
+          warning = `The key could not be saved in ${store}: ${errorMessage(e)} It is used for this session only.`;
+        }
+      }
+    }
+    // Session only (chosen, or saving failed): a key saved earlier must not come back after a restart.
+    if (hadSaved || remember) {
+      const removal = await this.#deleteSaved(id, hadSaved);
+      this.#setKeySaved(id, false);
+      warning = [warning, removal].filter(Boolean).join(" ") || undefined;
+    }
+    return { ...this.#keyStatus(id), warning };
   }
 
-  clearKey(id: string): KeyStatus {
-    this.#profile(id);
+  /** Removes the key from memory and, when one is saved, from the credential store. */
+  async clearKey(id: string): Promise<KeyChangeResult> {
+    const profile = this.#profile(id);
     this.#keys.delete(id);
     this.#overview.delete(id);
     this.#forgetPrepared(id);
-    return this.#keyStatus(id);
+    const hadSaved = profile.keySaved === true;
+    this.#setKeySaved(id, false);
+    const warning = await this.#deleteSaved(id, hadSaved);
+    return { ...this.#keyStatus(id), warning };
   }
 
   #client(id: string, spec: SpecificationType): ApiClient {
@@ -240,8 +412,9 @@ export class Session {
 
   // --- prepare / execute ------------------------------------------------------------------------------------
 
-  prepare(connectionId: string, input: BuilderInput): PrepareResponse {
+  async prepare(connectionId: string, input: BuilderInput): Promise<PrepareResponse> {
     if (typeof input !== "object" || input === null) throw new SessionError("invalid_request_input", "The request is missing.");
+    await this.#ensureKey(connectionId);
     const spec: SpecificationType = input.spec === "preview" ? "preview" : "release";
     const client = this.#client(connectionId, spec);
     const negative = input.negative === true;
@@ -371,6 +544,7 @@ export class Session {
   /** The explicit connection test: GET /me and GET /capabilities, manual mode, through the Core. */
   async testConnection(id: string): Promise<OverviewView> {
     const profile = this.#profile(id);
+    await this.#ensureKey(id);
     const client = this.#client(id, "release");
     const context: ExecutionContext = { mode: "manual" };
     const identity = this.#summarize(id, await getIdentity(client, context));

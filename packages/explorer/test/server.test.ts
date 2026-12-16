@@ -72,7 +72,7 @@ describe("Explorer server: startup", () => {
       });
     });
     assert.match(out, /this computer only/);
-    assert.match(out, /API keys:\s+in memory only/);
+    assert.match(out, /API keys:\s+session only \(Saving keys is turned off \(--no-persist\)\.\)/, "--no-persist never saves keys");
     const res = await fetch(url);
     assert.equal(res.status, 200);
     child.kill("SIGTERM");

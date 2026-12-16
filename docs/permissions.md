@@ -1,9 +1,10 @@
 # Permissions and scopes
 
 > **Status:** the permission model is **implemented**: deny by default, scopes on keys, access models, the
-> scope-free operations `GET /me` and `GET /capabilities`. Every **business scope below is planned**: the
-> operations it grants are not implemented yet. A key can already hold these scopes; they take effect when the
-> operations arrive.
+> scope-free operations `GET /me` and `GET /capabilities`. The read scopes, the master data and draft write scopes
+> and `external_refs.claim` are **implemented** (in the current contract revision, whose release specification is
+> a candidate); the other business scopes are **planned**: a key can already hold them, and they take effect when
+> their operations arrive. The *Status* column below says which.
 
 ## Scopes
 
@@ -23,42 +24,42 @@ A key holds an explicit list of scopes. The rules:
 | `GET /capabilities` | implemented |
 | `GET /operations`, `GET /operations/{operation_id}` (only the calling integration's own operations) | planned |
 
-### Business scopes (all planned)
+### Business scopes
 
-| Scope | Grants |
-| --- | --- |
-| `company.read` | `GET /company`, `GET /bank-accounts` |
-| `reference_data.read` | `GET /reference-data/{set}` |
-| `contacts.read` | list, search, read, lookup by external reference |
-| `contacts.write` | create, update, VIES check |
-| `items.read` | list, search, read, lookup by external reference or SKU |
-| `items.write` | create, update |
-| `invoices.read` | list, search, read, related documents, lookup by external reference; drafts included |
-| `invoices.draft.create` | `POST /invoices`, `POST /invoices/validate` |
-| `invoices.draft.update` | `PUT /invoices/{id}` on a draft |
-| `invoices.draft.delete` | `DELETE /invoices/{id}` on a draft |
-| `invoices.issue` | `POST /invoices/{id}/issue`; `POST /invoices/issue` together with `invoices.draft.create`. Includes the fiscalization and eRačun steps that issuing triggers by law |
-| `invoices.storno` | `POST /invoices/{id}/storno` |
-| `invoices.credit_note` | `POST /invoices/{id}/credit-notes`, `POST /invoices/{id}/apply-credit` |
-| `invoices.debit_note` | `POST /invoices/{id}/debit-notes` |
-| `advances.read` | advance candidates, settlement plans |
-| `advances.create` | advance invoices (`kind: advance`) |
-| `advances.settle` | plan and remove settlements on a final draft |
-| `advances.reverse` | storno or credit note of an advance invoice |
-| `documents.pdf.read` | `GET /invoices/{id}/pdf` |
-| `documents.ubl.read` | `GET /invoices/{id}/ubl` |
-| `payments.read` | payments, paid status, outstanding amount |
-| `payments.record` | `POST /invoices/{id}/payments` |
-| `payments.correct` | `DELETE /invoices/{id}/payments/{payment_id}` (payments recorded by users only) |
-| `fiscalization.read` | fiscalization state, JIR, ZKI, QR data |
-| `fiscalization.retry` | `POST /invoices/{id}/fiscalization/retry` |
-| `eracun.read` | eRačun delivery route, submission state, recipient availability |
-| `eracun.send` | `POST /invoices/{id}/eracun/send` |
-| `eracun.retry` | `POST /invoices/{id}/eracun/retry` |
-| `reports.sales.read` | `GET /reports/sales` |
-| `reports.tax.read` | `GET /reports/vat` |
-| `reports.receivables.read` | `GET /reports/receivables` |
-| `external_refs.claim` | `POST /{contacts,items,invoices}/{id}/external-refs`, together with the resource's own scope |
+| Scope | Grants | Status |
+| --- | --- | --- |
+| `company.read` | `GET /company`, `GET /bank-accounts` | implemented |
+| `reference_data.read` | `GET /reference-data/{set}` | implemented |
+| `contacts.read` | list, search, read, lookup by external reference | implemented |
+| `contacts.write` | create, update, VIES check | implemented |
+| `items.read` | list, search, read, lookup by external reference or SKU | implemented |
+| `items.write` | create, update | implemented |
+| `invoices.read` | list, search, read, related documents, lookup by external reference; drafts included | implemented |
+| `invoices.draft.create` | `POST /invoices`, `POST /invoices/validate` | implemented |
+| `invoices.draft.update` | `PUT /invoices/{id}` on a draft | implemented |
+| `invoices.draft.delete` | `DELETE /invoices/{id}` on a draft | implemented |
+| `invoices.issue` | `POST /invoices/{id}/issue`; `POST /invoices/issue` together with `invoices.draft.create`. Includes the fiscalization and eRačun steps that issuing triggers by law | planned |
+| `invoices.storno` | `POST /invoices/{id}/storno` | planned |
+| `invoices.credit_note` | `POST /invoices/{id}/credit-notes`, `POST /invoices/{id}/apply-credit` | planned |
+| `invoices.debit_note` | `POST /invoices/{id}/debit-notes` | planned |
+| `advances.read` | advance candidates, settlement plans | planned |
+| `advances.create` | advance invoices (`kind: advance`) | planned |
+| `advances.settle` | plan and remove settlements on a final draft | planned |
+| `advances.reverse` | storno or credit note of an advance invoice | planned |
+| `documents.pdf.read` | `GET /invoices/{id}/pdf` | implemented |
+| `documents.ubl.read` | `GET /invoices/{id}/ubl` | implemented |
+| `payments.read` | payments, paid status, outstanding amount | implemented |
+| `payments.record` | `POST /invoices/{id}/payments` | planned |
+| `payments.correct` | `DELETE /invoices/{id}/payments/{payment_id}` (payments recorded by users only) | planned |
+| `fiscalization.read` | fiscalization state, JIR, ZKI, QR data | planned |
+| `fiscalization.retry` | `POST /invoices/{id}/fiscalization/retry` | planned |
+| `eracun.read` | eRačun delivery route, submission state, recipient availability | planned |
+| `eracun.send` | `POST /invoices/{id}/eracun/send` | planned |
+| `eracun.retry` | `POST /invoices/{id}/eracun/retry` | planned |
+| `reports.sales.read` | `GET /reports/sales` | planned |
+| `reports.tax.read` | `GET /reports/vat` | planned |
+| `reports.receivables.read` | `GET /reports/receivables` | planned |
+| `external_refs.claim` | `POST /{contacts,items,invoices}/{id}/external-refs`, together with the resource's own scope | implemented |
 
 The [capabilities](capabilities.md) reply can also list scopes reserved for future operation families. They have no
 operation yet.

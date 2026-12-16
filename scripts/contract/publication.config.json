@@ -3,7 +3,7 @@
   "documentationBaseUrl": "https://github.com/SRTwILeK/invoice-api",
   "specificationLicense": { "name": "MIT", "identifier": "MIT" },
   "documentationLicense": { "name": "CC BY 4.0", "identifier": "CC-BY-4.0", "url": "https://creativecommons.org/licenses/by/4.0/" },
-  "releaseStatus": "released",
+  "releaseStatus": "candidate",
   "publicExtensions": ["x-status", "x-environments", "x-scopes", "x-conditional-scopes", "x-errors", "x-feature", "x-access-models", "x-scope"],
   "removedExtensions": ["x-milestone", "x-deferred-routes", "x-unrouted-scopes"],
   "summaries": {

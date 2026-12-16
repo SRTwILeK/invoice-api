@@ -10,6 +10,7 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { startExplorer, type ExplorerServer } from "../../src/server/app.ts";
 import { startMockApi, type MockApi } from "../mock-api.ts";
+import { MockCredentialStore } from "../mock-credentials.ts";
 import { Browser, findBrowser, type Page } from "./browser.ts";
 
 const executable = findBrowser();
@@ -19,6 +20,8 @@ const skip = executable ? false : process.env.CI ? false : "no Chrome, Chromium 
 
 let mock: MockApi;
 let ex: ExplorerServer;
+// A mock credential store: the browser test never touches the real keychain.
+const credentials = new MockCredentialStore();
 let browser: Browser;
 let page: Page;
 
@@ -72,7 +75,7 @@ describe("Explorer in a real browser", { skip }, () => {
   before(async () => {
     assert.ok(executable, "A browser is required in CI: install Chrome or set EXPLORER_E2E_BROWSER.");
     mock = await startMockApi();
-    ex = await startExplorer({ port: 0, persist: false });
+    ex = await startExplorer({ port: 0, persist: false, credentials });
     browser = await Browser.launch(executable);
     page = await browser.newPage();
     await page.emulateColorScheme("light");
@@ -97,7 +100,9 @@ describe("Explorer in a real browser", { skip }, () => {
     assert.equal(mock.requests.length, 0, "creating a connection sends nothing");
   });
 
-  it("holds the API key in server memory only", async () => {
+  it("holds the API key on the server only; remembering it saves it in the credential store", async () => {
+    assert.equal(await page.eval<boolean>(`document.querySelector('${tid("key-remember")}').checked`), true, "remember is the default when the store is available");
+    assert.match(await page.text(tid("key-storage-note")), /saved in the Mock credential store.*Unchecked: kept for this session only/);
     await page.fill(tid("key-input"), mock.keys.demo);
     await page.click(tid("key-save"));
     await page.waitFor(`document.querySelector('${tid("key-hint")}')`);
@@ -110,7 +115,25 @@ describe("Explorer in a real browser", { skip }, () => {
       return stores.some((x) => x.includes(s));
     })()`);
     assert.equal(leak, false, "the key is in the page or the browser's storage");
+    assert.match(await page.text('[data-testid="conn-Mock DEMO"] .key-row'), /Saved on this device/);
+    assert.equal(credentials.entries.size, 1);
     await shot("settings-light");
+  });
+
+  it("replaces a saved key with a session-only key and back", async () => {
+    await page.click(tid("key-replace"));
+    await page.waitFor(`document.querySelector('${tid("key-input")}')`);
+    await page.eval(`document.querySelector('${tid("key-remember")}').click()`);
+    await page.fill(tid("key-input"), mock.keys.demo);
+    await page.click(tid("key-save"));
+    await page.waitFor(`document.querySelector('[data-testid="conn-Mock DEMO"] .key-row')?.textContent.includes("This session only")`);
+    assert.equal(credentials.entries.size, 0, "the saved key was removed");
+    await page.click(tid("key-replace"));
+    await page.waitFor(`document.querySelector('${tid("key-input")}')`);
+    await page.fill(tid("key-input"), mock.keys.demo);
+    await page.click(tid("key-save"));
+    await page.waitFor(`document.querySelector('[data-testid="conn-Mock DEMO"] .key-row')?.textContent.includes("Saved on this device")`);
+    assert.equal(credentials.entries.size, 1);
   });
 
   it("tests the connection on request and shows the overview", async () => {
@@ -415,11 +438,11 @@ describe("Explorer in a real browser", { skip }, () => {
     await page.waitFor(`${helpOpen} && document.querySelector('${tid("help-popover")}').textContent.includes("GET /me")`);
     await key("Escape");
     // A planned operation exists only in the preview: the form keeps that contract and says so.
-    await page.goto(`${ex.url}#/explorer/contactsList`);
-    await page.waitFor(`document.querySelector('${tid("help-query-q")}')`);
+    await page.goto(`${ex.url}#/explorer/operationsList`);
+    await page.waitFor(`document.querySelector('${tid("help-query-state")}')`);
     await page.fill(tid("spec-select"), "release");
     await page.waitFor(`[...document.querySelectorAll('.toast')].some((t) => t.textContent.includes("not in the release specification"))`);
-    assert.ok(await page.eval(`document.querySelector('${tid("help-query-q")}') !== null`));
+    assert.ok(await page.eval(`document.querySelector('${tid("help-query-state")}') !== null`));
     await page.fill(tid("spec-select"), "release");
   });
 

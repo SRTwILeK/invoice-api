@@ -15,7 +15,15 @@ import type {
 export type { DiagnosticRecord, Environment, NegativeAuth, SpecificationType };
 
 export interface KeyStatus {
+  /** A key can be used: it is in the session's memory, or saved on this device. */
   readonly present: boolean;
+  /**
+   * Where the key is kept: `none`; `session` (the local server's memory until it stops); `device` (saved in the
+   * operating system's credential store, loaded into memory when first needed).
+   */
+  readonly storage: "none" | "session" | "device";
+  /** The key has been loaded into memory (the hint, environment and company are known). */
+  readonly loaded: boolean;
   /** Display form with the secret hidden: `inv_demo_acme.[REDACTED]`. */
   readonly hint: string | undefined;
   readonly environment: Environment | undefined;
@@ -30,6 +38,20 @@ export interface ConnectionView {
   readonly timeoutMs: number;
   readonly key: KeyStatus;
   readonly lastCheck: { readonly checkedAt: string; readonly ok: boolean } | undefined;
+  /** Set after a change when a saved key could not be removed from the credential store. */
+  readonly warning?: string | undefined;
+}
+
+/** The result of a key change: the new status, and a warning when the credential store did not do what was asked. */
+export interface KeyChangeResult extends KeyStatus {
+  readonly warning: string | undefined;
+}
+
+/** The operating system's credential store as the UI sees it. */
+export interface CredentialStorageView {
+  readonly available: boolean;
+  readonly name: string;
+  readonly reason: string | undefined;
 }
 
 export interface ConnectionInput {
@@ -44,6 +66,7 @@ export interface AppState {
   readonly connections: readonly ConnectionView[];
   readonly activeConnectionId: string | undefined;
   readonly persistence: { readonly enabled: boolean; readonly location: string | undefined };
+  readonly credentialStorage: CredentialStorageView;
   readonly contracts: Readonly<Record<SpecificationType, ContractInfo>>;
   readonly historySize: number;
 }

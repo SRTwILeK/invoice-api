@@ -2,9 +2,11 @@
 
 Documentation for developers and AI agents who integrate with the **EasyInvoice public REST API**.
 
-> **What works today.** The API contract implements two operations: `GET /me` and `GET /capabilities`. Every
-> other operation described here is **planned**: designed in the contract, not implemented yet, and its details may
-> still change. Pages and sections say which is which. Whether an operation is actually usable on your server,
+> **What works today.** The API contract implements 31 operations: identity and capabilities, company and reference
+> data, reading contacts, items, documents, PDFs, UBL and payments, writing contacts and items, invoice, quote and
+> pro forma drafts, and external references (release candidate; see [API status](api-status.md)). Issuing,
+> reversals, payment writes, advances, fiscalization, eRačun, asynchronous operations and reports are **planned**:
+> designed in the contract, not implemented yet, and their details may still change. Pages and sections say which is which. Whether an operation is actually usable on your server,
 > for your key, right now, is answered by that server's [`GET /capabilities`](capabilities.md).
 
 ## Start here

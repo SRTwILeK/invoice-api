@@ -1,7 +1,8 @@
-// Settings: connection profiles (create, rename, edit, delete, activate), API-key entry (memory only), theme and
-// information about what the Explorer stores.
+// Settings: connection profiles (create, rename, edit, delete, activate), API keys (for the session, or saved in
+// the operating system's credential store when the developer chooses to remember them), theme and information
+// about what the Explorer stores. The page never receives a key back from the server, only its status.
 
-import type { ConnectionView, KeyStatus } from "../../server/types.ts";
+import type { AppState, ConnectionView, CredentialStorageView, KeyChangeResult, OverviewView } from "../../server/types.ts";
 import { api } from "../lib/api.ts";
 import { h, replace } from "../lib/dom.ts";
 import { icon } from "../lib/icons.ts";
@@ -30,7 +31,7 @@ export async function editConnection(existing?: ConnectionView): Promise<Connect
   const error = h("p", { class: "form-error", role: "alert", hidden: true });
   const prodNote = h("p", { class: "callout tone-danger", hidden: (existing?.environment ?? "demo") !== "prod" }, icon("alert", 16), h("span", null, "PROD requests reach real business data. Modifying requests always need your confirmation, request by request."));
   env.addEventListener("change", () => (prodNote.hidden = (env.querySelector("input:checked") as HTMLInputElement | null)?.value !== "prod"));
-  const keyNote = existing ? h("p", { class: "field-hint" }, "Changing the server or the environment forgets the API key entered for this connection.") : null;
+  const keyNote = existing ? h("p", { class: "field-hint" }, existing.key.storage === "device" ? "Changing the server or the environment removes this connection's API key, including the key saved on this device. Renaming keeps it." : "Changing the server or the environment forgets the API key entered for this connection.") : null;
 
   for (;;) {
     const choice = await dialog<"save">({
@@ -57,6 +58,7 @@ export async function editConnection(existing?: ConnectionView): Promise<Connect
         : await api.post<ConnectionView>("/connections", body);
       await store.refresh();
       toast(existing ? "Connection saved." : "Connection created. Enter its API key to use it.", "success");
+      if (saved.warning) toast(saved.warning, "danger");
       return saved;
     } catch (e) {
       error.textContent = (e as Error).message;
@@ -65,7 +67,15 @@ export async function editConnection(existing?: ConnectionView): Promise<Connect
   }
 }
 
-function keyForm(c: ConnectionView): HTMLElement {
+/** The sentence below the "Remember" checkbox: where the key goes, in one line. */
+function storageNote(storage: CredentialStorageView): string {
+  return storage.available
+    ? `Checked: saved in the ${storage.name} on this computer and used again after a restart. Unchecked: kept for this session only.`
+    : `Saving keys is not available (${storage.reason ?? "no credential store"}). The key is kept for this session only.`;
+}
+
+/** Key entry: shown when there is no key, or when the developer replaces one. */
+function keyEntry(c: ConnectionView, storage: CredentialStorageView, onCancel?: () => void): HTMLElement {
   const input = h("input", {
     type: "password",
     autocomplete: "off",
@@ -75,15 +85,18 @@ function keyForm(c: ConnectionView): HTMLElement {
     "aria-label": `API key for ${c.name}`,
   });
   const reveal = h("button", { type: "button", class: "icon-btn", title: "Show or hide", "aria-label": "Show or hide the key", onclick: () => (input.type = input.type === "password" ? "text" : "password") }, icon("eye", 16));
+  const remember = h("input", { type: "checkbox", checked: storage.available, disabled: !storage.available, "data-testid": "key-remember" });
   const error = h("p", { class: "form-error", role: "alert", hidden: true });
   const save = async () => {
     error.hidden = true;
     const value = input.value;
     input.value = "";
     try {
-      await api.put<KeyStatus>(`/connections/${encodeURIComponent(c.id)}/key`, { apiKey: value });
+      const r = await api.put<KeyChangeResult>(`/connections/${encodeURIComponent(c.id)}/key`, { apiKey: value, remember: remember.checked && storage.available });
+      store.overviews.delete(c.id);
       await store.refresh();
-      toast("API key held in memory for this session.", "success");
+      if (r.warning) toast(r.warning, "danger");
+      else toast(r.storage === "device" ? `API key saved in the ${storage.name}.` : "API key held in memory for this session.", "success");
     } catch (e) {
       error.textContent = (e as Error).message;
       error.hidden = false;
@@ -92,30 +105,52 @@ function keyForm(c: ConnectionView): HTMLElement {
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter") void save();
   });
-  if (c.key.present) {
-    return h(
-      "div",
-      { class: "key-row" },
-      pill("Key in memory", "success", "key"),
-      h("code", { class: "key-hint", "data-testid": "key-hint" }, c.key.hint ?? ""),
-      button("Forget key", { small: true, kind: "ghost", icon: "x", testid: "key-forget", onClick: async () => {
-        await api.del(`/connections/${encodeURIComponent(c.id)}/key`);
-        store.overviews.delete(c.id);
-        await store.refresh();
-        toast("Key removed from memory.");
-      } }),
-    );
-  }
   return h(
     "div",
     { class: "key-form" },
     h("div", { class: "input-with-btn" }, input, reveal),
-    button("Use key", { kind: "primary", small: true, icon: "key", testid: "key-save", onClick: () => void save() }),
+    h("div", { class: "key-buttons" }, button("Use key", { kind: "primary", small: true, icon: "key", testid: "key-save", onClick: () => void save() }), onCancel ? button("Cancel", { kind: "ghost", small: true, testid: "key-cancel", onClick: onCancel }) : null),
+    h("div", { class: "key-remember" }, h("label", { class: "check" }, remember, "Remember API key on this device"), h("p", { class: "field-hint", "data-testid": "key-storage-note" }, storageNote(storage))),
     error,
   );
 }
 
-function connectionCard(c: ConnectionView, active: boolean): HTMLElement {
+function keyForm(c: ConnectionView, app: AppState): HTMLElement {
+  const storage = app.credentialStorage;
+  if (!c.key.present) return keyEntry(c, storage);
+  const host = h("div", { class: "key-block" });
+  const saved = c.key.storage === "device";
+  const status = h(
+    "div",
+    { class: "key-row" },
+    saved ? pill("Saved on this device", "success", "lock") : pill("This session only", "info", "key"),
+    c.key.hint
+      ? h("code", { class: "key-hint", "data-testid": "key-hint" }, c.key.hint)
+      : h("span", { class: "muted small", "data-testid": "key-not-loaded" }, storage.available ? `In the ${storage.name}; read when first used.` : `In the ${storage.name}, which is not available now.`),
+    button("Test connection", { small: true, kind: "secondary", icon: "activity", testid: "key-test", onClick: async () => {
+      try {
+        const o = await api.post<OverviewView>(`/connections/${encodeURIComponent(c.id)}/test`);
+        store.overviews.set(c.id, o);
+        toast(o.ok ? `Connected: ${c.name}.` : "The connection test failed. See the Overview for details.", o.ok ? "success" : "danger");
+      } catch (e) {
+        toast((e as Error).message, "danger");
+      }
+      await store.refresh();
+    } }),
+    button("Replace key", { small: true, kind: "ghost", icon: "edit", testid: "key-replace", onClick: () => replace(host, keyEntry(c, storage, () => replace(host, status))) }),
+    button(saved ? "Remove saved key" : "Forget key", { small: true, kind: "ghost", icon: "x", testid: "key-forget", onClick: async () => {
+      const r = await api.del<KeyChangeResult>(`/connections/${encodeURIComponent(c.id)}/key`);
+      store.overviews.delete(c.id);
+      await store.refresh();
+      if (r.warning) toast(r.warning, "danger");
+      else toast(saved ? `Key removed from this session and from the ${storage.name}.` : "Key removed from memory.");
+    } }),
+  );
+  replace(host, status);
+  return host;
+}
+
+function connectionCard(c: ConnectionView, active: boolean, app: AppState): HTMLElement {
   return h(
     "article",
     { class: `card conn-card${active ? " active" : ""} env-${c.environment}`, "data-testid": `conn-${c.name}` },
@@ -134,18 +169,19 @@ function connectionCard(c: ConnectionView, active: boolean): HTMLElement {
         } }),
         button("Edit", { small: true, kind: "ghost", icon: "edit", testid: "conn-edit", onClick: () => void editConnection(c) }),
         button("Delete", { small: true, kind: "ghost", icon: "trash", testid: "conn-delete", onClick: async () => {
-          const ok = await dialog({ title: `Delete “${c.name}”?`, icon: "trash", tone: "danger", body: [h("p", null, "The profile and the key held in memory for it are removed. History entries stay until you clear the history.")], actions: [{ label: "Cancel", value: false }, { label: "Delete", value: true, kind: "danger", testid: "confirm-delete" }] });
+          const ok = await dialog({ title: `Delete “${c.name}”?`, icon: "trash", tone: "danger", body: [h("p", null, c.key.storage === "device" ? "The profile and its API key are removed, in memory and from this device's credential store. History entries stay until you clear the history." : "The profile and the key held in memory for it are removed. History entries stay until you clear the history.")], actions: [{ label: "Cancel", value: false }, { label: "Delete", value: true, kind: "danger", testid: "confirm-delete" }] });
           if (!ok) return;
-          await api.del(`/connections/${encodeURIComponent(c.id)}`);
+          const r = await api.del<{ warning?: string }>(`/connections/${encodeURIComponent(c.id)}`);
           store.overviews.delete(c.id);
           await store.refresh();
           toast("Connection deleted.");
+          if (r.warning) toast(r.warning, "danger");
         } }),
       ),
     ),
     h("div", { class: "conn-url mono" }, icon("server", 14), c.baseUrl, h("span", { class: "muted" }, `/api/v1/${c.environment}/`)),
     h("div", { class: "conn-meta muted" }, `Timeout ${Math.round(c.timeoutMs / 1000)} s · ${c.lastCheck ? `last tested ${relativeTime(c.lastCheck.checkedAt)} (${c.lastCheck.ok ? "connected" : "failed"})` : "not tested in this session"}`),
-    h("div", { class: "conn-key" }, h("span", { class: "field-label" }, "API key"), keyForm(c)),
+    h("div", { class: "conn-key" }, h("span", { class: "field-label" }, "API key"), keyForm(c, app)),
   );
 }
 
@@ -160,8 +196,8 @@ export function mountSettings(host: HTMLElement): () => void {
     replace(
       list,
       app.connections.length === 0
-        ? h("div", { class: "card onboarding" }, h("div", { class: "onboarding-icon" }, icon("plug", 26)), h("div", null, h("h3", null, "Connect to an EasyInvoice server"), h("p", null, "Create a connection with your server's address. DEMO is the default environment. Then enter a DEMO API key that you created in EasyInvoice: it stays in this session's memory only.")), button("New connection", { kind: "primary", icon: "plus", testid: "new-connection", onClick: () => void editConnection() }))
-        : app.connections.map((c) => connectionCard(c, c.id === app.activeConnectionId)),
+        ? h("div", { class: "card onboarding" }, h("div", { class: "onboarding-icon" }, icon("plug", 26)), h("div", null, h("h3", null, "Connect to an EasyInvoice server"), h("p", null, "Create a connection with your server's address. DEMO is the default environment. Then enter a DEMO API key that you created in EasyInvoice: for this session only, or saved in your system's credential store if you choose to remember it.")), button("New connection", { kind: "primary", icon: "plus", testid: "new-connection", onClick: () => void editConnection() }))
+        : app.connections.map((c) => connectionCard(c, c.id === app.activeConnectionId, app)),
     );
     replace(
       themeOptions,
@@ -175,7 +211,7 @@ export function mountSettings(host: HTMLElement): () => void {
       h(
         "ul",
         { class: "checklist" },
-        h("li", null, h("strong", null, "API keys: "), "in the memory of the local Explorer process only. Never written to disk, the browser's storage, logs, history or generated code. Enter them again after a restart."),
+        h("li", null, h("strong", null, "API keys: "), app.credentialStorage.available ? `in the memory of the local Explorer process for the session; a key you choose to remember is saved in the ${app.credentialStorage.name} and read from there when first needed after a restart.` : `in the memory of the local Explorer process for the session only; enter them again after a restart. Saving keys is not available: ${app.credentialStorage.reason ?? "no credential store"}.`, " Never written to a file, the browser's storage, logs, history or generated code, and never sent to this page."),
         h("li", null, h("strong", null, "Connection profiles: "), app.persistence.enabled ? ["saved without keys in ", h("code", null, app.persistence.location ?? "")] : "kept in memory only (started with --no-persist)."),
         h("li", null, h("strong", null, "Request history: "), "in memory for this session only; credentials are redacted. Clear it any time on the History page."),
         h("li", null, h("strong", null, "Network: "), "the page talks only to the local Explorer on this computer; API requests go out only to your configured server. No analytics, telemetry or remote scripts."),

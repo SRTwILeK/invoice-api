@@ -53,7 +53,14 @@ task), [docs/decisions.md](docs/decisions.md) (D01–D07), [docs/architecture.md
 
 ## Credential handling in code
 
-- Keys live in memory by default; never in logs, history, reports, generated code, URLs, browser storage.
+- Keys live in memory by default. Owner decision D13 (supersedes the earlier session-only rule): the Explorer may
+  save a key persistently, on the developer's explicit choice, in the OS credential store only (macOS Keychain,
+  Windows Credential Manager, Linux Secret Service; `packages/explorer/src/server/credentials.ts`, P16), bound to
+  the profile id, server and environment. Session-only stays available. No plaintext fallback, ever.
+- Keys never in profile/config files, logs, history, reports, diagnostics, generated code, URLs, process arguments,
+  browser storage or cookies, and never sent back to the browser.
+- Automated tests use the mock credential store (`packages/explorer/test/mock-credentials.ts`); only the opt-in
+  `keychain.integration.ts` (`EXPLORER_KEYCHAIN_TEST=1`) touches a real store, with synthetic keys.
 - Generated code reads the key from `EASYINVOICE_API_KEY`.
 - TLS verification on; redirects never followed automatically; local server on loopback only with Host/Origin
   checks and a session token.

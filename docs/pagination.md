@@ -1,8 +1,7 @@
 # Pagination and filtering
 
-> **Status: planned.** No list operation is implemented yet. This page describes how the planned list operations
-> (`GET /contacts`, `GET /items`, `GET /invoices`, `GET /operations`, `GET /reference-data/{set}`) are designed in the
-> contract. Details may change before they are implemented.
+> **Status: implemented** for `GET /contacts`, `GET /items`, `GET /invoices` and `GET /reference-data/{set}` in the
+> current contract revision (release candidate). `GET /operations` is **planned**.
 
 ## Cursor pagination
 

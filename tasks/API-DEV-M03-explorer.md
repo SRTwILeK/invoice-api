@@ -21,7 +21,8 @@ M02 accepted.
 - Protection against other web pages: `Host` and `Origin` checks, a random per-start session token required on
   every JSON call, no permissive CORS, strict Content-Security-Policy, no third-party assets.
 - Serves the UI and a small JSON interface to the Core; sends API requests only for configured connections.
-- Holds keys in memory only; history in memory for the session.
+- Holds keys in memory; history in memory for the session. On the developer's choice, saves a key in the
+  operating system's credential store (owner decision D13, added in review; see below).
 
 ### UI (`packages/explorer/src/ui`)
 
@@ -43,7 +44,8 @@ M02 accepted.
 
 ## Out of scope
 
-XML/PDF viewers (later), persisted history, keychain storage, Test Runner execution (M04).
+XML/PDF viewers (later), persisted history, Test Runner execution (M04). (Keychain storage was out of scope
+originally; owner decision D13 added it during the review.)
 
 ## Acceptance criteria
 
@@ -67,7 +69,8 @@ Start: `npm ci && npm start` (Node.js 22.18+). Usage, security, data locations a
   connection test uses `getIdentity` and `getCapabilities`; the Explorer runs only in `manual` mode and passes the
   PROD confirmation only when the confirmed fingerprint equals the prepared request's (decisions P12–P15).
 - **Connections**: several, rename, delete, switch; DEMO default; saved without keys (`connections.json`, mode
-  0600); keys in server memory only; a changed server or environment forgets the key.
+  0600); keys in server memory, or also in the OS credential store when remembered (D13); a changed server or
+  environment forgets the key, in memory and on the device.
 - **Views**: Overview, Explorer (endpoint navigation, Request Builder, Response Inspector, resizable panels),
   History, Documentation (21 repository documents rendered locally, with the contract revision), Settings, and a
   Test Runner placeholder for M04.
@@ -84,6 +87,7 @@ the parameter forms and the body examples are generated from the specification.
 | Suite | Tests | Covers |
 | --- | --- | --- |
 | `test/server.test.ts` | 11 | start, loopback only, Host, Origin, session token, CSP, not a proxy, static path checks, no key in responses |
+| `test/credentials.test.ts` | 19 | saved keys with a mock credential store: saving, restoring after a restart (no read and no request at start), a request right after a restart, session-only, replacing (and session-only replacing a saved key), removing, renaming, deleting, changing the server URL, changing DEMO/PROD, a mismatched entry discarded, an entry removed outside the Explorer, several profiles with different keys, unavailable store, failed save, unreadable saved key, `--no-keychain`, redaction of store errors, history and generated code |
 | `test/session.test.ts` | 21 | connections, key handling and persistence, connection test, every outcome kind, cancel, negative testing, PROD confirmation, no automated mode, history, binary download, not an open proxy |
 | `test/codegen.test.ts` | 8 | escaping; no key; syntax checks; generated JavaScript, Python, PHP and cURL run against the mock server and send exactly the prepared request |
 | `test/docs.test.ts` | 4 | Markdown escaping and rendering; every catalog page renders; links stay in the Explorer or open the public repository |
@@ -91,10 +95,12 @@ the parameter forms and the body examples are generated from the specification.
 | `test/theme.test.ts` | 3 | WCAG AA contrast of both themes; system theme default |
 | `test/help-content.test.ts` | 8 | help for every parameter of both specifications (contract description or a notice, never invented), `$ref` resolution, no generated example, same name with another meaning, Idempotency-Key, headers, endpoint, nested body fields, scopes |
 | `test/overview-model.test.ts` | 5 | capability classification with several blockers, tones, filter counts consistent with filtering, search; contract compatibility (API version and revision, never a matching date alone) |
-| `test/e2e/explorer.e2e.ts` | 19 | real headless browser: create connection, key never in the page or storage, connection test, search, send, API error, negative test, local refusal, example code, PROD confirm/cancel/renewal, switching, history, documentation, theme, mobile layout, no console errors; contextual help by click, hover, keyboard and touch (real input events), in the viewport, request unchanged, `$ref`, missing description, long description, path/header/Idempotency-Key/body fields, dark theme, specification switch; Overview dashboard: status figures, contract mismatch distinct from a failure, filters with several blockers, legal warning while filtering, authentication failure without empty cards |
+| `test/e2e/explorer.e2e.ts` | 20 | real headless browser: create connection, key never in the page or storage, "Remember API key on this device" checked by default with its explanation, saved status, replace with a session-only key and back (mock credential store), connection test, search, send, API error, negative test, local refusal, example code, PROD confirm/cancel/renewal, switching, history, documentation, theme, mobile layout, no console errors; contextual help by click, hover, keyboard and touch (real input events), in the viewport, request unchanged, `$ref`, missing description, long description, path/header/Idempotency-Key/body fields, dark theme, specification switch; Overview dashboard: status figures, contract mismatch distinct from a failure, filters with several blockers, legal warning while filtering, authentication failure without empty cards |
 
 `npm run check` runs the unit and integration tests (all packages); `npm run test:e2e` runs the browser test
-(also a CI step on Linux, macOS and Windows). Mock servers and synthetic keys only.
+(also a CI step on Linux, macOS and Windows). Mock servers, a mock credential store and synthetic keys only.
+`test/keychain.integration.ts` (3 tests, opt-in with `EXPLORER_KEYCHAIN_TEST=1`, not in CI) runs against the real
+credential store of the machine.
 
 ### Review changes (owner inspection, 2026-12-16)
 
@@ -128,10 +134,59 @@ description, by name: path `id`, `external_ref`, `operation_id`, `payment_id`, `
 `issued_to`, `state`, `type`, `resource_id`, `year`, `month`, `quarter`, `from`, `to`, `as_of`, `currency`,
 `source`. The Explorer shows a notice for these and will show the descriptions as soon as the contract has them.
 
+### Review changes: persistent API key storage (owner decision D13, 2026-12-16)
+
+EasyInvoice shows a new key only once, so session-only keys were impractical. The owner approved saving keys in
+the operating system's credential store; session-only remains available.
+
+- **Storage** (`src/server/credentials.ts`, decision P16): `@napi-rs/keyring` 2.1.3, an exact-pinned optional
+  dependency loaded on first use (macOS Keychain, Windows Credential Manager, Linux Secret Service; on Linux pinned
+  to the Secret Service, no non-persistent fallback). No own encryption, no command-line tools, nothing in
+  process arguments. One entry per profile (service `EasyInvoice API Explorer`, account = profile id) holding the
+  key with the profile id, server URL and environment; `connections.json` records only a `keySaved` marker.
+- **UI**: "Remember API key on this device", checked by default when the store is available (disabled, with the
+  reason, when not), with one sentence on where the key goes. For a connection with a key: status ("Saved on this
+  device" or "This session only"), the masked hint once loaded, **Test connection**, **Replace key**, **Remove
+  saved key** / **Forget key**. Warnings when the store did not do what was asked.
+- **Restart**: profiles are restored; a saved key is shown as saved without being read; it is loaded into the
+  server's memory on the first connection test or request; nothing is sent at start; the browser never receives it.
+- **Identity**: deleting a connection deletes its entry; changing the server URL or DEMO/PROD deletes it; a rename
+  keeps it. An entry whose stored profile id, server or environment does not match is discarded, not used.
+- **Unavailable store**: the Explorer starts and works normally with session-only keys, says why, never falls back
+  to a file and never reports a failed save as saved; a failed save also removes an older saved key so it cannot
+  return after a restart. `--no-keychain` turns saving off; `--no-persist` implies it.
+- **Unchanged**: DEMO/PROD separation, redaction (store error messages are redacted too), manual PROD write
+  confirmation, no automatic modifying requests, no key in screenshots, reports, history or generated code. No
+  backend change.
+- **Verified**: `npm run check`, `npm run test:e2e` (20 tests), and the Keychain integration test on macOS
+  (save, read, overwrite, delete; Explorer save → restart → connection test against the mock server → delete;
+  no entry left behind). Windows Credential Manager and Linux Secret Service are **not verified**: they rely on the
+  library and have not been tested on those platforms yet (CI runs only the mock-store tests).
+
+### Review changes: contract update (owner instruction, 2026-12-16)
+
+The backend source contract gained the read operations and the master data and draft writes (still revision
+`2026-12-16`). The export was regenerated with release status **candidate** (the new operations are in review on
+the backend side; the owner switches it to `released` on acceptance): release 31 operations, preview 54 (31
+implemented, 23 planned). The Explorer needed no code change: the endpoint list, forms, the optional
+`Idempotency-Key` and the required `If-Match` header of `PUT /invoices/{id}` come from the specification, and the
+Core validates `If-Match` locally before anything is sent. Four unit tests and one browser test that hard-coded the
+old two-operation contract now follow the manifest or use a still-planned operation.
+
+Contract gaps reported for API-01 (nothing patched here): the revision identifier did not change although the
+contract did; the replay headers `Idempotent-Replayed`, `Idempotent-Original-Request-Id` and `Idempotent-Reply`
+are described in prose but not declared as response headers; error details such as `current_version` and
+`stored` / `requested` are not in the `Error` schema; several new descriptions named internal constants, classes,
+section references and milestone identifiers (public rewrites added; the content scanner does not detect
+upper-case constant names, so the rewrite review caught one by hand).
+
 ### Limitations
 
 - Cross-platform CI for M03 runs only after the owner's commit; locally verified on macOS (Node.js 26, Chrome).
-- History and keys last for one run; history is not saved (as specified).
+- History and session-only keys last for one run; history is not saved (as specified).
+- Saved keys: verified with the macOS Keychain only; Windows and Linux native stores untested.
+- A saved key whose connection was deleted while the store was unavailable may remain in the store (never used
+  again; removable there by hand).
 - XML and PDF responses are downloadable, not previewed.
 - `stripTypeScriptTypes` is experimental in Node.js 22 and 24 (P12); a change of its behaviour would show in the
   tests.

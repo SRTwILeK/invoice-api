@@ -1,8 +1,9 @@
 # Error handling
 
-> **Status:** the error envelope, `X-Request-Id`, and the authentication, environment, switch, rate limit and
-> routing errors are **implemented**. Codes that belong to planned operations (validation, idempotency, document
-> rules) are **planned** with those operations.
+> **Status:** the error envelope, `X-Request-Id`, the authentication, environment, switch, rate limit and routing
+> errors, and the codes of the reads and of the master data and draft writes of the current contract revision
+> (release candidate) are **implemented**. Codes that belong to planned operations (issuing, reversals, payments,
+> advances, fiscalization, eRačun) are **planned** with those operations.
 
 ## The error envelope
 
@@ -55,6 +56,8 @@ Never retry a write without an `Idempotency-Key`: the first attempt may have suc
 
 | HTTP | Code | When | Retry |
 | --- | --- | --- | --- |
+| 400 | `bad_request` | malformed JSON, a body that is not a JSON object, or a body on `DELETE` | no |
+| 400 | `validation_failed` | missing, mistyped, unknown or out-of-range fields or query parameters; `details` lists each (for example `required`, `unknown_field`, `not_available`) | no |
 | 401 | `unauthorized` | the key is missing, malformed, unknown, revoked, expired or past its rotation grace period | no |
 | 403 | `forbidden` | a required scope is missing (`required_scopes`) | no |
 | 403 | `environment_mismatch` | a DEMO key on a PROD path, or the reverse | no |
@@ -66,7 +69,26 @@ Never retry a write without an `Idempotency-Key`: the first attempt may have suc
 | 404 | `not_found` | no such route or resource, or a resource the key may not see | no |
 | 404 | `environment_required` | the path has no `demo` or `prod` segment | no |
 | 405 | `method_not_allowed` | the route exists, the method does not (see the `Allow` header) | no |
+| 406 | `not_acceptable` | the `Accept` header excludes JSON (PDF and XML routes excepted) | no |
 | 409 | `environment_reset` | a DEMO write that started before a DEMO reset | no |
+| 409 | `conflict` | a state conflict; a more specific code is used where one exists (for example `details` code `imported` for an imported document) | no |
+| 409 | `idempotency_conflict` | the `Idempotency-Key` was already used for a different request | no |
+| 409 | `idempotency_in_progress` | the same request is still running | yes, after `Retry-After` |
+| 409 | `external_ref_exists` | the external reference is already taken (or was used by a deleted draft) | no |
+| 409 | `external_ref_conflict` | the reference names a document with a different business intent; `details` lists the differences | no |
+| 409 | `external_ref_immutable` | an attempt to change an external reference | no |
+| 409 | `not_a_draft` | a draft-only operation on an issued document | no |
+| 409 | `settlement_incomplete` | deleting a draft is refused by its planned advance settlement | no |
+| 409 | `version_conflict` | `If-Match` does not match the draft's current version | no |
+| 409 | `snapshot_unavailable` | the PDF cannot be produced from the verified document revision | no |
+| 410 | `gone` | a resource removed by a DEMO reset, or a lookup by the external reference of a deleted draft | no |
+| 413 | `payload_too_large` | the request body is larger than 1 MiB | no |
+| 415 | `unsupported_media_type` | a write that is not `application/json` | no |
+| 422 | `kpd_invalid` | a line's KPD classification is invalid | no |
+| 422 | `language_unsupported` | a document language the company cannot print | no |
+| 422 | `unsupported_kind` | a document kind that is not available: in this revision `advance`, `credit_note` and `debit_note`; also a kind the key may not create | no |
+| 422 | `amount_invalid` | an amount with too many decimals, not a number, or not positive where it must be | no |
+| 422 | `duplicate_sku` | an item with this SKU already exists | no |
 | 429 | `rate_limited` | a rate limit was reached; see `Retry-After` and [rate limits](rate-limits.md) | yes, after the delay |
 | 500 | `internal` | an unexpected server error; the body says nothing more | yes; a write only with the same `Idempotency-Key` |
 | 503 | `api_disabled` | the API is switched off for the platform or the company | later |
@@ -77,43 +99,24 @@ Never retry a write without an `Idempotency-Key`: the first attempt may have suc
 
 | HTTP | Code | When | Retry |
 | --- | --- | --- | --- |
-| 400 | `bad_request` | malformed JSON or wrong content type | no |
-| 400 | `validation_failed` | missing, mistyped or out-of-range fields; `details` lists each | no |
 | 400 | `idempotency_key_required` | a write that needs `Idempotency-Key` came without it | no |
 | 400 | `simulation_not_allowed` | `X-EasyInvoice-Simulate` outside DEMO | no |
 | 403 | `capability_unavailable` | the capability is not available to the company; `blockers` as in [capabilities](capabilities.md) | later |
-| 406 | `not_acceptable` | the `Accept` header excludes JSON (PDF and XML routes excepted) | no |
-| 409 | `conflict` | a state conflict; a more specific code is used where one exists | no |
-| 409 | `idempotency_conflict` | the `Idempotency-Key` was already used for a different request | no |
-| 409 | `idempotency_in_progress` | the same request is still running | yes, after `Retry-After` |
-| 409 | `external_ref_exists` | the external reference is already taken (or was used by a deleted draft) | no |
-| 409 | `external_ref_conflict` | the reference names a document with a different business intent; `details` lists the differences | no |
-| 409 | `external_ref_immutable` | an attempt to change an external reference | no |
-| 409 | `not_a_draft` | a draft-only operation on an issued document | no |
 | 409 | `already_issued` | issuing a document that is already issued | no |
 | 409 | `already_reversed` | storno of a reversed document, or credit of a fully credited one | no |
 | 409 | `over_credit` | a credit above the creditable remainder | no |
 | 409 | `fiscal_issue_now` | a consumer invoice dated another day without `confirm_issue_now` | no |
-| 409 | `advance_exhausted`, `over_settled`, `settlement_incomplete`, `advance_mismatch` | advance settlement rules | no |
-| 409 | `version_conflict` | `If-Match` does not match the draft's current version | no |
-| 409 | `snapshot_unavailable` | the PDF cannot be produced from the verified document revision | no |
+| 409 | `advance_exhausted`, `over_settled`, `advance_mismatch` | advance settlement rules | no |
 | 409 | `invoice_locked` | the document is locked by a submission in progress | no |
-| 410 | `gone` | a resource removed by a DEMO reset | no |
-| 413 | `payload_too_large` | the request body is larger than 1 MiB | no |
-| 415 | `unsupported_media_type` | a write that is not `application/json` | no |
 | 422 | `buyer_not_ready` | the buyer's data is not sufficient for this document | no |
-| 422 | `kpd_required`, `kpd_invalid` | a line's KPD classification is missing or invalid | no |
+| 422 | `kpd_required` | a line's KPD classification is missing | no |
 | 422 | `seller_identity_incomplete` | the company's own data is incomplete; `details` names the fields | later |
 | 422 | `vat_status_mismatch` | the document's VAT treatment contradicts the company's VAT status | no |
 | 422 | `working_hours` | issuing outside the company's working hours | later |
 | 422 | `fiscal_refused` | a fiscalization rule refuses the document; `details` gives the reason | depends |
 | 422 | `empty_document` | a credit or debit note with a zero total | no |
-| 422 | `language_unsupported` | a document language the company cannot print | no |
-| 422 | `unsupported_kind` | a document kind the key or company cannot create | no |
 | 422 | `currency_mismatch` | a payment or advance in another currency than the document | no |
-| 422 | `amount_invalid` | an amount with too many decimals, not a number, or not positive where it must be | no |
 | 422 | `reserved_reference`, `system_payment` | the payment reference or row is reserved for the system | no |
-| 422 | `duplicate_sku` | an item with this SKU already exists | no |
 | 503 | `restore_reconciliation` | after a platform restore, until the operator confirms the PROD data | later |
 
 The specification lists, per operation, the codes specific to it (`x-errors`). Every operation can additionally
@@ -129,7 +132,7 @@ These are stable too; show `details[].message` to the person who must fix the da
 | `200` | read, update, or an upsert that found an existing resource |
 | `201` | created, with a `Location` header; issuing also answers `201` (planned) |
 | `202` | accepted for asynchronous execution, for example a retry (planned) |
-| `204` | deleted (planned) |
+| `204` | deleted, for example a draft |
 
 ---
 *Part of the EasyInvoice API developer documentation, licensed under

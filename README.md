@@ -7,10 +7,10 @@ Official, free and open-source developer resources for the **EasyInvoice public 
 - **API Explorer**: a local, browser-based graphical tool for exploring and testing the EasyInvoice API.
 - **API Test Runner**: an automated test runner for EasyInvoice API integrations, usable from the command line and from the Explorer.
 
-> **Status: early development.** Milestone API-DEV-M01 (public documentation and contract) is complete. The
-> documentation, the OpenAPI specifications and the examples are here; the API Explorer and the Test Runner are not
-> usable yet. The EasyInvoice API itself currently implements `GET /me` and `GET /capabilities`; everything else is
-> planned ([API status](docs/api-status.md)).
+> **Status: early development.** The documentation, the OpenAPI specifications, the examples, the shared API Core
+> and the API Explorer (in review) are here; the Test Runner is not usable yet. The EasyInvoice API contract
+> implements reads, master data writes and drafts; issuing and the other operations are planned
+> ([API status](docs/api-status.md)).
 
 ## Documentation
 
@@ -83,7 +83,7 @@ npm start                # opens the Explorer at http://127.0.0.1:4780/ in your 
 ```
 
 A local graphical tool for exploring and testing the API with your own DEMO key. It runs on your computer only and
-keeps API keys in memory. Details: [packages/explorer/README.md](packages/explorer/README.md).
+keeps API keys in memory, or, if you choose to remember one, in your operating system's credential store. Details: [packages/explorer/README.md](packages/explorer/README.md).
 
 ## Development
 

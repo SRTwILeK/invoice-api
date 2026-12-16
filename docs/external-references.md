@@ -1,7 +1,8 @@
 # External references
 
-> **Status: planned.** No operation that sets or uses external references is implemented yet. This page describes
-> the contract for the planned operations. Details may change before they are implemented.
+> **Status: implemented** for contacts, items and documents (drafts) in the current contract revision (release
+> candidate): create-or-return, lookups, claims and the rules below. **Planned**: references on payments, and
+> create-and-issue.
 
 Your system has its own identifiers: a booking, an order, a ticket. An **external reference** (`external_ref`)
 links your record to the EasyInvoice record permanently, so that you can find it again and never create it twice.
@@ -14,7 +15,7 @@ links your record to the EasyInvoice record permanently, so that you can find it
 | Format | 1 to 128 printable characters; case-sensitive; opaque to EasyInvoice. You choose the format, for example `booking:4711` or `TICKET-2026-000123`. |
 | Uniqueness | unique per company, environment, **integration** and resource type. Two integrations can both use `4711`; one integration cannot create two invoices with the same reference. |
 | Immutable | set when the record is created, never changed. A different `external_ref` in an update answers `409 external_ref_immutable`. |
-| Permanent | the reference stays reserved even after a draft is deleted; reusing it answers `409 external_ref_exists`. |
+| Permanent | the reference stays reserved even after a draft is deleted; reusing it answers `409 external_ref_exists`, and a lookup by that reference answers `410 gone`. |
 | Visibility | an `integration` key sees its own references; a `company` key sees every integration's references (`external_refs`). |
 
 ## Create once, safely
@@ -48,15 +49,17 @@ GET /invoices?external_ref=booking%3A4711
 GET /invoices?external_ref_prefix=booking%3A
 ```
 
-The reference must be URL-encoded in paths and query strings. Not found: `404 not_found`. The same lookups exist for
-contacts and items.
+The reference must be URL-encoded in paths and query strings. Not found: `404 not_found`; the reference of a deleted
+draft: `410 gone`. The same lookups exist for contacts and items.
 
 ## Linking existing records
 
 A record created in the web application or by another integration has no reference of yours. Claim one with
 `POST /contacts/{id}/external-refs`, `POST /items/{id}/external-refs` or `POST /invoices/{id}/external-refs`
 (scope `external_refs.claim` plus the resource's own scope). An `integration` key can claim only records it
-already owns, so claiming never widens what it sees.
+already owns, so claiming never widens what it sees. Claiming the reference a record already carries is an
+idempotent `200`; a second, different reference of the same integration on one record is
+`409 external_ref_immutable`.
 
 ---
 *Part of the EasyInvoice API developer documentation, licensed under

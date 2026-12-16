@@ -3,6 +3,34 @@
 Changes of the EasyInvoice public API contract, newest first. Changes of the developer tools in this repository are
 in [CHANGELOG.md](../CHANGELOG.md). How versions work: [API versioning](versioning.md).
 
+## Contract revision 2026-12-16, updated source (release candidate)
+
+The source contract was extended without a new revision identifier; the manifest's source checksum identifies this
+version. The release specification is a **candidate** until the owner accepts the new operations.
+
+**Newly implemented** (`x-status: available`; in the release specification):
+
+- Reads: `GET /company`, `GET /bank-accounts`, `GET /reference-data/{set}`; contacts and items (list and search,
+  read, lookup by external reference, items also by SKU); documents of every kind (list and search, read, lookup
+  by external reference, related documents); the PDF and the UBL XML of an issued document; a document's payments.
+- Master data writes: `POST /contacts` and `POST /items` (create-or-return by external reference: an existing
+  reference answers `200` with `X-EasyInvoice-Existing: true` and changes nothing), `PUT /contacts/{id}`,
+  `PUT /items/{id}`, and the VIES check `POST /contacts/{id}/vies` (its result carries an `outcome`).
+- Drafts: `POST /invoices` for the kinds `invoice`, `quote` and `proforma` (`advance`, `credit_note` and
+  `debit_note` answer `422 unsupported_kind`); `POST /invoices/validate`, a dry run that creates nothing and now
+  reports `complete` and a `checks[]` list (`passed`, `refused`, `not_evaluated`), with `would_issue` always `null`
+  in this revision; `PUT /invoices/{id}` with a **required** `If-Match` (`400 validation_failed` without it,
+  `409 version_conflict` when stale); `DELETE /invoices/{id}`.
+- Claiming external references for existing contacts, items and documents.
+- An optional `Idempotency-Key` on every write of this update ([idempotency](idempotency.md)).
+
+**Not yet**: the draft fields `reference`, `note`, `metadata`, `settle_advances` and the buyer's `email` are refused
+when non-empty (`400 validation_failed`, detail `not_available`). A line needs `description`, `quantity` and
+`unit_price` only when it names no item (`item_id`, `item_external_ref` or `item_sku`); `quantity` defaults to 1.
+
+**Planned**: 23 operations for issuing, reversals, payment writes, advances, fiscalization, eRačun, asynchronous
+operations and reports.
+
 ## Contract revision 2026-12-16 (released 2026-12-16)
 
 First public contract revision (API `v1`).

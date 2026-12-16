@@ -17,6 +17,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { redactText } from "@easyinvoice/api-core";
+import type { CredentialStore } from "./credentials.ts";
 import { Docs } from "./docs.ts";
 import { fileStore, memoryStore, type ProfileStore } from "./profiles.ts";
 import { Session, SessionError } from "./session.ts";
@@ -39,6 +40,11 @@ export interface ExplorerOptions {
   /** Where connection profiles are saved; omit (or `persist: false`) to keep them in memory. */
   readonly dataDir?: string;
   readonly persist?: boolean;
+  /**
+   * Where keys are saved when the developer asks to remember them. Default: none, so keys are session-only
+   * (the command-line start passes the operating system's credential store unless `--no-keychain` is given).
+   */
+  readonly credentials?: CredentialStore;
   /** Repository root holding `openapi/`, `docs/` and `examples/`. */
   readonly repositoryRoot?: string;
   /** Logger for server-side errors (already redacted). */
@@ -101,7 +107,10 @@ export async function startExplorer(options: ExplorerOptions = {}): Promise<Expl
   const log = options.log ?? (() => {});
   const specs = loadPublishedSpecs(path.join(root, "openapi"));
   const store: ProfileStore = options.persist !== false && options.dataDir ? fileStore(options.dataDir) : memoryStore();
-  const session = new Session({ store, specs: { release: specs.release, preview: specs.preview } });
+  const session = new Session({ store, specs: { release: specs.release, preview: specs.preview }, ...(options.credentials ? { credentials: options.credentials } : {}) });
+  // Saved profiles are restored either way; an unavailable credential store only means session-only keys.
+  const credentialStatus = await session.initCredentials();
+  if (options.credentials && !credentialStatus.available) log(`saved keys unavailable: ${credentialStatus.reason ?? "unknown reason"}`);
   const repositoryUrl = typeof specs.manifest.documentationBaseUrl === "string" ? specs.manifest.documentationBaseUrl : "https://github.com/SRTwILeK/invoice-api";
   const docs = new Docs(root, repositoryUrl, specs.release.contract.revision);
   const specViews: Record<string, SpecView> = { release: specView("release", specs.release), preview: specView("preview", specs.preview) };
@@ -203,6 +212,7 @@ export async function startExplorer(options: ExplorerOptions = {}): Promise<Expl
       connections: session.connections(),
       activeConnectionId: session.activeConnectionId,
       persistence: { enabled: session.persistenceLocation !== undefined, location: session.persistenceLocation },
+      credentialStorage: session.credentialStatus,
       contracts: { release: specs.release.contract, preview: specs.preview.contract },
       historySize: session.historySize,
     };
@@ -227,19 +237,20 @@ export async function startExplorer(options: ExplorerOptions = {}): Promise<Expl
           return sendJson(res, 201, c);
         }
         case "PATCH /connections/:id":
-          return sendJson(res, 200, session.updateConnection(id, (await readJson(req)) as never));
-        case "DELETE /connections/:id":
-          session.deleteConnection(id);
-          return sendJson(res, 200, state());
+          return sendJson(res, 200, await session.updateConnection(id, (await readJson(req)) as never));
+        case "DELETE /connections/:id": {
+          const warning = await session.deleteConnection(id);
+          return sendJson(res, 200, { ...state(), ...(warning ? { warning } : {}) });
+        }
         case "POST /connections/:id/activate":
           session.activate(id);
           return sendJson(res, 200, state());
         case "PUT /connections/:id/key": {
-          const body = (await readJson(req)) as { apiKey?: unknown };
-          return sendJson(res, 200, session.setKey(id, body?.apiKey));
+          const body = (await readJson(req)) as { apiKey?: unknown; remember?: unknown };
+          return sendJson(res, 200, await session.setKey(id, body?.apiKey, body?.remember === true));
         }
         case "DELETE /connections/:id/key":
-          return sendJson(res, 200, session.clearKey(id));
+          return sendJson(res, 200, await session.clearKey(id));
         case "POST /connections/:id/test":
           return sendJson(res, 200, await session.testConnection(id));
         case "GET /connections/:id/overview":
@@ -249,7 +260,7 @@ export async function startExplorer(options: ExplorerOptions = {}): Promise<Expl
           return sendJson(res, 200, specViews[parts[1] as string]);
         case "POST /prepare": {
           const body = (await readJson(req)) as { connectionId?: unknown; input?: unknown };
-          return sendJson(res, 200, session.prepare(String(body?.connectionId ?? ""), body?.input as never));
+          return sendJson(res, 200, await session.prepare(String(body?.connectionId ?? ""), body?.input as never));
         }
         case "POST /execute": {
           const body = (await readJson(req)) as { prepareId?: unknown; execId?: unknown; confirmedFingerprint?: unknown };

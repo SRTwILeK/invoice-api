@@ -4,11 +4,11 @@
   "api": {
     "version": "v1",
     "contractRevision": "2026-12-16",
-    "sourceSha256": "80798a694e3347250323873b06560010aae8de80f937debd84788991482a5a0c"
+    "sourceSha256": "56fb60dc5d1c6629360b943f443d4c724be33c803bb4819c17e0c36a52ac865a"
   },
   "release": {
-    "status": "released",
-    "statusNote": "The release specification is released by the owner as the public contract. This does not mean that its operations are deployed or enabled on any server: only a server's GET /capabilities says that."
+    "status": "candidate",
+    "statusNote": "Release candidate: the release specification is not yet confirmed as released by the owner."
   },
   "licenses": {
     "specification": "MIT",
@@ -31,23 +31,23 @@
       "files": {
         "yaml": {
           "path": "openapi.yaml",
-          "sha256": "a85515261c646b0467e04e063f607d2e030a991cb78161c87cb01dd7436d767e"
+          "sha256": "6e55ae00e0acc3cb3c889d6933e8ef950f5dc8eddacc19c13f823ff4de163c3e"
         },
         "json": {
           "path": "openapi.json",
-          "sha256": "6514ca04b0486c455ff705706e94bc41d807f579355a4d72545603f1c34a6f5e"
+          "sha256": "363a96f5c15656f5064187251ba5e06f42067e4dfb84a6f7bf65631254150309"
         }
       },
       "openapi": "3.1.0",
-      "pathCount": 2,
-      "operationCount": 2,
-      "availableOperationCount": 2,
+      "pathCount": 24,
+      "operationCount": 31,
+      "availableOperationCount": 31,
       "plannedOperationCount": 0,
-      "schemaCount": 9,
+      "schemaCount": 49,
       "componentCounts": {
-        "schemas": 9,
-        "parameters": 0,
-        "responses": 1,
+        "schemas": 49,
+        "parameters": 5,
+        "responses": 2,
         "securitySchemes": 1
       }
     },
@@ -56,21 +56,21 @@
       "files": {
         "yaml": {
           "path": "openapi-preview.yaml",
-          "sha256": "34ba89f6228d51a299890fba11c2005ff590a8aa692ad74ea4601d4c77841dfa"
+          "sha256": "6c6a5982ad06b68948b5d77ae1e1619e9b459796f3cb0b74ca9db303dc9eb889"
         },
         "json": {
           "path": "openapi-preview.json",
-          "sha256": "092639fa9a5c4d862f1d47a4765311237c3a3f22dbdd82afc4da095fdea3437c"
+          "sha256": "ab8dd73891ddee75725c191bb8fabae333c0892bccb48768b82f71c00539e46a"
         }
       },
       "openapi": "3.1.0",
       "pathCount": 45,
       "operationCount": 54,
-      "availableOperationCount": 2,
-      "plannedOperationCount": 52,
-      "schemaCount": 54,
+      "availableOperationCount": 31,
+      "plannedOperationCount": 23,
+      "schemaCount": 58,
       "componentCounts": {
-        "schemas": 54,
+        "schemas": 58,
         "parameters": 8,
         "responses": 4,
         "securitySchemes": 1
@@ -85,7 +85,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": true
+      "released": false
     },
     {
       "operationId": "capabilities",
@@ -94,168 +94,168 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": true
+      "released": false
     },
     {
       "operationId": "companyGet",
       "method": "GET",
       "path": "/company",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "bankAccountsList",
       "method": "GET",
       "path": "/bank-accounts",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "referenceData",
       "method": "GET",
       "path": "/reference-data/{set}",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "contactsList",
       "method": "GET",
       "path": "/contacts",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "contactCreate",
       "method": "POST",
       "path": "/contacts",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "contactGet",
       "method": "GET",
       "path": "/contacts/{id}",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "contactUpdate",
       "method": "PUT",
       "path": "/contacts/{id}",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "contactByRef",
       "method": "GET",
       "path": "/contacts/by-ref/{external_ref}",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "contactVies",
       "method": "POST",
       "path": "/contacts/{id}/vies",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "itemsList",
       "method": "GET",
       "path": "/items",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "itemCreate",
       "method": "POST",
       "path": "/items",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "itemGet",
       "method": "GET",
       "path": "/items/{id}",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "itemUpdate",
       "method": "PUT",
       "path": "/items/{id}",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "itemByRef",
       "method": "GET",
       "path": "/items/by-ref/{external_ref}",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "itemBySku",
       "method": "GET",
       "path": "/items/by-sku/{sku}",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "invoicesList",
       "method": "GET",
       "path": "/invoices",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "invoiceCreate",
       "method": "POST",
       "path": "/invoices",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "invoiceValidate",
       "method": "POST",
       "path": "/invoices/validate",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
@@ -271,36 +271,36 @@
       "operationId": "invoiceGet",
       "method": "GET",
       "path": "/invoices/{id}",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "invoiceUpdate",
       "method": "PUT",
       "path": "/invoices/{id}",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "invoiceDelete",
       "method": "DELETE",
       "path": "/invoices/{id}",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "invoiceByRef",
       "method": "GET",
       "path": "/invoices/by-ref/{external_ref}",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
@@ -352,36 +352,36 @@
       "operationId": "invoiceRelated",
       "method": "GET",
       "path": "/invoices/{id}/related",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "invoicePdf",
       "method": "GET",
       "path": "/invoices/{id}/pdf",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "invoiceUbl",
       "method": "GET",
       "path": "/invoices/{id}/ubl",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "paymentsList",
       "method": "GET",
       "path": "/invoices/{id}/payments",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
@@ -541,27 +541,27 @@
       "operationId": "contactClaimRef",
       "method": "POST",
       "path": "/contacts/{id}/external-refs",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "itemClaimRef",
       "method": "POST",
       "path": "/items/{id}/external-refs",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     },
     {
       "operationId": "invoiceClaimRef",
       "method": "POST",
       "path": "/invoices/{id}/external-refs",
-      "status": "planned",
-      "lifecycle": "planned",
-      "inReleaseSpecification": false,
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
       "released": false
     }
   ]

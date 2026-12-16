@@ -4,6 +4,7 @@
 import { spawn } from "node:child_process";
 import { parseArgs } from "node:util";
 import { redactText } from "@easyinvoice/api-core";
+import { systemCredentialStore, unavailableCredentialStore } from "./credentials.ts";
 import { defaultDataDir } from "./profiles.ts";
 import { startExplorer, VERSION, type ExplorerServer } from "./app.ts";
 
@@ -18,10 +19,13 @@ Options:
   --ipv6            Listen on ::1 instead of 127.0.0.1
   --no-open         Do not open the browser
   --data-dir <dir>  Where connection profiles are saved (default: your user settings folder)
-  --no-persist      Keep connection profiles in memory only
+  --no-persist      Keep connection profiles in memory only (implies --no-keychain)
+  --no-keychain     Never save API keys; every key is used for the current session only
   -h, --help        Show this help
 
-The Explorer listens on your computer only. API keys are kept in memory and never saved.
+The Explorer listens on your computer only. An API key is kept in memory for the session, or, when you choose
+"Remember API key on this device", in the operating system's credential store (macOS Keychain, Windows
+Credential Manager or a Linux Secret Service). It is never written to a file, the browser, logs or history.
 Environment: EASYINVOICE_EXPLORER_PORT, EASYINVOICE_EXPLORER_DATA_DIR, EASYINVOICE_EXPLORER_NO_OPEN=1.
 `;
 
@@ -39,6 +43,7 @@ try {
       "no-open": { type: "boolean", default: false },
       "data-dir": { type: "string" },
       "no-persist": { type: "boolean", default: false },
+      "no-keychain": { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
     strict: true,
@@ -57,10 +62,13 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) fail(`Invalid port "${p
 const persist = !args["no-persist"];
 const dataDir = args["data-dir"] ?? process.env.EASYINVOICE_EXPLORER_DATA_DIR ?? defaultDataDir();
 const host = args.ipv6 ? "::1" : "127.0.0.1";
+// Without saved profiles a saved key could never be found again, so --no-persist also turns saving keys off.
+const keychain = persist && !args["no-keychain"];
+const credentials = keychain ? systemCredentialStore() : unavailableCredentialStore(persist ? "Saving keys is turned off (--no-keychain)." : "Saving keys is turned off (--no-persist).");
 
 let explorer: ExplorerServer;
 try {
-  explorer = await startExplorer({ port, host, persist, dataDir, log: (line) => process.stderr.write(`[explorer] ${line}\n`) });
+  explorer = await startExplorer({ port, host, persist, dataDir, credentials, log: (line) => process.stderr.write(`[explorer] ${line}\n`) });
 } catch (e) {
   const err = e as NodeJS.ErrnoException;
   if (err.code === "EADDRINUSE") {
@@ -71,6 +79,12 @@ try {
   fail(`The Explorer could not start: ${redactText(err.message)}`);
 }
 
+function apiKeyLine(): string {
+  const status = explorer.session.credentialStatus;
+  if (status.available) return `session only, or saved in the ${status.name} when you choose to remember a key`;
+  return `session only (${status.reason ?? "saving keys is not available"})`;
+}
+
 process.stdout.write(
   [
     "",
@@ -79,7 +93,7 @@ process.stdout.write(
     `  Open:         ${explorer.url}`,
     `  Listening on: ${host} (this computer only)`,
     `  Profiles:     ${persist ? dataDir : "in memory only (--no-persist)"}`,
-    "  API keys:     in memory only; enter them again after a restart",
+    `  API keys:     ${apiKeyLine()}`,
     "",
     "  Press Ctrl+C to stop.",
     "",
@@ -92,7 +106,7 @@ let stopping = false;
 async function stop(signal: string): Promise<void> {
   if (stopping) return;
   stopping = true;
-  process.stdout.write(`\n  ${signal} received: stopping the Explorer. Keys and history are discarded.\n`);
+  process.stdout.write(`\n  ${signal} received: stopping the Explorer. Session keys and history are discarded; saved keys stay in the credential store.\n`);
   const timer = setTimeout(() => process.exit(0), 3000);
   timer.unref();
   await explorer.close();

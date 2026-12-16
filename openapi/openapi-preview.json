@@ -153,7 +153,7 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [],
         "responses": {
@@ -187,7 +187,7 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [],
         "responses": {
@@ -229,7 +229,7 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
           "validation_failed"
@@ -311,7 +311,7 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
           "validation_failed"
@@ -404,9 +404,10 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
+          "bad_request",
           "validation_failed",
           "external_ref_exists",
           "legal_pending",
@@ -468,7 +469,7 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [],
         "responses": {
@@ -500,14 +501,22 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
+          "bad_request",
           "validation_failed",
           "external_ref_immutable",
           "legal_pending",
+          "unsupported_media_type",
           "idempotency_conflict",
           "idempotency_in_progress"
+        ],
+        "description": "A full replacement of the writable fields. An integration-model key may change only contacts its integration created or claimed (403 forbidden, reason ownership).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/idempotencyKeyOptional"
+          }
         ],
         "requestBody": {
           "required": true,
@@ -549,9 +558,12 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
-        "x-errors": [],
+        "x-errors": [
+          "validation_failed",
+          "gone"
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/externalRef"
@@ -588,7 +600,7 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
           "validation_failed",
@@ -596,9 +608,13 @@
           "idempotency_conflict",
           "idempotency_in_progress"
         ],
+        "description": "No request body. Checks the contact's VAT number in VIES now (one number per request, with its own rate limit) and stores the result as evidence in the environment. When there is nothing to check, the error details say `vat_required` or `private_buyer`. DEMO uses the real public VIES lookup; its evidence stays in DEMO.",
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
+          },
+          {
+            "$ref": "#/components/parameters/idempotencyKeyOptional"
           }
         ],
         "responses": {
@@ -631,7 +647,7 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
           "validation_failed"
@@ -716,13 +732,17 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
+          "bad_request",
           "validation_failed",
           "external_ref_exists",
           "duplicate_sku",
+          "kpd_invalid",
+          "amount_invalid",
           "legal_pending",
+          "unsupported_media_type",
           "idempotency_conflict",
           "idempotency_in_progress"
         ],
@@ -793,7 +813,7 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [],
         "responses": {
@@ -824,15 +844,25 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
+          "bad_request",
           "validation_failed",
           "external_ref_immutable",
           "duplicate_sku",
+          "kpd_invalid",
+          "amount_invalid",
           "legal_pending",
+          "unsupported_media_type",
           "idempotency_conflict",
           "idempotency_in_progress"
+        ],
+        "description": "A full replacement of the writable fields (the item's note, bundle recipe and margin default are not API fields and are kept; a bundle is refused, `bundle_not_supported`). An integration-model key may change only items its integration created or claimed.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/idempotencyKeyOptional"
+          }
         ],
         "requestBody": {
           "required": true,
@@ -874,9 +904,12 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
-        "x-errors": [],
+        "x-errors": [
+          "validation_failed",
+          "gone"
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/externalRef"
@@ -912,7 +945,7 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [],
         "parameters": [
@@ -957,7 +990,7 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
           "validation_failed"
@@ -1091,7 +1124,7 @@
           "invoices"
         ],
         "summary": "Create a draft (upsert by external_ref)",
-        "description": "Creates a draft of the requested kind. The draft is checked for shape and amounts when it is created; the issue-time checks (buyer readiness, KPD, seller identity, fiscalization rules, advances) are reported by `POST /invoices/validate` or at issue. With `external_ref`, a repeated request for the same reference returns the existing document (200).",
+        "description": "Creates a draft of the requested kind. Every total is computed by the server; no client total is accepted. Kinds available in this revision: `invoice`, `quote` and `proforma`; `advance`, `credit_note` and `debit_note` answer `422 unsupported_kind`. The draft is checked for shape and amounts when it is created; the issue-time checks (buyer readiness, KPD, seller identity, fiscalization rules, advances) are reported by `POST /invoices/validate` or at issue. With `external_ref`, a repeat with equivalent business intent returns the existing document (200, `X-EasyInvoice-Existing: true`); a materially different one is `409 external_ref_conflict` (see the external references documentation: equivalence); the reference of a deleted draft is `409 external_ref_exists`.",
         "operationId": "invoiceCreate",
         "x-scopes": [
           "invoices.draft.create"
@@ -1100,16 +1133,18 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
+          "bad_request",
           "validation_failed",
           "external_ref_exists",
+          "external_ref_conflict",
           "unsupported_kind",
           "kpd_invalid",
           "amount_invalid",
           "language_unsupported",
-          "currency_mismatch",
+          "unsupported_media_type",
           "legal_pending",
           "environment_reset",
           "idempotency_conflict",
@@ -1196,7 +1231,8 @@
         "tags": [
           "invoices"
         ],
-        "summary": "Dry-run every issue-time check on a document body without creating anything",
+        "summary": "Dry-run the issue-time checks available in this revision on a document body, without creating anything",
+        "description": "Non-persistent: the body is evaluated as a draft inside a transaction that is rolled back, so nothing is created or sent: no draft, contact, item, number, revision, financial operation, fiscalization, eRačun or external request. Evaluated now: the total's sign, seller identity, working hours, the VAT status rule, the buyer gate (from stored VIES evidence only) and the KPD gate. Reported as `not_evaluated` in `checks[]`: the fiscalization plan, the delivery route, advances and numbering, which need the full issue preflight of a later revision. `would_issue` is therefore `null` in this revision, and never `true` on a partial check.",
         "operationId": "invoiceValidate",
         "x-scopes": [
           "invoices.draft.create"
@@ -1205,11 +1241,15 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
+          "bad_request",
           "validation_failed",
           "unsupported_kind",
+          "kpd_invalid",
+          "language_unsupported",
+          "unsupported_media_type",
           "legal_pending"
         ],
         "x-conditional-scopes": {
@@ -1382,9 +1422,11 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
-        "x-errors": [],
+        "x-errors": [
+          "validation_failed"
+        ],
         "x-conditional-scopes": {
           "description": "each `include` value needs its own scope; an include without the scope is refused with 403 forbidden + required_scopes (never silently dropped)",
           "include": {
@@ -1467,22 +1509,28 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
+          "bad_request",
           "validation_failed",
           "not_a_draft",
+          "conflict",
           "version_conflict",
           "external_ref_immutable",
+          "unsupported_kind",
           "kpd_invalid",
           "amount_invalid",
+          "language_unsupported",
+          "unsupported_media_type",
           "legal_pending",
           "environment_reset",
           "idempotency_conflict",
           "idempotency_in_progress"
         ],
+        "description": "A full replacement of the draft's content. `If-Match` is required (`400 validation_failed` without it) and is checked under the update's write lock; a stale value answers `409 version_conflict`. An issued document answers `409 not_a_draft`, an imported one `409 conflict` (details code `imported`); a draft of a kind that is not available in this revision (`advance`, `credit_note`, `debit_note`) answers `422 unsupported_kind`.",
         "x-conditional-scopes": {
-          "description": "by the draft's kind",
+          "description": "by the draft's kind (in this revision a kind that is not available is refused with `422 unsupported_kind` first)",
           "kind": {
             "advance": [
               "advances.create"
@@ -1499,10 +1547,14 @@
           {
             "name": "If-Match",
             "in": "header",
+            "required": true,
             "schema": {
               "type": "string"
             },
             "description": "the draft's ETag / version; mismatch answers 409 version_conflict"
+          },
+          {
+            "$ref": "#/components/parameters/idempotencyKeyOptional"
           }
         ],
         "requestBody": {
@@ -1544,16 +1596,21 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
           "not_a_draft",
+          "conflict",
+          "unsupported_kind",
           "settlement_incomplete",
           "legal_pending",
-          "environment_reset"
+          "environment_reset",
+          "idempotency_conflict",
+          "idempotency_in_progress"
         ],
+        "description": "Deletes a draft (never an issued or imported document). The draft's external references stay as tombstones (409 external_ref_exists on a later create with the same reference).",
         "x-conditional-scopes": {
-          "description": "by the draft's kind",
+          "description": "by the draft's kind (in this revision a kind that is not available is refused with `422 unsupported_kind` first)",
           "kind": {
             "advance": [
               "advances.create"
@@ -1566,6 +1623,11 @@
             ]
           }
         },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/idempotencyKeyOptional"
+          }
+        ],
         "responses": {
           "204": {
             "description": "Deleted"
@@ -1589,9 +1651,12 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
-        "x-errors": [],
+        "x-errors": [
+          "validation_failed",
+          "gone"
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/externalRef"
@@ -1993,7 +2058,7 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [],
         "parameters": [
@@ -2041,12 +2106,13 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
-          "not_a_draft",
+          "conflict",
           "snapshot_unavailable",
-          "language_unsupported"
+          "language_unsupported",
+          "validation_failed"
         ],
         "parameters": [
           {
@@ -2105,10 +2171,10 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
-          "not_a_draft"
+          "conflict"
         ],
         "parameters": [
           {
@@ -2150,7 +2216,7 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
           "validation_failed"
@@ -3124,16 +3190,22 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
           "validation_failed",
           "external_ref_exists",
-          "legal_pending"
+          "external_ref_immutable",
+          "legal_pending",
+          "idempotency_conflict",
+          "idempotency_in_progress"
         ],
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
+          },
+          {
+            "$ref": "#/components/parameters/idempotencyKeyOptional"
           }
         ],
         "requestBody": {
@@ -3178,16 +3250,22 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
           "validation_failed",
           "external_ref_exists",
-          "legal_pending"
+          "external_ref_immutable",
+          "legal_pending",
+          "idempotency_conflict",
+          "idempotency_in_progress"
         ],
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
+          },
+          {
+            "$ref": "#/components/parameters/idempotencyKeyOptional"
           }
         ],
         "requestBody": {
@@ -3232,16 +3310,22 @@
           "demo",
           "prod"
         ],
-        "x-status": "planned",
+        "x-status": "available",
         "x-feature": "public_api",
         "x-errors": [
           "validation_failed",
           "external_ref_exists",
-          "legal_pending"
+          "external_ref_immutable",
+          "legal_pending",
+          "idempotency_conflict",
+          "idempotency_in_progress"
         ],
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
+          },
+          {
+            "$ref": "#/components/parameters/idempotencyKeyOptional"
           }
         ],
         "requestBody": {
@@ -4157,7 +4241,7 @@
             ]
           },
           "address": {
-            "$ref": "#/components/schemas/Address"
+            "$ref": "#/components/schemas/AddressRead"
           },
           "email": {
             "type": [
@@ -4166,6 +4250,12 @@
             ]
           },
           "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "website": {
             "type": [
               "string",
               "null"
@@ -4254,6 +4344,71 @@
           }
         }
       },
+      "AddressRead": {
+        "type": "object",
+        "description": "An address as stored. The application stores the country NAME the picker chose (in the language it was picked in); `country` is its ISO 3166-1 alpha-2 code, null when the stored text maps to none, and `country_name` the stored text.",
+        "required": [
+          "street",
+          "city",
+          "postal_code",
+          "country",
+          "country_name"
+        ],
+        "properties": {
+          "street": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "postal_code": {
+            "type": "string"
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z0-9]{2}$"
+          },
+          "country_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "IntegrationRef": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "the integration that owns the resource (created or claimed it); null when none does. An integration-model key sees only its own.",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ExternalRefs": {
+        "type": "array",
+        "description": "the active external references on the resource: every integration's for a company-model key, the calling integration's own for an integration-model key",
+        "items": {
+          "type": "object",
+          "properties": {
+            "integration": {
+              "$ref": "#/components/schemas/Integration"
+            },
+            "external_ref": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ExternalRefClaim": {
         "type": "object",
         "required": [
@@ -4310,9 +4465,22 @@
       },
       "ReferenceSet": {
         "type": "object",
+        "description": "every set but `kpd` is answered whole (next_cursor null); `kpd` searches the catalogue release effective on `date` (at most 100 entries per page) and names it in release_id",
+        "required": [
+          "set",
+          "items",
+          "next_cursor"
+        ],
         "properties": {
           "set": {
             "type": "string"
+          },
+          "release_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "kpd only"
           },
           "items": {
             "type": "array",
@@ -4434,49 +4602,154 @@
         }
       },
       "Contact": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ContactWrite"
+        "type": "object",
+        "description": "A contact as stored (the read shape; `ContactWrite` is the shape that create and update accept)",
+        "required": [
+          "id",
+          "name",
+          "party_type",
+          "address",
+          "external_ref",
+          "external_refs",
+          "integration",
+          "sample"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
           },
-          {
+          "name": {
+            "type": "string"
+          },
+          "party_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "business",
+              "public_body",
+              "private",
+              null
+            ],
+            "description": "null when not recorded"
+          },
+          "address": {
+            "$ref": "#/components/schemas/AddressRead"
+          },
+          "registration_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vat_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hr_establishment": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "defaults": {
             "type": "object",
             "properties": {
-              "id": {
-                "type": "integer"
+              "currency": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
-              "integration": {
-                "$ref": "#/components/schemas/Integration"
+              "language": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
-              "external_refs": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "integration": {
-                      "$ref": "#/components/schemas/Integration"
-                    },
-                    "external_ref": {
-                      "type": "string"
-                    }
-                  }
-                }
+              "payment_days": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
               },
-              "vies": {
-                "$ref": "#/components/schemas/ViesState"
+              "vat_rate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
-              "sample": {
-                "type": "boolean",
-                "description": "DEMO sample row"
+              "late_fee_rate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
-              "created_at": {
-                "$ref": "#/components/schemas/Timestamp"
-              },
-              "updated_at": {
-                "$ref": "#/components/schemas/Timestamp"
+              "suppress_reminders": {
+                "type": "boolean"
               }
             }
+          },
+          "credit_limit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_ref": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "the calling integration's own reference"
+          },
+          "external_refs": {
+            "$ref": "#/components/schemas/ExternalRefs"
+          },
+          "integration": {
+            "$ref": "#/components/schemas/IntegrationRef"
+          },
+          "vies": {
+            "$ref": "#/components/schemas/ViesState",
+            "description": "The contact's stored VIES evidence"
+          },
+          "sample": {
+            "type": "boolean",
+            "description": "DEMO sample row"
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
-        ]
+        }
       },
       "ContactList": {
         "type": "object",
@@ -4497,6 +4770,7 @@
       },
       "ViesState": {
         "type": "object",
+        "description": "the stored VIES evidence of the contact's VAT id (absent: no number, or a private person); `outcome` only on POST /contacts/{id}/vies",
         "properties": {
           "state": {
             "type": "string",
@@ -4531,6 +4805,17 @@
           },
           "definite": {
             "type": "boolean"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "checked",
+              "reused",
+              "rate_limited",
+              "not_eu",
+              "malformed"
+            ],
+            "description": "what the check did: asked VIES, reused an answer of the last minute, refused by the company's VIES throttle, not an EU number, malformed"
           }
         }
       },
@@ -4606,68 +4891,143 @@
         }
       },
       "Item": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ItemWrite"
+        "type": "object",
+        "description": "An item as stored (the read shape; `ItemWrite` is the shape that create and update accept). A bundle's rate is its derived total, as the items page shows it.",
+        "required": [
+          "id",
+          "names",
+          "rate",
+          "external_ref",
+          "external_refs",
+          "integration",
+          "sample"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
           },
-          {
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "names": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "units": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "rate": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "cost": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "kpd_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kpd": {
             "type": "object",
             "properties": {
-              "id": {
-                "type": "integer"
-              },
-              "integration": {
-                "$ref": "#/components/schemas/Integration"
-              },
-              "kpd": {
-                "type": "object",
-                "properties": {
-                  "code": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "ok",
-                      "missing",
-                      "invalid",
-                      "expiring",
-                      "renamed"
-                    ]
-                  },
-                  "review_status": {
-                    "type": "string"
-                  }
-                }
-              },
-              "stock_level": {
+              "code": {
                 "type": [
                   "string",
                   "null"
                 ]
               },
-              "is_bundle": {
-                "type": "boolean"
+              "display": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
-              "version": {
-                "type": "integer",
-                "description": "the KPD optimistic-lock version"
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "missing",
+                  "invalid",
+                  "expiring",
+                  "renamed"
+                ]
               },
-              "sample": {
-                "type": "boolean"
-              },
-              "created_at": {
-                "$ref": "#/components/schemas/Timestamp"
-              },
-              "updated_at": {
-                "$ref": "#/components/schemas/Timestamp"
+              "review_status": {
+                "type": "string"
               }
             }
+          },
+          "tracks_stock": {
+            "type": "boolean"
+          },
+          "stock_threshold": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stock_level": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "null when the item does not track stock"
+          },
+          "is_bundle": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "description": "the KPD optimistic-lock version"
+          },
+          "external_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_refs": {
+            "$ref": "#/components/schemas/ExternalRefs"
+          },
+          "integration": {
+            "$ref": "#/components/schemas/IntegrationRef"
+          },
+          "sample": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
-        ]
+        }
       },
       "ItemList": {
         "type": "object",
@@ -4724,17 +5084,14 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "not stored on a draft in this release (the recipient is the contact's e-mail); a value is refused (validation_failed, not_available)"
           }
         }
       },
       "LineWrite": {
         "type": "object",
-        "required": [
-          "description",
-          "quantity",
-          "unit_price"
-        ],
+        "description": "description, quantity and unit_price are required unless the line names an item (item_id, item_external_ref — the calling integration's own reference — or item_sku; at most one), which fills description (the document's first language), units, unit price, SKU, category, cost and KPD exactly as the web form's pick; explicit fields override. An expanding bundle and a margin-scheme item are refused; quantity defaults to 1.",
         "properties": {
           "item_id": {
             "type": [
@@ -4806,45 +5163,182 @@
         }
       },
       "Line": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/LineWrite"
+        "type": "object",
+        "description": "a line as stored. A section heading (`section: true`) carries no quantity, price or money (nulls). `vat` / `gross` are per-line figures for information; the document's totals.vat_breakdown is the authoritative VAT (computed per rate, as the PDF and the e-invoice state it).",
+        "required": [
+          "section",
+          "description"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ]
           },
-          {
+          "section": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "the unit label in the document's first language"
+          },
+          "units": {
             "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "unit_price": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discount_percent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discount_amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vat_rate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vat_category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kpd_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kpd": {
+            "type": [
+              "object",
+              "null"
+            ],
             "properties": {
-              "id": {
-                "type": "integer"
+              "code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
-              "net": {
-                "$ref": "#/components/schemas/Decimal"
-              },
-              "vat": {
-                "$ref": "#/components/schemas/Decimal"
-              },
-              "gross": {
-                "$ref": "#/components/schemas/Decimal"
-              },
-              "kpd": {
-                "type": "object",
-                "properties": {
-                  "code": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "display": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                }
+              "display": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "net": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vat": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gross": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        ]
+        }
+      },
+      "BuyerRead": {
+        "type": "object",
+        "description": "the buyer as the document states it (snapshotted from the contact, or typed on the document)",
+        "properties": {
+          "contact_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "party_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "business",
+              "public_body",
+              "private",
+              null
+            ]
+          },
+          "address": {
+            "$ref": "#/components/schemas/AddressRead"
+          },
+          "registration_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vat_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hr_establishment": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       },
       "InvoiceWrite": {
         "type": "object",
@@ -4920,13 +5414,14 @@
               "string",
               "null"
             ],
-            "description": "buyer reference (BT-10 / order)"
+            "description": "buyer reference (BT-10 / order) — not stored on a draft in this release: a non-empty value is refused (validation_failed, not_available)"
           },
           "note": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "not stored on a draft in this release: a non-empty value is refused (validation_failed, not_available)"
           },
           "manual_exchange_rate": {
             "type": [
@@ -4950,7 +5445,7 @@
           },
           "settle_advances": {
             "type": "array",
-            "description": "advances to settle on this final (planned before issue; same as POST /invoices/{id}/advances)",
+            "description": "Advances to settle on this final invoice (planned before issue; the same as `POST /invoices/{id}/advances`). Not available in this revision: a non-empty list is refused (`validation_failed`, `not_available`).",
             "items": {
               "type": "object",
               "required": [
@@ -4979,7 +5474,7 @@
               "maxLength": 500
             },
             "maxProperties": 20,
-            "description": "opaque client data stored with the document (keys at most 40, values at most 500 characters)"
+            "description": "opaque client data (keys at most 40, values at most 500 characters) — not stored in this release: a non-empty object is refused (validation_failed, not_available); a later milestone adds its storage"
           }
         }
       },
@@ -5027,28 +5522,68 @@
             ]
           },
           "external_refs": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "integration": {
-                  "$ref": "#/components/schemas/Integration"
-                },
-                "external_ref": {
-                  "type": "string"
-                }
-              }
-            }
+            "$ref": "#/components/schemas/ExternalRefs"
           },
           "integration": {
-            "$ref": "#/components/schemas/Integration"
+            "$ref": "#/components/schemas/IntegrationRef"
+          },
+          "source": {
+            "type": "string",
+            "description": "internal (issued here) or the import source (adeo, ubl, legacy) — an imported document has no PDF or UBL through the API"
           },
           "buyer": {
-            "$ref": "#/components/schemas/Buyer"
+            "$ref": "#/components/schemas/BuyerRead"
           },
           "seller_snapshot": {
-            "type": "object",
-            "additionalProperties": true
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "the seller as frozen on the document at Issue; null on a draft",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "address_lines": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "oib": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "vat_number": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "vat_status": {
+                "type": "string"
+              },
+              "iban": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "bic": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "bank_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
           },
           "currency": {
             "type": "string"
@@ -5131,15 +5666,20 @@
           },
           "fx": {
             "type": "object",
+            "description": "the exchange-rate snapshot frozen at Issue; every field null when none was taken (a draft, or a document in the base currency issued without one)",
             "properties": {
               "base_currency": {
-                "type": "string"
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "rate": {
                 "type": [
                   "string",
                   "null"
-                ]
+                ],
+                "description": "10 decimal places"
               },
               "source": {
                 "type": [
@@ -5165,12 +5705,20 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Line"
-            }
+            },
+            "description": "include=lines (the default of GET /invoices/{id}); always in GET /invoices"
           },
           "payment": {
-            "$ref": "#/components/schemas/PaymentRollup",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentRollup"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "x-scope": "payments.read",
-            "description": "present only when the key holds payments.read (see the permissions documentation: field visibility)"
+            "description": "present only when the key holds payments.read (see the permissions documentation: field visibility); null on a draft"
           },
           "payments": {
             "type": "array",
@@ -5228,7 +5776,7 @@
           },
           "version": {
             "type": "string",
-            "description": "the draft's version for If-Match"
+            "description": "The document's version token (also the `ETag` of `GET /invoices/{id}`); send it as `If-Match` when replacing the draft."
           },
           "hidden": {
             "type": "boolean"
@@ -5237,7 +5785,8 @@
             "type": "object",
             "additionalProperties": {
               "type": "string"
-            }
+            },
+            "description": "Client data stored with the document; always `{}` in this revision, because storing it is not available yet"
           },
           "links": {
             "type": "object",
@@ -5274,10 +5823,18 @@
             "type": "boolean"
           },
           "created_at": {
-            "$ref": "#/components/schemas/Timestamp"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           },
           "updated_at": {
-            "$ref": "#/components/schemas/Timestamp"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -5327,7 +5884,37 @@
         "type": "object",
         "properties": {
           "would_issue": {
-            "type": "boolean"
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "`null` while any check is `not_evaluated`; always `null` in this revision, because the full issue preflight is not available yet"
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "every issue-time check was evaluated"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "check": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "passed",
+                    "refused",
+                    "not_evaluated"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "totals": {
             "type": "object",
@@ -5346,6 +5933,12 @@
                 },
                 "message": {
                   "type": "string"
+                },
+                "details": {
+                  "type": [
+                    "array",
+                    "null"
+                  ]
                 }
               }
             }
@@ -5380,7 +5973,10 @@
                 "type": "string"
               },
               "would_fiscalize": {
-                "type": "boolean"
+                "type": [
+                  "boolean",
+                  "null"
+                ]
               }
             }
           },
@@ -5472,6 +6068,14 @@
       },
       "RelatedDocument": {
         "type": "object",
+        "required": [
+          "id",
+          "relation",
+          "kind",
+          "status",
+          "gross",
+          "currency"
+        ],
         "properties": {
           "id": {
             "type": "integer"
@@ -5551,49 +6155,90 @@
         }
       },
       "Payment": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/PaymentWrite"
+        "type": "object",
+        "description": "A recorded payment (the read shape; recording payments through the API is planned). CN / ADV rows are written by the application (a credit note's settlement, an advance settled on a final invoice); PRE marks an advance received without an advance invoice.",
+        "required": [
+          "id",
+          "amount",
+          "currency",
+          "paid_on",
+          "method",
+          "system_kind"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
           },
-          {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "integer"
-              },
-              "currency": {
-                "type": "string"
-              },
-              "system_kind": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "enum": [
-                  "CN",
-                  "ADV",
-                  "PRE",
-                  null
-                ]
-              },
-              "credit_note_number": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "integration": {
-                "$ref": "#/components/schemas/Integration"
-              },
-              "created_at": {
-                "$ref": "#/components/schemas/Timestamp"
-              }
-            }
+          "amount": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "paid_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "method": {
+            "$ref": "#/components/schemas/PaymentRowMethod"
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "system_kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "CN",
+              "ADV",
+              "PRE",
+              null
+            ]
+          },
+          "credit_note_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "integration": {
+            "$ref": "#/components/schemas/IntegrationRef"
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
-        ]
+        }
       },
       "PaymentList": {
         "type": "object",
+        "required": [
+          "items",
+          "rollup"
+        ],
         "properties": {
           "items": {
             "type": "array",
@@ -5602,7 +6247,15 @@
             }
           },
           "rollup": {
-            "$ref": "#/components/schemas/PaymentRollup"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentRollup"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null on a draft"
           }
         }
       },

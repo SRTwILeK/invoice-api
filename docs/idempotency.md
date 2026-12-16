@@ -1,7 +1,9 @@
 # Idempotency
 
-> **Status: planned.** No write operation is implemented yet. This page describes the contract for the planned
-> write operations. Details may change before they are implemented.
+> **Status: implemented** for the writes of the current contract revision (release candidate): contact and item
+> create and update, the VIES check, draft create, replace and delete, and the external reference claims accept an
+> optional `Idempotency-Key`. `POST /invoices/validate` creates nothing and takes no key. The writes that
+> **require** a key (issuing, payments, external steps) are **planned**.
 
 A network can lose a reply. If your integration sent "issue this invoice" and the connection dropped, it does not
 know whether the invoice was issued. Idempotency lets it ask again **without issuing a second invoice**.
@@ -20,7 +22,7 @@ Idempotency-Key: 6f1c2a8e-4b7d-4c1e-9f0a-3d2b5e7c9a10
 - **Required** on writes that claim a document number, record a payment or start an external operation: issue,
   create-and-issue, storno, credit and debit notes, payments, fiscalization retry, eRačun send and retry, advance
   settlement. Without it: `400 idempotency_key_required`.
-- **Optional** on other writes (draft and master data changes). Use it anyway.
+- **Optional** on other writes (draft and master data changes): they work without it. Use it anyway.
 
 ## What happens on a repeat
 
@@ -33,10 +35,12 @@ A repeat means the same integration, environment, operation and `Idempotency-Key
 | same key, **different** request | `409 idempotency_conflict`: a key cannot be reused for something else |
 | first one failed with a 4xx | the same 4xx again: fix the request and send it under a **new** key |
 | first one failed with a 5xx or was interrupted | the request runs again (nothing was committed) |
-| first one older than 90 days | the reply is rebuilt from the resource it created (`Idempotent-Replayed: true`); still never a second execution |
+| first one older than 90 days | the reply is rebuilt from the resource it created (`Idempotent-Replayed: true`, `Idempotent-Reply: reconstructed`); still never a second execution |
 
-"The same request" means the same method, path, JSON body (key order and formatting do not matter) and, in DEMO,
-the same simulation header. Query parameters do not count.
+A replayed reply also carries `Idempotent-Original-Request-Id`, the `X-Request-Id` of the first request.
+
+"The same request" means the same method, path, JSON body (key order and formatting do not matter), the `If-Match`
+header where the operation has one and, in DEMO, the same simulation header. Query parameters do not count.
 
 Keys are separate per integration and per environment: two integrations can use the same key string, and a DEMO
 reset clears DEMO keys. A replay is checked against your key's **current** permissions: a key that lost a scope

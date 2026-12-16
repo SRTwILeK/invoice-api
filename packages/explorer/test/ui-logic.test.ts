@@ -43,7 +43,8 @@ describe("endpoint navigation", () => {
     const planned = groupOperations(preview, { query: "", status: "planned" }).flatMap((g) => g.operations);
     const available = groupOperations(preview, { query: "", status: "available" }).flatMap((g) => g.operations);
     assert.ok(planned.length > 0 && planned.every((o) => o.status === "planned"));
-    assert.deepEqual(available.map((o) => o.operationId).sort(), ["capabilities", "me"]);
+    assert.ok(available.length > 0 && available.every((o) => o.status === "available"));
+    assert.deepEqual(available.map((o) => o.operationId).sort(), release.operations.map((o) => o.operationId).sort());
   });
 });
 
@@ -59,10 +60,11 @@ describe("availability indicators", () => {
     const me = release.operations.find((o) => o.operationId === "me");
     assert.ok(me);
     assert.equal(availability(me, caps, "demo").server, "available");
-    const list = preview.operations.find((o) => o.scopes.includes("invoices.read"));
+    // Implemented in the contract, but the example server reports the scope as not implemented: blocked.
+    const list = preview.operations.find((o) => o.operationId === "invoicesList");
     assert.ok(list);
     const a = availability(list, caps, "demo");
-    assert.equal(a.contract, "planned");
+    assert.equal(a.contract, "implemented");
     assert.deepEqual(a.missingScopes, ["invoices.read"]);
     assert.equal(a.server, "blocked");
     assert.ok(a.reasons.some((r) => r.includes("not_implemented")));

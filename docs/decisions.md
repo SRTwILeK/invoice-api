@@ -20,6 +20,7 @@ here and referenced from the decision it supersedes.
 | D10 | No internal milestone identifiers in the public specification; public vendor extensions kept | APPROVED | 2026-12-16 |
 | D11 | Until the first release, the public GitHub repository is the official documentation location, configured in one place | APPROVED | 2026-12-16 |
 | D12 | Vulnerability reports through GitHub private vulnerability reporting | APPROVED | 2026-12-16 |
+| D13 | The local API Explorer may save API keys persistently in the operating system's credential store; session-only stays available | APPROVED | 2026-12-16 |
 
 ### What each decision means in practice
 
@@ -90,6 +91,18 @@ separate, later decision. The backend's error envelope has a `docs` link field; 
 presents a channel as working only when it actually is: until private reporting is switched on for the repository,
 it describes the interim way to make contact without disclosing details.
 
+**D13: Persistent API key storage in the Explorer.** EasyInvoice shows a new API key only once, so an Explorer that
+forgets keys on every restart pushes developers to keep them somewhere less safe or to create new ones. The local
+Explorer may therefore save a key, when the developer chooses "Remember API key on this device", in the operating
+system's credential store (macOS Keychain, Windows Credential Manager, Linux Secret Service). Never in plaintext:
+not in the profile file, other configuration files, browser storage, cookies, logs, history, reports, diagnostics,
+generated code or process arguments. A saved key is bound to its profile's id, server and environment, is removed
+with its profile or when the server or environment changes, is loaded only when needed and never sent to the
+browser, and never makes the Explorer connect by itself. Session-only keys remain available, and an unavailable
+credential store means session-only operation, never a plaintext fallback. This supersedes the earlier rule that
+keys are held for the session only. It concerns only the local Explorer; nothing changes in how EasyInvoice
+creates, stores, rotates or revokes keys.
+
 ## Standing rules from the project brief
 
 Not separate decisions, but binding on every milestone:
@@ -126,6 +139,7 @@ the reasoning stays findable.
 | P13 | Explorer documentation view: a small escaping Markdown renderer for the repository's own documents | API-DEV-M03 |
 | P14 | Explorer end-to-end test: a minimal Chrome DevTools Protocol driver over Node.js's built-in WebSocket | API-DEV-M03 |
 | P15 | Explorer server: fixed default port 4780 with a clear conflict message; session token embedded in the page | API-DEV-M03 |
+| P16 | Explorer saved keys: `@napi-rs/keyring` as an optional dependency, one entry per profile, identity-bound | API-DEV-M03 |
 
 **P01: `yaml`.** The most widely used maintained YAML library for JavaScript, without dependencies; supports YAML
 1.1 and 1.2 schemas, which the export uses to make the published YAML mean the same to YAML 1.1 and 1.2 readers
@@ -208,3 +222,17 @@ for bookmarks; `--port 0` picks a free port. A port conflict ends the start with
 cause (an Explorer already running) and the options; the Explorer never silently moves to another port. The
 per-start session token is embedded in the served page and required as a header on every JSON call; another web
 page cannot read it (no CORS, `Host` and `Origin` checks), and it is never put in a URL or browser storage.
+
+**P16: Saved keys (D13).** `@napi-rs/keyring` (MIT; Node-API bindings of the Rust `keyring` crates) talks to the
+macOS Keychain, the Windows Credential Manager and a Linux Secret Service. It is maintained, ships prebuilt binaries
+for each platform as optional packages and runs no install script. Rejected: `keytar` (archived, builds or downloads
+binaries at install time); shelling out to `security`, `cmdkey` or `secret-tool` (some take the secret as a
+command-line argument, visible to other processes); an own encrypted file (a home-made key-management problem). It
+is an exact-pinned *optional* dependency of the Explorer, loaded on first use: when it is missing, fails to load
+or the store is locked or absent, the Explorer reports saving as unavailable and keeps working with session-only
+keys. On Linux the entry is pinned to the Secret Service; the library's kernel-keyring alternative does not survive
+a logout and would make "saved" untrue. Its Linux binaries statically link `libdbus` (AFL-2.1 or GPL-2.0-or-later;
+the licence texts ship in the package). The Explorer stores one entry per profile (service `EasyInvoice API
+Explorer`, account = the profile's random id) holding the key together with the profile id, server URL and
+environment it was saved for; a mismatch discards the entry instead of using it. `connections.json` records only
+a `keySaved` marker. Saved keys need saved profiles, so `--no-persist` implies `--no-keychain`.

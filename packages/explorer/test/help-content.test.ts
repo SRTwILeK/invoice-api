@@ -117,6 +117,9 @@ describe("contextual help", () => {
   it("explains a scope by the operations of the loaded contract that require it", () => {
     const h = scopeHelp("contacts.read", preview.operations);
     assert.ok(h.lists?.[0]?.items.includes("GET /contacts"));
-    assert.equal(scopeHelp("contacts.read", release.operations).lists?.length, 0);
+    assert.ok(scopeHelp("contacts.read", release.operations).lists?.[0]?.items.includes("GET /contacts"));
+    // A scope whose operations are all planned lists them in the preview only.
+    assert.ok(scopeHelp("payments.record", preview.operations).lists?.[0]?.items.includes("POST /invoices/{id}/payments"));
+    assert.equal(scopeHelp("payments.record", release.operations).lists?.length, 0);
   });
 });

@@ -9,7 +9,7 @@ import path from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import type { AppState, ConnectionView, ExecuteResponse, HistoryEntry, HistorySummary, OverviewView, PrepareResponse, SpecView } from "../src/server/types.ts";
 import { explorer, input, type Client } from "./helpers.ts";
-import { startMockApi, type MockApi } from "./mock-api.ts";
+import { REPOSITORY_ROOT, startMockApi, type MockApi } from "./mock-api.ts";
 
 let mock: MockApi;
 let c: Client;
@@ -165,7 +165,8 @@ describe("operations and request execution", () => {
   it("lists the operations of the published specifications, with planned ones only in preview", async () => {
     const release = (await c.call<SpecView>("GET", "/spec/release")).body;
     const preview = (await c.call<SpecView>("GET", "/spec/preview")).body;
-    assert.deepEqual(release.operations.map((o) => o.operationId).sort(), ["capabilities", "me"]);
+    const manifest = JSON.parse(readFileSync(path.join(REPOSITORY_ROOT, "openapi", "manifest.json"), "utf8")) as { operations: { operationId: string; inReleaseSpecification: boolean }[] };
+    assert.deepEqual(release.operations.map((o) => o.operationId).sort(), manifest.operations.filter((o) => o.inReleaseSpecification).map((o) => o.operationId).sort());
     assert.ok(release.operations.every((o) => o.status === "available"));
     assert.ok(preview.operations.length > release.operations.length);
     assert.ok(preview.operations.some((o) => o.status === "planned" && o.requestBody?.schema !== undefined));

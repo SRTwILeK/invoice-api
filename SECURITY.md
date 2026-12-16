@@ -44,7 +44,10 @@ the repository and report it to the maintainers. Deleting the commit is never en
 
 The API Explorer and the Test Runner are designed to:
 
-- keep API keys in memory only, by default, and never write them to logs, history, reports or generated code
+- keep API keys in memory by default; the API Explorer saves a key only when you choose "Remember API key on this
+  device", and then only in your operating system's credential store (macOS Keychain, Windows Credential Manager,
+  Linux Secret Service), never in a plaintext file
+- never write API keys to logs, history, reports, diagnostics or generated code
 - send requests directly from your machine to the EasyInvoice server you configure: no central proxy, no telemetry, no third parties
 - verify TLS certificates by default
 - never follow a redirect automatically, so credentials are never sent to another host

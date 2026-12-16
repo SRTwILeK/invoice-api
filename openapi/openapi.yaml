@@ -43,6 +43,13 @@ security:
 tags:
   - name: identity
     description: the key, the company and what it can do
+  - name: reference
+    description: reference data
+  - name: contacts
+  - name: items
+  - name: invoices
+    description: drafts, issue, reversals
+  - name: payments
 paths:
   /me:
     get:
@@ -88,12 +95,1226 @@ paths:
                 $ref: "#/components/schemas/Capabilities"
         default:
           $ref: "#/components/responses/Error"
+  /company:
+    get:
+      tags:
+        - identity
+      summary: The issuing company's public profile
+      operationId: companyGet
+      x-scopes:
+        - company.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        default:
+          $ref: "#/components/responses/Error"
+  /bank-accounts:
+    get:
+      tags:
+        - identity
+      summary: The company's bank accounts (IBAN, BIC, currency)
+      operationId: bankAccountsList
+      x-scopes:
+        - company.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BankAccount"
+        default:
+          $ref: "#/components/responses/Error"
+  /reference-data/{set}:
+    get:
+      tags:
+        - reference
+      summary: A reference data set
+      operationId: referenceData
+      x-scopes:
+        - reference_data.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+      parameters:
+        - name: set
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - vat-rates
+              - vat-categories
+              - payment-methods
+              - party-types
+              - units
+              - currencies
+              - languages
+              - number-templates
+              - document-kinds
+              - countries
+              - kpd
+        - name: q
+          in: query
+          description: "kpd only: search text or an exact code"
+          schema:
+            type: string
+        - name: date
+          in: query
+          description: "kpd only: the release effective on this date (default today)"
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceSet"
+        default:
+          $ref: "#/components/responses/Error"
+  /contacts:
+    get:
+      tags:
+        - contacts
+      summary: List or search contacts
+      operationId: contactsList
+      x-scopes:
+        - contacts.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: name, OIB, VAT id, email
+        - name: oib
+          in: query
+          schema:
+            type: string
+        - name: vat_number
+          in: query
+          schema:
+            type: string
+        - name: email
+          in: query
+          schema:
+            type: string
+        - name: external_ref
+          in: query
+          schema:
+            type: string
+        - name: external_ref_prefix
+          in: query
+          schema:
+            type: string
+        - name: updated_since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      tags:
+        - contacts
+      summary: Create a contact (upsert by external_ref)
+      operationId: contactCreate
+      x-scopes:
+        - contacts.write
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - bad_request
+        - validation_failed
+        - external_ref_exists
+        - legal_pending
+        - payload_too_large
+        - unsupported_media_type
+        - idempotency_conflict
+        - idempotency_in_progress
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKeyOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactWrite"
+      responses:
+        "200":
+          description: An existing contact holds this external_ref
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+        "201":
+          $ref: "#/components/responses/ContactCreated"
+        default:
+          $ref: "#/components/responses/Error"
+  /contacts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    get:
+      tags:
+        - contacts
+      operationId: contactGet
+      x-scopes:
+        - contacts.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      tags:
+        - contacts
+      summary: Update a contact (full replacement of writable fields; external_ref immutable)
+      operationId: contactUpdate
+      x-scopes:
+        - contacts.write
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - bad_request
+        - validation_failed
+        - external_ref_immutable
+        - legal_pending
+        - unsupported_media_type
+        - idempotency_conflict
+        - idempotency_in_progress
+      description: A full replacement of the writable fields. An integration-model key may change only contacts its integration created or claimed (403 forbidden, reason ownership).
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKeyOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactWrite"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+        default:
+          $ref: "#/components/responses/Error"
+  /contacts/by-ref/{external_ref}:
+    get:
+      tags:
+        - contacts
+      operationId: contactByRef
+      x-scopes:
+        - contacts.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+        - gone
+      parameters:
+        - $ref: "#/components/parameters/externalRef"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+        default:
+          $ref: "#/components/responses/Error"
+  /contacts/{id}/vies:
+    post:
+      tags:
+        - contacts
+      summary: Run or refresh the VIES check of the contact's EU VAT id (rate-limited; evidence recorded)
+      operationId: contactVies
+      x-scopes:
+        - contacts.write
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+        - legal_pending
+        - idempotency_conflict
+        - idempotency_in_progress
+      description: No request body. Checks the contact's VAT number in VIES now (one number per request, with its own rate limit) and stores the result as evidence in the environment. When there is nothing to check, the error details say `vat_required` or `private_buyer`. DEMO uses the real public VIES lookup; its evidence stays in DEMO.
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/idempotencyKeyOptional"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ViesState"
+        default:
+          $ref: "#/components/responses/Error"
+  /items:
+    get:
+      tags:
+        - items
+      operationId: itemsList
+      x-scopes:
+        - items.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: sku
+          in: query
+          schema:
+            type: string
+        - name: category_id
+          in: query
+          schema:
+            type: integer
+        - name: external_ref
+          in: query
+          schema:
+            type: string
+        - name: external_ref_prefix
+          in: query
+          schema:
+            type: string
+        - name: updated_since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      tags:
+        - items
+      summary: Create an item (upsert by external_ref)
+      operationId: itemCreate
+      x-scopes:
+        - items.write
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - bad_request
+        - validation_failed
+        - external_ref_exists
+        - duplicate_sku
+        - kpd_invalid
+        - amount_invalid
+        - legal_pending
+        - unsupported_media_type
+        - idempotency_conflict
+        - idempotency_in_progress
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKeyOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemWrite"
+      responses:
+        "200":
+          description: An existing item holds this external_ref
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        "201":
+          description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        default:
+          $ref: "#/components/responses/Error"
+  /items/{id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    get:
+      tags:
+        - items
+      operationId: itemGet
+      x-scopes:
+        - items.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      tags:
+        - items
+      operationId: itemUpdate
+      x-scopes:
+        - items.write
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - bad_request
+        - validation_failed
+        - external_ref_immutable
+        - duplicate_sku
+        - kpd_invalid
+        - amount_invalid
+        - legal_pending
+        - unsupported_media_type
+        - idempotency_conflict
+        - idempotency_in_progress
+      description: A full replacement of the writable fields (the item's note, bundle recipe and margin default are not API fields and are kept; a bundle is refused, `bundle_not_supported`). An integration-model key may change only items its integration created or claimed.
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKeyOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemWrite"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        default:
+          $ref: "#/components/responses/Error"
+  /items/by-ref/{external_ref}:
+    get:
+      tags:
+        - items
+      operationId: itemByRef
+      x-scopes:
+        - items.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+        - gone
+      parameters:
+        - $ref: "#/components/parameters/externalRef"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        default:
+          $ref: "#/components/responses/Error"
+  /items/by-sku/{sku}:
+    get:
+      tags:
+        - items
+      operationId: itemBySku
+      x-scopes:
+        - items.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors: []
+      parameters:
+        - name: sku
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 40
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices:
+    get:
+      tags:
+        - invoices
+      summary: List or search documents of every kind
+      operationId: invoicesList
+      x-scopes:
+        - invoices.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+      parameters:
+        - name: kind
+          in: query
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/DocumentKind"
+          style: form
+          explode: false
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - draft
+              - issued
+        - name: paid_status
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - paid
+                - partial
+                - unpaid
+                - overdue
+          style: form
+          explode: false
+        - name: contact_id
+          in: query
+          schema:
+            type: integer
+        - name: number
+          in: query
+          schema:
+            type: string
+        - name: external_ref
+          in: query
+          schema:
+            type: string
+        - name: external_ref_prefix
+          in: query
+          schema:
+            type: string
+        - name: issued_from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: issued_to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: updated_since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: q
+          in: query
+          schema:
+            type: string
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      tags:
+        - invoices
+      summary: Create a draft (upsert by external_ref)
+      description: "Creates a draft of the requested kind. Every total is computed by the server; no client total is accepted. Kinds available in this revision: `invoice`, `quote` and `proforma`; `advance`, `credit_note` and `debit_note` answer `422 unsupported_kind`. The draft is checked for shape and amounts when it is created; the issue-time checks (buyer readiness, KPD, seller identity, fiscalization rules, advances) are reported by `POST /invoices/validate` or at issue. With `external_ref`, a repeat with equivalent business intent returns the existing document (200, `X-EasyInvoice-Existing: true`); a materially different one is `409 external_ref_conflict` (see the external references documentation: equivalence); the reference of a deleted draft is `409 external_ref_exists`."
+      operationId: invoiceCreate
+      x-scopes:
+        - invoices.draft.create
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - bad_request
+        - validation_failed
+        - external_ref_exists
+        - external_ref_conflict
+        - unsupported_kind
+        - kpd_invalid
+        - amount_invalid
+        - language_unsupported
+        - unsupported_media_type
+        - legal_pending
+        - environment_reset
+        - idempotency_conflict
+        - idempotency_in_progress
+      x-conditional-scopes:
+        description: "added to x-scopes by the server from the request body or the target document (see the permissions documentation: conditional scopes)"
+        kind:
+          advance:
+            - advances.create
+          credit_note:
+            - invoices.credit_note
+          debit_note:
+            - invoices.debit_note
+        settle_advances:
+          - advances.settle
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKeyOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceWrite"
+      responses:
+        "200":
+          description: Existing document for this external_ref
+          headers:
+            X-EasyInvoice-Existing:
+              schema:
+                type: string
+                enum:
+                  - "true"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        "201":
+          description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/validate:
+    post:
+      tags:
+        - invoices
+      summary: Dry-run the issue-time checks available in this revision on a document body, without creating anything
+      description: "Non-persistent: the body is evaluated as a draft inside a transaction that is rolled back, so nothing is created or sent: no draft, contact, item, number, revision, financial operation, fiscalization, eRačun or external request. Evaluated now: the total's sign, seller identity, working hours, the VAT status rule, the buyer gate (from stored VIES evidence only) and the KPD gate. Reported as `not_evaluated` in `checks[]`: the fiscalization plan, the delivery route, advances and numbering, which need the full issue preflight of a later revision. `would_issue` is therefore `null` in this revision, and never `true` on a partial check."
+      operationId: invoiceValidate
+      x-scopes:
+        - invoices.draft.create
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - bad_request
+        - validation_failed
+        - unsupported_kind
+        - kpd_invalid
+        - language_unsupported
+        - unsupported_media_type
+        - legal_pending
+      x-conditional-scopes:
+        description: "added to x-scopes by the server from the request body or the target document (see the permissions documentation: conditional scopes)"
+        kind:
+          advance:
+            - advances.create
+          credit_note:
+            - invoices.credit_note
+          debit_note:
+            - invoices.debit_note
+        settle_advances:
+          - advances.settle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceWrite"
+      responses:
+        "200":
+          description: The validation result (never an error for business refusals)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResult"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    get:
+      tags:
+        - invoices
+      operationId: invoiceGet
+      x-scopes:
+        - invoices.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+      x-conditional-scopes:
+        description: each `include` value needs its own scope; an include without the scope is refused with 403 forbidden + required_scopes (never silently dropped)
+        include:
+          payments:
+            - payments.read
+          fiscalization:
+            - fiscalization.read
+          eracun:
+            - eracun.read
+          advances:
+            - advances.read
+          related:
+            - invoices.read
+          operations: []
+          lines: []
+      parameters:
+        - name: include
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - lines
+                - payments
+                - fiscalization
+                - eracun
+                - related
+                - operations
+                - advances
+          style: form
+          explode: false
+          description: default lines
+      responses:
+        "200":
+          description: OK
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      tags:
+        - invoices
+      summary: Replace a draft's content
+      operationId: invoiceUpdate
+      x-scopes:
+        - invoices.draft.update
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - bad_request
+        - validation_failed
+        - not_a_draft
+        - conflict
+        - version_conflict
+        - external_ref_immutable
+        - unsupported_kind
+        - kpd_invalid
+        - amount_invalid
+        - language_unsupported
+        - unsupported_media_type
+        - legal_pending
+        - environment_reset
+        - idempotency_conflict
+        - idempotency_in_progress
+      description: A full replacement of the draft's content. `If-Match` is required (`400 validation_failed` without it) and is checked under the update's write lock; a stale value answers `409 version_conflict`. An issued document answers `409 not_a_draft`, an imported one `409 conflict` (details code `imported`); a draft of a kind that is not available in this revision (`advance`, `credit_note`, `debit_note`) answers `422 unsupported_kind`.
+      x-conditional-scopes:
+        description: by the draft's kind (in this revision a kind that is not available is refused with `422 unsupported_kind` first)
+        kind:
+          advance:
+            - advances.create
+          credit_note:
+            - invoices.credit_note
+          debit_note:
+            - invoices.debit_note
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+          description: the draft's ETag / version; mismatch answers 409 version_conflict
+        - $ref: "#/components/parameters/idempotencyKeyOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceWrite"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      tags:
+        - invoices
+      summary: Delete a draft
+      operationId: invoiceDelete
+      x-scopes:
+        - invoices.draft.delete
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - not_a_draft
+        - conflict
+        - unsupported_kind
+        - settlement_incomplete
+        - legal_pending
+        - environment_reset
+        - idempotency_conflict
+        - idempotency_in_progress
+      description: Deletes a draft (never an issued or imported document). The draft's external references stay as tombstones (409 external_ref_exists on a later create with the same reference).
+      x-conditional-scopes:
+        description: by the draft's kind (in this revision a kind that is not available is refused with `422 unsupported_kind` first)
+        kind:
+          advance:
+            - advances.create
+          credit_note:
+            - invoices.credit_note
+          debit_note:
+            - invoices.debit_note
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKeyOptional"
+      responses:
+        "204":
+          description: Deleted
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/by-ref/{external_ref}:
+    get:
+      tags:
+        - invoices
+      operationId: invoiceByRef
+      x-scopes:
+        - invoices.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+        - gone
+      parameters:
+        - $ref: "#/components/parameters/externalRef"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/related:
+    get:
+      tags:
+        - invoices
+      summary: The document's family (parent, stornos, credit and debit notes, advances, finals, conversions)
+      operationId: invoiceRelated
+      x-scopes:
+        - invoices.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RelatedDocument"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/pdf:
+    get:
+      tags:
+        - invoices
+      summary: The PDF of an issued document (the stored render; rendered on first request when missing, from the verified snapshot only)
+      description: When the PDF file is missing, the server renders it on request from the verified, frozen revision of the issued document; when that revision cannot be verified the reply is `409 snapshot_unavailable` and nothing is rendered. Rendering never modifies the document, claims a number, creates a revision, recalculates from current data, changes payments, or triggers fiscalization or eRačun. Rendering counts against the `pdf_render` rate limit class. `lang` must be one of the document's frozen languages.
+      operationId: invoicePdf
+      x-scopes:
+        - documents.pdf.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - conflict
+        - snapshot_unavailable
+        - language_unsupported
+        - validation_failed
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - name: lang
+          in: query
+          schema:
+            type: string
+          description: one of the document's frozen languages (default the first)
+        - name: variant
+          in: query
+          schema:
+            type: string
+            enum:
+              - current
+              - delivered
+          description: delivered = the copy handed to the buyer before a late JIR, when one exists
+      responses:
+        "200":
+          description: OK
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/ubl:
+    get:
+      tags:
+        - invoices
+      summary: The UBL 2.1 / EN 16931 XML of an issued document
+      operationId: invoiceUbl
+      x-scopes:
+        - documents.ubl.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - conflict
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/xml:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/payments:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    get:
+      tags:
+        - payments
+      operationId: paymentsList
+      x-scopes:
+        - payments.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentList"
+        default:
+          $ref: "#/components/responses/Error"
+  /contacts/{id}/external-refs:
+    post:
+      tags:
+        - contacts
+      summary: Claim an external reference for an existing contact
+      operationId: contactClaimRef
+      x-scopes:
+        - external_refs.claim
+        - contacts.write
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+        - external_ref_exists
+        - external_ref_immutable
+        - legal_pending
+        - idempotency_conflict
+        - idempotency_in_progress
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/idempotencyKeyOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExternalRefClaim"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+        default:
+          $ref: "#/components/responses/Error"
+  /items/{id}/external-refs:
+    post:
+      tags:
+        - items
+      summary: Claim an external reference for an existing item
+      operationId: itemClaimRef
+      x-scopes:
+        - external_refs.claim
+        - items.write
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+        - external_ref_exists
+        - external_ref_immutable
+        - legal_pending
+        - idempotency_conflict
+        - idempotency_in_progress
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/idempotencyKeyOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExternalRefClaim"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/external-refs:
+    post:
+      tags:
+        - invoices
+      summary: Claim an external reference for an existing document (company-model keys; an integration-model key may claim only a document it owns)
+      operationId: invoiceClaimRef
+      x-scopes:
+        - external_refs.claim
+        - invoices.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+        - external_ref_exists
+        - external_ref_immutable
+        - legal_pending
+        - idempotency_conflict
+        - idempotency_in_progress
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/idempotencyKeyOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExternalRefClaim"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        default:
+          $ref: "#/components/responses/Error"
 components:
   securitySchemes:
     bearerKey:
       type: http
       scheme: bearer
       bearerFormat: inv_<env>_<company>.<secret>
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    externalRef:
+      name: external_ref
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/ExternalRef"
+    cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+      description: opaque, from the previous page's next_cursor
+    limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    idempotencyKeyOptional:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        $ref: "#/components/schemas/IdempotencyKey"
   responses:
     Error:
       description: "Error: the JSON error envelope with a stable `code` (see the error handling documentation)"
@@ -108,7 +1329,31 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    ContactCreated:
+      description: Created
+      headers:
+        Location:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Contact"
   schemas:
+    Decimal:
+      type: string
+      pattern: ^-?\d{1,15}(\.\d{1,4})?$
+      description: a decimal number as a string; money uses at most 2 places, quantities / rates / percentages at most 4
+    ExternalRef:
+      type: string
+      minLength: 1
+      maxLength: 128
+      pattern: ^[\x21-\x7E\u00A0-\uFFFF]+$
+    IdempotencyKey:
+      type: string
+      minLength: 1
+      maxLength: 128
+      pattern: ^[\x21-\x7E]+$
     Timestamp:
       type: string
       format: date-time
@@ -122,6 +1367,24 @@ components:
         - quote
         - credit_note
         - debit_note
+    DocumentTypeCode:
+      type:
+        - string
+        - "null"
+      enum:
+        - "380"
+        - "381"
+        - "383"
+        - "384"
+        - "386"
+        - null
+      description: UNTDID 1001 (null for quote / proforma)
+    PartyType:
+      type: string
+      enum:
+        - business
+        - public_body
+        - private
     PaymentMethod:
       type: string
       enum:
@@ -129,6 +1392,51 @@ components:
         - cash
         - card
         - other
+    PaymentRowMethod:
+      type: string
+      enum:
+        - cash
+        - bank
+        - card
+        - other
+    VatCategory:
+      type: string
+      enum:
+        - S
+        - AE
+        - E
+        - Z
+        - K
+        - G
+        - TM
+      description: TM only with the margin scheme feature
+    OperationState:
+      type: string
+      enum:
+        - accepted
+        - processing
+        - completed
+        - failed
+        - external_pending
+        - external_unknown
+        - attention_required
+        - cancelled
+      description: The state of an operation, computed live from the underlying records
+    OperationStepState:
+      type: string
+      enum:
+        - not_required
+        - external
+        - not_configured
+        - blocked
+        - pending
+        - processing
+        - unknown
+        - attention_required
+        - completed
+        - failed
+        - cancelled
+      description: The state of one step of an operation
     Error:
       type: object
       required:
@@ -516,6 +1824,1638 @@ components:
           type: integer
         page_size_max:
           type: integer
+    Company:
+      type: object
+      properties:
+        public_id:
+          type: string
+        name:
+          type: string
+        oib:
+          type: string
+        vat_number:
+          type:
+            - string
+            - "null"
+        vat_status:
+          type: string
+          enum:
+            - registered
+            - not_registered
+        address:
+          $ref: "#/components/schemas/AddressRead"
+        email:
+          type:
+            - string
+            - "null"
+        phone:
+          type:
+            - string
+            - "null"
+        website:
+          type:
+            - string
+            - "null"
+        base_currency:
+          type: string
+        premises_code:
+          type:
+            - string
+            - "null"
+        device_code:
+          type:
+            - string
+            - "null"
+        number_templates:
+          type: object
+          additionalProperties:
+            type: string
+        languages:
+          type: array
+          items:
+            type: string
+    BankAccount:
+      type: object
+      properties:
+        iban:
+          type: string
+        bic:
+          type:
+            - string
+            - "null"
+        name:
+          type:
+            - string
+            - "null"
+        currency:
+          type:
+            - string
+            - "null"
+        primary:
+          type: boolean
+    Address:
+      type: object
+      required:
+        - street
+        - city
+        - postal_code
+        - country
+      properties:
+        street:
+          type: string
+        city:
+          type: string
+        postal_code:
+          type: string
+        country:
+          type: string
+          pattern: ^[A-Z]{2}$
+          description: ISO 3166-1 alpha-2
+    AddressRead:
+      type: object
+      description: An address as stored. The application stores the country NAME the picker chose (in the language it was picked in); `country` is its ISO 3166-1 alpha-2 code, null when the stored text maps to none, and `country_name` the stored text.
+      required:
+        - street
+        - city
+        - postal_code
+        - country
+        - country_name
+      properties:
+        street:
+          type: string
+        city:
+          type: string
+        postal_code:
+          type: string
+        country:
+          type:
+            - string
+            - "null"
+          pattern: ^[A-Z0-9]{2}$
+        country_name:
+          type:
+            - string
+            - "null"
+    IntegrationRef:
+      type:
+        - object
+        - "null"
+      description: the integration that owns the resource (created or claimed it); null when none does. An integration-model key sees only its own.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ExternalRefs:
+      type: array
+      description: "the active external references on the resource: every integration's for a company-model key, the calling integration's own for an integration-model key"
+      items:
+        type: object
+        properties:
+          integration:
+            $ref: "#/components/schemas/Integration"
+          external_ref:
+            type: string
+    ExternalRefClaim:
+      type: object
+      required:
+        - external_ref
+      properties:
+        external_ref:
+          $ref: "#/components/schemas/ExternalRef"
+    ReferenceSet:
+      type: object
+      description: every set but `kpd` is answered whole (next_cursor null); `kpd` searches the catalogue release effective on `date` (at most 100 entries per page) and names it in release_id
+      required:
+        - set
+        - items
+        - next_cursor
+      properties:
+        set:
+          type: string
+        release_id:
+          type:
+            - string
+            - "null"
+          description: kpd only
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        next_cursor:
+          type:
+            - string
+            - "null"
+    ContactWrite:
+      type: object
+      required:
+        - name
+        - party_type
+        - address
+      properties:
+        external_ref:
+          $ref: "#/components/schemas/ExternalRef"
+        name:
+          type: string
+          maxLength: 200
+        party_type:
+          $ref: "#/components/schemas/PartyType"
+        address:
+          $ref: "#/components/schemas/Address"
+        registration_id:
+          type:
+            - string
+            - "null"
+          description: OIB for Croatian parties (MOD 11,10 validated), other registration ids otherwise
+        vat_number:
+          type:
+            - string
+            - "null"
+          description: EU VAT id with country prefix; foreign tax ids accepted (format classified, VIES on EU)
+        hr_establishment:
+          type: boolean
+          description: a foreign party with a Croatian establishment
+        email:
+          type:
+            - string
+            - "null"
+          format: email
+        phone:
+          type:
+            - string
+            - "null"
+        note:
+          type:
+            - string
+            - "null"
+        defaults:
+          type: object
+          properties:
+            currency:
+              type:
+                - string
+                - "null"
+            language:
+              type:
+                - string
+                - "null"
+            payment_days:
+              type:
+                - integer
+                - "null"
+            vat_rate:
+              type:
+                - string
+                - "null"
+            late_fee_rate:
+              type:
+                - string
+                - "null"
+            suppress_reminders:
+              type: boolean
+        credit_limit:
+          type:
+            - string
+            - "null"
+    Contact:
+      type: object
+      description: A contact as stored (the read shape; `ContactWrite` is the shape that create and update accept)
+      required:
+        - id
+        - name
+        - party_type
+        - address
+        - external_ref
+        - external_refs
+        - integration
+        - sample
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        party_type:
+          type:
+            - string
+            - "null"
+          enum:
+            - business
+            - public_body
+            - private
+            - null
+          description: null when not recorded
+        address:
+          $ref: "#/components/schemas/AddressRead"
+        registration_id:
+          type:
+            - string
+            - "null"
+        vat_number:
+          type:
+            - string
+            - "null"
+        hr_establishment:
+          type: boolean
+        email:
+          type:
+            - string
+            - "null"
+        phone:
+          type:
+            - string
+            - "null"
+        note:
+          type:
+            - string
+            - "null"
+        defaults:
+          type: object
+          properties:
+            currency:
+              type:
+                - string
+                - "null"
+            language:
+              type:
+                - string
+                - "null"
+            payment_days:
+              type:
+                - integer
+                - "null"
+            vat_rate:
+              type:
+                - string
+                - "null"
+            late_fee_rate:
+              type:
+                - string
+                - "null"
+            suppress_reminders:
+              type: boolean
+        credit_limit:
+          type:
+            - string
+            - "null"
+        external_ref:
+          type:
+            - string
+            - "null"
+          description: the calling integration's own reference
+        external_refs:
+          $ref: "#/components/schemas/ExternalRefs"
+        integration:
+          $ref: "#/components/schemas/IntegrationRef"
+        vies:
+          $ref: "#/components/schemas/ViesState"
+          description: The contact's stored VIES evidence
+        sample:
+          type: boolean
+          description: DEMO sample row
+        created_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        updated_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+    ContactList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Contact"
+        next_cursor:
+          type:
+            - string
+            - "null"
+    ViesState:
+      type: object
+      description: "the stored VIES evidence of the contact's VAT id (absent: no number, or a private person); `outcome` only on POST /contacts/{id}/vies"
+      properties:
+        state:
+          type: string
+          enum:
+            - absent
+            - pending
+            - valid
+            - invalid
+            - malformed
+            - unavailable
+            - stale
+        vat_id:
+          type:
+            - string
+            - "null"
+        checked_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        request_identifier:
+          type:
+            - string
+            - "null"
+        definite:
+          type: boolean
+        outcome:
+          type: string
+          enum:
+            - checked
+            - reused
+            - rate_limited
+            - not_eu
+            - malformed
+          description: "what the check did: asked VIES, reused an answer of the last minute, refused by the company's VIES throttle, not an EU number, malformed"
+    ItemWrite:
+      type: object
+      required:
+        - names
+        - rate
+      properties:
+        external_ref:
+          $ref: "#/components/schemas/ExternalRef"
+        sku:
+          type:
+            - string
+            - "null"
+          maxLength: 40
+        names:
+          type: object
+          additionalProperties:
+            type: string
+          minProperties: 1
+          description: per language, at least one; keys en / hr / hu / de / it
+        units:
+          type: object
+          additionalProperties:
+            type: string
+        rate:
+          $ref: "#/components/schemas/Decimal"
+        cost:
+          type:
+            - string
+            - "null"
+        category_id:
+          type:
+            - integer
+            - "null"
+        kpd_code:
+          type:
+            - string
+            - "null"
+          description: validated against the catalogue effective today
+        tracks_stock:
+          type: boolean
+        stock_threshold:
+          type:
+            - string
+            - "null"
+        opening_stock:
+          type:
+            - string
+            - "null"
+          description: accepted only while the item has no ledger history
+    Item:
+      type: object
+      description: An item as stored (the read shape; `ItemWrite` is the shape that create and update accept). A bundle's rate is its derived total, as the items page shows it.
+      required:
+        - id
+        - names
+        - rate
+        - external_ref
+        - external_refs
+        - integration
+        - sample
+      properties:
+        id:
+          type: integer
+        sku:
+          type:
+            - string
+            - "null"
+        names:
+          type: object
+          additionalProperties:
+            type: string
+        units:
+          type: object
+          additionalProperties:
+            type: string
+        rate:
+          $ref: "#/components/schemas/Decimal"
+        cost:
+          type:
+            - string
+            - "null"
+        category_id:
+          type:
+            - integer
+            - "null"
+        kpd_code:
+          type:
+            - string
+            - "null"
+        kpd:
+          type: object
+          properties:
+            code:
+              type:
+                - string
+                - "null"
+            display:
+              type:
+                - string
+                - "null"
+            status:
+              type: string
+              enum:
+                - ok
+                - missing
+                - invalid
+                - expiring
+                - renamed
+            review_status:
+              type: string
+        tracks_stock:
+          type: boolean
+        stock_threshold:
+          type:
+            - string
+            - "null"
+        stock_level:
+          type:
+            - string
+            - "null"
+          description: null when the item does not track stock
+        is_bundle:
+          type: boolean
+        version:
+          type: integer
+          description: the KPD optimistic-lock version
+        external_ref:
+          type:
+            - string
+            - "null"
+        external_refs:
+          $ref: "#/components/schemas/ExternalRefs"
+        integration:
+          $ref: "#/components/schemas/IntegrationRef"
+        sample:
+          type: boolean
+        created_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        updated_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+    ItemList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        next_cursor:
+          type:
+            - string
+            - "null"
+    Buyer:
+      type: object
+      description: Either `contact_id` (the contact's current data is snapshotted into the document) or an inline buyer; with both, inline fields override the snapshot for this document only.
+      properties:
+        contact_id:
+          type:
+            - integer
+            - "null"
+        name:
+          type: string
+        party_type:
+          $ref: "#/components/schemas/PartyType"
+        address:
+          $ref: "#/components/schemas/Address"
+        registration_id:
+          type:
+            - string
+            - "null"
+        vat_number:
+          type:
+            - string
+            - "null"
+        hr_establishment:
+          type: boolean
+        email:
+          type:
+            - string
+            - "null"
+          description: not stored on a draft in this release (the recipient is the contact's e-mail); a value is refused (validation_failed, not_available)
+    LineWrite:
+      type: object
+      description: description, quantity and unit_price are required unless the line names an item (item_id, item_external_ref — the calling integration's own reference — or item_sku; at most one), which fills description (the document's first language), units, unit price, SKU, category, cost and KPD exactly as the web form's pick; explicit fields override. An expanding bundle and a margin-scheme item are refused; quantity defaults to 1.
+      properties:
+        item_id:
+          type:
+            - integer
+            - "null"
+          description: fills description, unit, unit_price and KPD from the catalogue; explicit fields override
+        item_external_ref:
+          type:
+            - string
+            - "null"
+        item_sku:
+          type:
+            - string
+            - "null"
+        description:
+          type: string
+          maxLength: 1000
+        quantity:
+          $ref: "#/components/schemas/Decimal"
+        unit:
+          type:
+            - string
+            - "null"
+        unit_price:
+          $ref: "#/components/schemas/Decimal"
+        discount_percent:
+          type:
+            - string
+            - "null"
+        vat_rate:
+          type:
+            - string
+            - "null"
+          description: percent; default the document's
+        vat_category:
+          $ref: "#/components/schemas/VatCategory"
+        kpd_code:
+          type:
+            - string
+            - "null"
+        section:
+          type: boolean
+          description: a heading row without money
+        note:
+          type:
+            - string
+            - "null"
+    Line:
+      type: object
+      description: "a line as stored. A section heading (`section: true`) carries no quantity, price or money (nulls). `vat` / `gross` are per-line figures for information; the document's totals.vat_breakdown is the authoritative VAT (computed per rate, as the PDF and the e-invoice state it)."
+      required:
+        - section
+        - description
+      properties:
+        id:
+          type:
+            - integer
+            - "null"
+        section:
+          type: boolean
+        description:
+          type: string
+        quantity:
+          type:
+            - string
+            - "null"
+        unit:
+          type:
+            - string
+            - "null"
+          description: the unit label in the document's first language
+        units:
+          type: object
+          additionalProperties:
+            type: string
+        unit_price:
+          type:
+            - string
+            - "null"
+        discount_percent:
+          type:
+            - string
+            - "null"
+        discount_amount:
+          type:
+            - string
+            - "null"
+        vat_rate:
+          type:
+            - string
+            - "null"
+        vat_category:
+          type:
+            - string
+            - "null"
+        kpd_code:
+          type:
+            - string
+            - "null"
+        kpd:
+          type:
+            - object
+            - "null"
+          properties:
+            code:
+              type:
+                - string
+                - "null"
+            display:
+              type:
+                - string
+                - "null"
+        note:
+          type:
+            - string
+            - "null"
+        sku:
+          type:
+            - string
+            - "null"
+        net:
+          type:
+            - string
+            - "null"
+        vat:
+          type:
+            - string
+            - "null"
+        gross:
+          type:
+            - string
+            - "null"
+    BuyerRead:
+      type: object
+      description: the buyer as the document states it (snapshotted from the contact, or typed on the document)
+      properties:
+        contact_id:
+          type:
+            - integer
+            - "null"
+        name:
+          type: string
+        party_type:
+          type:
+            - string
+            - "null"
+          enum:
+            - business
+            - public_body
+            - private
+            - null
+        address:
+          $ref: "#/components/schemas/AddressRead"
+        registration_id:
+          type:
+            - string
+            - "null"
+        vat_number:
+          type:
+            - string
+            - "null"
+        hr_establishment:
+          type: boolean
+        email:
+          type:
+            - string
+            - "null"
+    InvoiceWrite:
+      type: object
+      required:
+        - kind
+        - buyer
+        - lines
+      properties:
+        kind:
+          $ref: "#/components/schemas/DocumentKind"
+        external_ref:
+          $ref: "#/components/schemas/ExternalRef"
+        buyer:
+          $ref: "#/components/schemas/Buyer"
+        currency:
+          type: string
+          default: EUR
+        date_issued:
+          type:
+            - string
+            - "null"
+          format: date
+          description: default today; a consumer invoice under direct fiscalization must be today or carry confirm_issue_now at issue
+        due_date:
+          type:
+            - string
+            - "null"
+          format: date
+        payment_term_days:
+          type:
+            - integer
+            - "null"
+        payment_method:
+          $ref: "#/components/schemas/PaymentMethod"
+        languages:
+          type: array
+          items:
+            type: string
+          description: PDF languages; default the company's
+        vat_rate:
+          type:
+            - string
+            - "null"
+          description: document default percent
+        vat_category:
+          $ref: "#/components/schemas/VatCategory"
+        business_process:
+          type:
+            - string
+            - "null"
+          description: BT-23 (P1…P12); defaults per kind
+        reference:
+          type:
+            - string
+            - "null"
+          description: "buyer reference (BT-10 / order) — not stored on a draft in this release: a non-empty value is refused (validation_failed, not_available)"
+        note:
+          type:
+            - string
+            - "null"
+          description: "not stored on a draft in this release: a non-empty value is refused (validation_failed, not_available)"
+        manual_exchange_rate:
+          type:
+            - string
+            - "null"
+        prepaid_received:
+          type:
+            - string
+            - "null"
+          description: čl. 159/4 amount already received outside an advance invoice (plain invoices only)
+        lines:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/LineWrite"
+        settle_advances:
+          type: array
+          description: "Advances to settle on this final invoice (planned before issue; the same as `POST /invoices/{id}/advances`). Not available in this revision: a non-empty list is refused (`validation_failed`, `not_available`)."
+          items:
+            type: object
+            required:
+              - advance_id
+            properties:
+              advance_id:
+                type: integer
+              amount:
+                type:
+                  - string
+                  - "null"
+        metadata:
+          type: object
+          propertyNames:
+            maxLength: 40
+          additionalProperties:
+            type: string
+            maxLength: 500
+          maxProperties: 20
+          description: "opaque client data (keys at most 40, values at most 500 characters) — not stored in this release: a non-empty object is refused (validation_failed, not_available); a later milestone adds its storage"
+    Invoice:
+      type: object
+      properties:
+        id:
+          type: integer
+        kind:
+          $ref: "#/components/schemas/DocumentKind"
+        type_code:
+          $ref: "#/components/schemas/DocumentTypeCode"
+        status:
+          type: string
+          enum:
+            - draft
+            - issued
+        number:
+          type:
+            - string
+            - "null"
+        external_ref:
+          type:
+            - string
+            - "null"
+        external_refs:
+          $ref: "#/components/schemas/ExternalRefs"
+        integration:
+          $ref: "#/components/schemas/IntegrationRef"
+        source:
+          type: string
+          description: internal (issued here) or the import source (adeo, ubl, legacy) — an imported document has no PDF or UBL through the API
+        buyer:
+          $ref: "#/components/schemas/BuyerRead"
+        seller_snapshot:
+          type:
+            - object
+            - "null"
+          description: the seller as frozen on the document at Issue; null on a draft
+          properties:
+            name:
+              type: string
+            address_lines:
+              type: array
+              items:
+                type: string
+            oib:
+              type:
+                - string
+                - "null"
+            vat_number:
+              type:
+                - string
+                - "null"
+            vat_status:
+              type: string
+            iban:
+              type:
+                - string
+                - "null"
+            bic:
+              type:
+                - string
+                - "null"
+            bank_name:
+              type:
+                - string
+                - "null"
+        currency:
+          type: string
+        date_issued:
+          type:
+            - string
+            - "null"
+          format: date
+        due_date:
+          type:
+            - string
+            - "null"
+          format: date
+        issued_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        payment_method:
+          $ref: "#/components/schemas/PaymentMethod"
+        business_process:
+          type:
+            - string
+            - "null"
+        languages:
+          type: array
+          items:
+            type: string
+        totals:
+          type: object
+          properties:
+            net:
+              $ref: "#/components/schemas/Decimal"
+            vat:
+              $ref: "#/components/schemas/Decimal"
+            gross:
+              $ref: "#/components/schemas/Decimal"
+            prepaid:
+              $ref: "#/components/schemas/Decimal"
+            due:
+              $ref: "#/components/schemas/Decimal"
+            vat_breakdown:
+              type: array
+              items:
+                type: object
+                properties:
+                  rate:
+                    type: string
+                  category:
+                    type: string
+                  net:
+                    type: string
+                  vat:
+                    type: string
+        fx:
+          type: object
+          description: the exchange-rate snapshot frozen at Issue; every field null when none was taken (a draft, or a document in the base currency issued without one)
+          properties:
+            base_currency:
+              type:
+                - string
+                - "null"
+            rate:
+              type:
+                - string
+                - "null"
+              description: 10 decimal places
+            source:
+              type:
+                - string
+                - "null"
+            rate_date:
+              type:
+                - string
+                - "null"
+            base_total:
+              type:
+                - string
+                - "null"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/Line"
+          description: include=lines (the default of GET /invoices/{id}); always in GET /invoices
+        payment:
+          anyOf:
+            - $ref: "#/components/schemas/PaymentRollup"
+            - type: "null"
+          x-scope: payments.read
+          description: "present only when the key holds payments.read (see the permissions documentation: field visibility); null on a draft"
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Payment"
+          x-scope: payments.read
+          description: include=payments
+        fiscalization:
+          $ref: "#/components/schemas/Fiscalization"
+          x-scope: fiscalization.read
+          description: include=fiscalization
+        eracun:
+          $ref: "#/components/schemas/Eracun"
+          x-scope: eracun.read
+          description: include=eracun
+        advances:
+          $ref: "#/components/schemas/SettlementPlan"
+          x-scope: advances.read
+          description: include=advances
+        related:
+          type: array
+          items:
+            $ref: "#/components/schemas/RelatedDocument"
+          x-scope: invoices.read
+          description: include=related; ownership-filtered for integration-model keys
+        operations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Operation"
+          description: include=operations; the calling integration's own operations only
+        parent_id:
+          type:
+            - integer
+            - "null"
+          description: the document this storno / credit / debit note targets
+        converted_to_id:
+          type:
+            - integer
+            - "null"
+        revision:
+          type: integer
+        version:
+          type: string
+          description: The document's version token (also the `ETag` of `GET /invoices/{id}`); send it as `If-Match` when replacing the draft.
+        hidden:
+          type: boolean
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+          description: Client data stored with the document; always `{}` in this revision, because storing it is not available yet
+        links:
+          type: object
+          properties:
+            pdf:
+              type: string
+              x-scope: documents.pdf.read
+            ubl:
+              type: string
+              x-scope: documents.ubl.read
+            self:
+              type: string
+          description: pdf / ubl links appear only with their scope
+        warnings:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+        sample:
+          type: boolean
+        created_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        updated_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+    InvoiceList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Invoice"
+        next_cursor:
+          type:
+            - string
+            - "null"
+    ValidationResult:
+      type: object
+      properties:
+        would_issue:
+          type:
+            - boolean
+            - "null"
+          description: "`null` while any check is `not_evaluated`; always `null` in this revision, because the full issue preflight is not available yet"
+        complete:
+          type: boolean
+          description: every issue-time check was evaluated
+        checks:
+          type: array
+          items:
+            type: object
+            properties:
+              check:
+                type: string
+              state:
+                type: string
+                enum:
+                  - passed
+                  - refused
+                  - not_evaluated
+              reason:
+                type: string
+        totals:
+          type: object
+          additionalProperties: true
+        refusals:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              field:
+                type: string
+              message:
+                type: string
+              details:
+                type:
+                  - array
+                  - "null"
+        warnings:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+        fiscalization:
+          type: object
+          properties:
+            obligation:
+              type: string
+            reason:
+              type:
+                - string
+                - "null"
+            execution:
+              type: string
+            would_fiscalize:
+              type:
+                - boolean
+                - "null"
+        delivery_route:
+          type: object
+          properties:
+            route:
+              type: string
+            reason:
+              type:
+                - string
+                - "null"
+    RelatedDocument:
+      type: object
+      required:
+        - id
+        - relation
+        - kind
+        - status
+        - gross
+        - currency
+      properties:
+        id:
+          type: integer
+        relation:
+          type: string
+          enum:
+            - parent
+            - storno
+            - credit_note
+            - debit_note
+            - advance
+            - final
+            - settlement_storno
+            - converted_from
+            - converted_to
+        kind:
+          $ref: "#/components/schemas/DocumentKind"
+        type_code:
+          $ref: "#/components/schemas/DocumentTypeCode"
+        number:
+          type:
+            - string
+            - "null"
+        status:
+          type: string
+        gross:
+          $ref: "#/components/schemas/Decimal"
+        currency:
+          type: string
+    Payment:
+      type: object
+      description: A recorded payment (the read shape; recording payments through the API is planned). CN / ADV rows are written by the application (a credit note's settlement, an advance settled on a final invoice); PRE marks an advance received without an advance invoice.
+      required:
+        - id
+        - amount
+        - currency
+        - paid_on
+        - method
+        - system_kind
+      properties:
+        id:
+          type: integer
+        amount:
+          $ref: "#/components/schemas/Decimal"
+        currency:
+          type: string
+        paid_on:
+          type:
+            - string
+            - "null"
+          format: date
+        method:
+          $ref: "#/components/schemas/PaymentRowMethod"
+        reference:
+          type:
+            - string
+            - "null"
+        note:
+          type:
+            - string
+            - "null"
+        system_kind:
+          type:
+            - string
+            - "null"
+          enum:
+            - CN
+            - ADV
+            - PRE
+            - null
+        credit_note_number:
+          type:
+            - string
+            - "null"
+        external_ref:
+          type:
+            - string
+            - "null"
+        integration:
+          $ref: "#/components/schemas/IntegrationRef"
+        created_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+    PaymentList:
+      type: object
+      required:
+        - items
+        - rollup
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Payment"
+        rollup:
+          anyOf:
+            - $ref: "#/components/schemas/PaymentRollup"
+            - type: "null"
+          description: null on a draft
+    PaymentRollup:
+      type: object
+      properties:
+        amount_paid:
+          $ref: "#/components/schemas/Decimal"
+        outstanding:
+          $ref: "#/components/schemas/Decimal"
+        overpaid:
+          type:
+            - string
+            - "null"
+        paid_status:
+          type: string
+          enum:
+            - paid
+            - partial
+            - unpaid
+            - overdue
+            - credit
+            - converted
+            - accepted
+            - declined
+            - expired
+            - sent
+            - open
+        currency:
+          type: string
+    Fiscalization:
+      type: object
+      description: The fiscalization record of the document (without the XML messages)
+      properties:
+        obligation:
+          type: string
+          enum:
+            - REQUIRED
+            - NOT_REQUIRED
+            - REVIEW
+        reason:
+          type:
+            - string
+            - "null"
+        execution:
+          type: string
+          enum:
+            - none
+            - external
+            - direct
+            - simulated
+        environment:
+          type:
+            - string
+            - "null"
+          enum:
+            - PROD
+            - TEST
+            - DEMO
+            - null
+        status:
+          type: string
+          enum:
+            - prepared
+            - pending
+            - confirmed
+            - action_required
+            - technically_expired
+            - not_required
+            - review
+            - not_configured
+            - external_unverified
+            - external_recorded
+        zki:
+          type:
+            - string
+            - "null"
+        jir:
+          type:
+            - string
+            - "null"
+        jir_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        qr_url:
+          type:
+            - string
+            - "null"
+        operator_code:
+          type:
+            - string
+            - "null"
+        payment_means:
+          type:
+            - string
+            - "null"
+          enum:
+            - G
+            - K
+            - T
+            - O
+            - null
+        attempts:
+          type: integer
+        next_attempt_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        legal_deadline_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        deadline_state:
+          type:
+            - string
+            - "null"
+          enum:
+            - ok
+            - approaching
+            - missed
+            - null
+        last_code:
+          type:
+            - string
+            - "null"
+        simulated:
+          type: boolean
+    Eracun:
+      type: object
+      description: "The eRačun state of the document: delivery route, recipient availability, delivery job and submission"
+      properties:
+        route:
+          type: string
+          enum:
+            - FINA_EINVOICE
+            - FINA_EIZVJESTAVANJE
+            - CLASSIC_FISCALIZATION
+            - NON_DOMESTIC
+            - NO_ERACUN
+            - MANUAL_REVIEW
+        route_reason:
+          type:
+            - string
+            - "null"
+        recipient:
+          type: object
+          properties:
+            state:
+              type: string
+              enum:
+                - UNKNOWN
+                - AVAILABLE
+                - NOT_AVAILABLE
+                - ERROR
+                - STALE
+            checked_at:
+              type:
+                - string
+                - "null"
+        job:
+          type:
+            - object
+            - "null"
+          properties:
+            id:
+              type: integer
+            state:
+              type: string
+              enum:
+                - queued
+                - running
+                - done
+                - permanent_failure
+                - cancelled
+            phase:
+              type: string
+            attempts:
+              type: integer
+            next_at:
+              type:
+                - string
+                - "null"
+            category:
+              type:
+                - string
+                - "null"
+            code:
+              type:
+                - string
+                - "null"
+        submission:
+          type:
+            - object
+            - "null"
+          properties:
+            state:
+              type: string
+              enum:
+                - in_flight
+                - accepted
+                - rejected
+                - unknown
+                - absent
+            operation:
+              type: string
+              enum:
+                - send
+                - report
+            message_id:
+              type:
+                - string
+                - "null"
+            at:
+              type:
+                - string
+                - "null"
+        blocked_code:
+          type:
+            - string
+            - "null"
+        simulated:
+          type: boolean
+    SettlementPlan:
+      type: object
+      properties:
+        final_id:
+          type: integer
+        room:
+          $ref: "#/components/schemas/Decimal"
+        prepaid_received:
+          $ref: "#/components/schemas/Decimal"
+        settlements:
+          type: array
+          items:
+            type: object
+            properties:
+              advance_id:
+                type: integer
+              advance_number:
+                type: string
+              amount:
+                $ref: "#/components/schemas/Decimal"
+              state:
+                type: string
+                enum:
+                  - planned
+                  - storno_draft
+                  - storno_issued
+                  - settled
+              storno_id:
+                type:
+                  - integer
+                  - "null"
+              storno_number:
+                type:
+                  - string
+                  - "null"
+    Operation:
+      type: object
+      description: An asynchronous operation of the calling integration and the state of each of its steps (see the asynchronous operations documentation)
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum:
+            - invoice.issue
+            - invoice.storno
+            - invoice.credit_note
+            - invoice.debit_note
+            - fiscalization.retry
+            - eracun.send
+            - eracun.retry
+            - advances.settle
+        state:
+          $ref: "#/components/schemas/OperationState"
+        resource:
+          type: object
+          properties:
+            type:
+              type: string
+            id:
+              type: integer
+            number:
+              type:
+                - string
+                - "null"
+        steps:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+                enum:
+                  - issue
+                  - settlement
+                  - fiscalization
+                  - eracun
+              state:
+                $ref: "#/components/schemas/OperationStepState"
+              code:
+                type:
+                  - string
+                  - "null"
+                description: the underlying fiscalization or eRačun record's own status code, unchanged
+              reason:
+                type:
+                  - string
+                  - "null"
+              attempts:
+                type: integer
+              next_attempt_at:
+                type:
+                  - string
+                  - "null"
+                format: date-time
+              legal_deadline_at:
+                type:
+                  - string
+                  - "null"
+                format: date-time
+              last_code:
+                type:
+                  - string
+                  - "null"
+              at:
+                type:
+                  - string
+                  - "null"
+                format: date-time
+        attention:
+          type:
+            - object
+            - "null"
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            action:
+              type: string
+        poll_after_seconds:
+          type:
+            - integer
+            - "null"
+        request_id:
+          type: string
+        simulated:
+          type: boolean
+        revoked_during_operation:
+          type: boolean
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
 externalDocs:
   description: EasyInvoice API developer documentation (CC BY 4.0)
   url: https://github.com/SRTwILeK/invoice-api

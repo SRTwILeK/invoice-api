@@ -1,8 +1,11 @@
 # Invoice workflows
 
-> **Status: planned.** None of the operations on this page is implemented yet. They are designed in the contract
-> and appear in the [preview specification](../../openapi/openapi-preview.yaml); their details may change before
-> they are implemented. Check [`GET /capabilities`](../capabilities.md) for what your server offers today.
+> **Status:** drafts are **implemented** in the current contract revision (release candidate): create
+> (`invoice`, `quote`, `proforma`), validate, replace with `If-Match`, delete, and reading documents of every kind.
+> **Planned**: issuing (`POST /invoices/{id}/issue`, `POST /invoices/issue`), storno, credit and debit notes, the
+> kinds `advance`, `credit_note` and `debit_note`, and payments; they appear in the
+> [preview specification](../../openapi/openapi-preview.yaml) and may change before they are implemented. Check
+> [`GET /capabilities`](../capabilities.md) for what your server offers today.
 
 ## Document kinds
 
@@ -27,10 +30,13 @@ draft ──(validate)──> draft ──issue──> issued ──> payments, 
 
 1. **Create a draft**: `POST /invoices` with the kind, the buyer and the lines. Use an
    [external reference](../external-references.md) so a repeat never creates a second draft.
-2. **Check it** (optional): `POST /invoices/validate` runs every issue-time check on a document body without creating
-   anything and lists refusals and warnings, and what fiscalization and eRačun the issue would trigger.
-3. **Change or delete** the draft: `PUT /invoices/{id}` (with `If-Match` against concurrent edits),
-   `DELETE /invoices/{id}`.
+2. **Check it** (optional): `POST /invoices/validate` runs the issue-time checks on a document body without
+   creating anything and lists refusals and warnings. In this revision it evaluates only part of the checks:
+   `checks[]` marks each as `passed`, `refused` or `not_evaluated`, `complete` says whether all were evaluated, and
+   `would_issue` is always `null`.
+3. **Change or delete** the draft: `PUT /invoices/{id}` replaces the whole draft and **requires** `If-Match` with
+   the draft's `version` (the `ETag` of `GET /invoices/{id}`): without it `400 validation_failed`, with a stale one
+   `409 version_conflict`. `DELETE /invoices/{id}` deletes a draft; its external reference stays reserved.
 4. **Issue**: `POST /invoices/{id}/issue` with an `Idempotency-Key`. The number is final when `201` is returned. The
    reply contains the issued document and an [operation](../operations.md) for the external steps.
 
