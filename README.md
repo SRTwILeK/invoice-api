@@ -8,7 +8,7 @@ Official, free and open-source developer resources for the **EasyInvoice public 
 - **API Test Runner**: an automated test runner for EasyInvoice API integrations, usable from the command line and from the Explorer.
 
 > **Status: early development.** The documentation, the OpenAPI specifications, the examples, the shared API Core
-> and the API Explorer (in review) are here; the Test Runner is not usable yet. The EasyInvoice API contract
+> and the API Explorer are here; the Test Runner is not usable yet. The EasyInvoice API contract
 > implements reads, master data writes and drafts; issuing and the other operations are planned
 > ([API status](docs/api-status.md)).
 
@@ -70,7 +70,7 @@ scripts/          contract export, verification, content and link checks, refere
 tests/            tests and synthetic fixtures
 tasks/            milestone task documents
 packages/core/    Shared API Core (connections, requests, validation, DEMO/PROD policy)
-packages/explorer/ API Explorer: local browser GUI (in review)
+packages/explorer/ API Explorer: local browser GUI
 ```
 
 The Test Runner arrives with its milestone; see [docs/architecture.md](docs/architecture.md).

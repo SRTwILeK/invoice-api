@@ -135,3 +135,10 @@ stops the export until it is classified in `scripts/contract/publication.config.
 - no absolute local paths, no internal host names
 - no internal identifiers listed under "Never published"
 - examples use reserved example domains (`example.com`, `example.invalid`) and synthetic identifiers
+
+The internal-reference rules apply to tooling as well: scripts, tests, test fixtures and the contract rewrite
+configuration (`scripts/contract/public-text.json`). Fixtures that must contain internal-looking text on purpose
+use fictional identifiers, and each intentional occurrence is listed in `scripts/lib/content-allowlist.json` as an
+exact text for one pattern in one file, with a reason. Any other match in the same file is still reported, an
+entry that no longer matches fails the check, and credentials and absolute paths can never be allow-listed. Tests
+of the scanner assemble their fictional identifiers at run time, so they need no exceptions.

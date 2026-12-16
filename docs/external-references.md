@@ -1,7 +1,7 @@
 # External references
 
-> **Status: implemented** for contacts, items and documents (drafts) in the current contract revision (release
-> candidate): create-or-return, lookups, claims and the rules below. **Planned**: references on payments, and
+> **Status: implemented** for contacts, items and documents (drafts) in the current contract revision
+> (released): create-or-return, lookups, claims and the rules below. **Planned**: references on payments, and
 > create-and-issue.
 
 Your system has its own identifiers: a booking, an order, a ticket. An **external reference** (`external_ref`)

@@ -2,7 +2,7 @@
 
 > **Status:** the error envelope, `X-Request-Id`, the authentication, environment, switch, rate limit and routing
 > errors, and the codes of the reads and of the master data and draft writes of the current contract revision
-> (release candidate) are **implemented**. Codes that belong to planned operations (issuing, reversals, payments,
+> (released) are **implemented**. Codes that belong to planned operations (issuing, reversals, payments,
 > advances, fiscalization, eRačun) are **planned** with those operations.
 
 ## The error envelope
@@ -74,6 +74,7 @@ Never retry a write without an `Idempotency-Key`: the first attempt may have suc
 | 409 | `conflict` | a state conflict; a more specific code is used where one exists (for example `details` code `imported` for an imported document) | no |
 | 409 | `idempotency_conflict` | the `Idempotency-Key` was already used for a different request | no |
 | 409 | `idempotency_in_progress` | the same request is still running | yes, after `Retry-After` |
+| 4xx / 410 | `idempotent_reply_unavailable` | a repeat of a request that completed more than 90 days ago, whose reply cannot be rebuilt (an earlier refusal keeps its original 4xx status; a reply that is not a resource, such as a VIES check, gives `410`); `details` carry `original_status`, `original_request_id` and `operation`; headers `Idempotent-Replayed: true`, `Idempotent-Reply: unavailable`. The operation was **not** run again | no |
 | 409 | `external_ref_exists` | the external reference is already taken (or was used by a deleted draft) | no |
 | 409 | `external_ref_conflict` | the reference names a document with a different business intent; `details` lists the differences | no |
 | 409 | `external_ref_immutable` | an attempt to change an external reference | no |

@@ -12,11 +12,27 @@ Changes of the EasyInvoice API itself are recorded in the [API changelog](docs/a
 - Contract export updated to the current backend source (still revision `2026-12-16`; new source checksum): the
   release specification grows from 2 to 31 operations (reads; contact and item writes; invoice, quote and pro forma
   drafts with a required `If-Match` on replace; external reference claims; optional `Idempotency-Key` on these
-  writes). The release status is **candidate** until the owner accepts the new operations. 18 new or changed
+  writes). The owner accepted it; the release status is **released**. Every idempotent write lists
+  `idempotent_reply_unavailable`. 18 new or changed
   source texts got reviewed public rewrites (`scripts/contract/public-text.json`), including texts that named
   internal constants. Documentation updated to match: API status, API changelog, errors, idempotency, external
   references, pagination, permissions, DEMO and PROD, invoice workflows, endpoint reference. Explorer tests now
   follow the manifest instead of a fixed operation list.
+
+### Added (review changes of API-DEV-M03)
+
+- Explorer: request body form generated from the operation's published JSON schema (one renderer for every
+  operation): Form, Raw JSON and Schema views of one body; omitted, empty, `null` and explicit values kept apart;
+  nested objects, lists of objects and dictionaries; conditional rules from descriptions shown, not invented;
+  fields documented as not available kept apart; Core validation findings and server `validation_failed` details
+  next to the fields; explicit synthetic sample generation. The builder opens on the Body tab when a body is
+  required, otherwise on Parameters.
+
+### Changed (review changes of API-DEV-M03)
+
+- Public content scan: scripts, tests, fixtures and the contract rewrite configuration are now checked for internal
+  references; intentional fixture text is allowed only by exact entries in `scripts/lib/content-allowlist.json`.
+- Explorer: a required JSON body starts as `{}` instead of a generated example.
 
 ### Fixed
 
@@ -26,7 +42,7 @@ Changes of the EasyInvoice API itself are recorded in the [API changelog](docs/a
 
 ### Added
 
-- API-DEV-M03 (in review): API Explorer V1 in `packages/explorer`, started with `npm start`: loopback-only local
+- API-DEV-M03 (accepted 2026-12-16): API Explorer V1 in `packages/explorer`, started with `npm start`: loopback-only local
   server with `Host`/`Origin` checks, a per-start session token and a strict Content-Security-Policy; connections
   (several, DEMO default, saved without keys; keys in memory, or in the OS credential store when remembered);
   Overview after an explicit connection test; three-panel Explorer (endpoint navigation from the release or preview specification, Request Builder, Response

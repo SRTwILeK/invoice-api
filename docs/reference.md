@@ -9,7 +9,7 @@ designed but not implemented, appear only in the [preview specification](../open
 change before they are implemented. Whether an operation is usable on a particular server, for your key, is
 answered by that server's [`GET /capabilities`](capabilities.md).
 
-Release status of the release specification: **release candidate**.
+Release status of the release specification: **released**.
 
 ## identity
 

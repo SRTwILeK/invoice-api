@@ -1,6 +1,8 @@
-// Request Builder: method, URL, path and query parameters, headers, JSON or raw body and Idempotency-Key, built
-// from the operation's schema; a live prepared-request preview with contract validation (prepared by the Core);
-// negative testing mode; Send / Cancel / Reset / Generate code; the PROD write confirmation.
+// Request Builder: method, URL, path and query parameters, headers, the body (a form generated from the operation's
+// schema, raw JSON, or the schema itself) and Idempotency-Key; a live prepared-request preview with contract
+// validation (prepared by the Core), with its findings shown next to the form's fields; negative testing mode;
+// Send / Cancel / Reset / Generate code; the PROD write confirmation. The body text is the only representation of
+// the body: the form reads and writes it, and it is what the Core prepares and sends.
 
 import type { BuilderInput, CodeSamples, ConnectionView, ExecuteResponse, HistoryEntry, KeyValueRow, OperationView, ParameterView, PrepareResponse, SpecificationType } from "../../server/types.ts";
 import type { PreparedRequest } from "@easyinvoice/api-core";
@@ -14,6 +16,8 @@ import { store, type BuilderState } from "../lib/store.ts";
 import { button, dialog, envBadge, iconButton, methodBadge, pill, toast } from "../lib/ui.ts";
 import { apiBase, newIdempotencyKey, previewUrl } from "../lib/url.ts";
 import { validationBlock, type InspectorContent } from "./inspector.ts";
+import { bodyIssues, classify, clearRelated, jsonTextRisks, sampleFor, serverIssues, type FieldModel } from "../lib/schema-form/model.ts";
+import { renderForm, type FormHandle } from "../lib/schema-form/render.ts";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
@@ -41,9 +45,11 @@ export function builderFromOperation(op: OperationView, spec: SpecificationType)
     pathParams,
     query,
     headers,
+    // No business data is filled in: a required JSON body starts as an empty object, an optional one as no body.
+    // "Generate sample" fills synthetic values on request.
     body: rb
       ? jsonType
-        ? { type: "json", text: JSON.stringify(rb.example ?? {}, null, 2), contentType: jsonType }
+        ? { type: "json", text: rb.required ? "{}" : "", contentType: jsonType }
         : { type: "raw", text: "", contentType: rb.contentTypes[0] ?? "application/octet-stream" }
       : { type: "none", text: "", contentType: "application/json" },
     idempotencyKey: op.idempotencyKey === "required" ? newIdempotencyKey() : "",
@@ -104,6 +110,28 @@ function valueControl(p: ParameterView | undefined, value: string, onInput: (v: 
   return h("input", { type: "text", value, spellcheck: "false", placeholder: exampleText(p?.example) || (p ? schemaHint(p.schema) : "value"), "data-testid": testid, oninput: (e: Event) => onInput((e.target as HTMLInputElement).value) });
 }
 
+type BuilderTab = "params" | "headers" | "body" | "preview";
+type BodyMode = "form" | "raw" | "schema";
+
+/** The form model of an operation's JSON body, or undefined when it has none the form can render. */
+export function bodyModel(op: OperationView | undefined): FieldModel | undefined {
+  const rb = op?.requestBody;
+  if (!rb || !rb.contentTypes.some((t) => /json/i.test(t)) || rb.schema === undefined) return undefined;
+  const m = classify(rb.schema);
+  return m.kind === "unsupported" && m.reason === "no schema" ? undefined : m;
+}
+
+/**
+ * The tab an operation opens on, decided by its definition (not its method): the body when the body is required;
+ * otherwise the parameters when a path or query parameter is required; otherwise an optional body; else parameters.
+ */
+export function initialTab(op: OperationView | undefined): BuilderTab {
+  if (!op) return "params";
+  if (op.requestBody?.required) return "body";
+  if (op.parameters.some((p) => p.required && (p.in === "path" || p.in === "query"))) return "params";
+  return op.requestBody ? "body" : "params";
+}
+
 export interface BuilderHandle {
   readonly element: HTMLElement;
   load(state: BuilderState): void;
@@ -114,7 +142,16 @@ export interface BuilderHandle {
 
 export function createBuilder(onResult: (c: InspectorContent) => void): BuilderHandle {
   let s: BuilderState = store.builder ?? freeBuilder(store.active, store.specType);
-  let tab: "params" | "headers" | "body" | "preview" = "params";
+  let tab: BuilderTab = initialTab(s.operation);
+  let bodyMode: BodyMode = bodyModel(s.operation) ? "form" : "raw";
+  /** Form fields the developer has edited: their validation findings are shown at once, the others after a send. */
+  let touched = new Set<string>();
+  let showAllErrors = false;
+  /** The server's validation_failed details of the last response, by field, until the field is edited. */
+  let serverErrors = new Map<string, string[]>();
+  let form: FormHandle | undefined;
+  /** The developer chose to edit a body in the form although its text has duplicate keys or imprecise numbers. */
+  let formOverride = false;
   let preview: PrepareResponse | { error: { code: string; message: string } } | undefined;
   let sending: { execId: string } | undefined;
   let previewSeq = 0;
@@ -167,9 +204,32 @@ export function createBuilder(onResult: (c: InspectorContent) => void): BuilderH
     }
     if (seq === previewSeq) {
       renderStatus();
+      renderTabs();
+      refreshFormErrors();
       if (tab === "preview") renderPanel();
     }
   };
+
+  /** The Core's findings for the body (edited fields, or all after a send attempt) and the server's, by field. */
+  function fieldErrors(): Map<string, string[]> {
+    const out = new Map<string, string[]>();
+    if (preview && !("error" in preview) && preview.prepared.validation.status === "invalid" && !s.negative) {
+      for (const [k, list] of bodyIssues(preview.prepared.validation.issues)) {
+        if (showAllErrors || touched.has(k) || [...touched].some((t) => t !== "" && (k.startsWith(`${t}.`) || k.startsWith(`${t}[`)))) out.set(k, [...list]);
+      }
+    }
+    for (const [k, list] of serverErrors) out.set(k, [...(out.get(k) ?? []), ...list.map((m) => `Server: ${m}`)]);
+    return out;
+  }
+
+  function refreshFormErrors(): void {
+    form?.setErrors(fieldErrors());
+  }
+
+  function bodyIssueCount(): number {
+    if (!preview || "error" in preview || preview.prepared.validation.status !== "invalid") return 0;
+    return preview.prepared.validation.issues.filter((i) => i.path === "body" || i.path.startsWith("body.") || i.path.startsWith("body[")).length;
+  }
   const schedulePreview = debounce(() => void runPreview(), 250);
 
   // --- rendering --------------------------------------------------------------------------------------------
@@ -283,10 +343,15 @@ export function createBuilder(onResult: (c: InspectorContent) => void): BuilderH
   function renderTabs(): void {
     const qCount = s.query.filter((r) => r.enabled).length + Object.values(s.pathParams).filter((v) => v !== "").length;
     const hCount = s.headers.filter((r) => r.enabled).length + (s.idempotencyKey ? 1 : 0);
-    const tabs: Array<[typeof tab, string, HTMLElement | null]> = [
-      ["params", "Parameters", tabCount(qCount)],
-      ["headers", "Headers", tabCount(hCount)],
-      ["body", "Body", s.body.type !== "none" ? h("span", { class: "dot" }) : null],
+    // Incomplete information is marked on the tab that needs it.
+    const missingParams = s.customUrl === undefined && (Object.values(s.pathParams).some((v) => v.trim() === "") || s.query.some((r) => r.value === "" && s.operation?.parameters.some((p) => p.in === "query" && p.required && p.name === r.name)));
+    const missingHeaders = s.headers.some((r) => (!r.enabled || r.value === "") && s.operation?.parameters.some((p) => p.in === "header" && p.required && p.name === r.name));
+    const bodyCount = s.negative ? 0 : bodyIssueCount();
+    const warn = (title: string) => h("span", { class: "count warn", title }, "!");
+    const tabs: Array<[BuilderTab, string, HTMLElement | null]> = [
+      ["params", "Parameters", missingParams ? warn("Required parameters are missing") : tabCount(qCount)],
+      ["headers", "Headers", missingHeaders ? warn("A required header is missing") : tabCount(hCount)],
+      ["body", "Body", bodyCount > 0 ? h("span", { class: "count warn", title: "Contract findings in the body", "data-testid": "body-issue-count" }, String(bodyCount)) : s.body.type !== "none" ? h("span", { class: "dot" }) : null],
       ["preview", "Prepared request", null],
     ];
     replace(tabBar, tabs.map(([id, label, extra]) => h("button", { type: "button", role: "tab", class: tab === id ? "active" : "", "aria-selected": String(tab === id), "data-testid": `btab-${id}`, onclick: () => { tab = id; renderTabs(); renderPanel(); } }, label, extra)));
@@ -368,62 +433,161 @@ export function createBuilder(onResult: (c: InspectorContent) => void): BuilderH
         );
         break;
       }
-      case "body": {
-        const err = h("p", { class: "json-error", role: "alert", hidden: true });
-        const ta = h("textarea", { class: "body-editor mono", spellcheck: "false", "data-testid": "body", rows: 14, "aria-label": "Request body" }, s.body.text);
-        const check = () => {
-          if (s.body.type !== "json" || s.body.text.trim() === "") return void (err.hidden = true);
-          try {
-            JSON.parse(s.body.text);
-            err.hidden = true;
-          } catch (e) {
-            err.textContent = `Invalid JSON: ${(e as Error).message}${s.negative ? " (negative mode: it will be sent as is)" : ""}`;
-            err.hidden = false;
-          }
-        };
-        ta.addEventListener("input", () => {
-          s = { ...s, body: { ...s.body, text: ta.value } };
-          update({ body: s.body });
-          check();
-        });
-        ta.addEventListener("keydown", (e) => {
-          if (e.key === "Tab") {
-            e.preventDefault();
-            ta.setRangeText("  ", ta.selectionStart, ta.selectionEnd, "end");
-            ta.dispatchEvent(new Event("input"));
-          }
-        });
-        const type = h(
-          "select",
-          { "data-testid": "body-type", onchange: (e: Event) => { update({ body: { ...s.body, type: (e.target as HTMLSelectElement).value as "none" } }); renderPanel(); } },
-          ([["none", "No body"], ["json", "JSON"], ["raw", "Raw"]] as const).map(([v, l]) => h("option", { value: v, selected: s.body.type === v }, l)),
-        );
-        const rb = op?.requestBody;
-        replace(
-          panel,
-          h(
-            "div",
-            { class: "body-tools" },
-            type,
-            op && rb ? helpButton("Request body", () => bodyHelp(op) as NonNullable<ReturnType<typeof bodyHelp>>, "help-body") : null,
-            s.body.type === "raw" ? h("input", { type: "text", class: "mono ct-input", value: s.body.contentType, placeholder: "content type", "aria-label": "Content type", oninput: (e: Event) => update({ body: { ...s.body, contentType: (e.target as HTMLInputElement).value } }) }) : null,
-            h("span", { class: "spacer" }),
-            s.body.type === "json" ? button("Format", { small: true, kind: "ghost", testid: "body-format", onClick: () => { try { update({ body: { ...s.body, text: JSON.stringify(JSON.parse(s.body.text), null, 2) } }); renderPanel(); } catch { toast("The body is not valid JSON.", "danger"); } } }) : null,
-            rb?.example !== undefined ? button("Required fields", { small: true, kind: "ghost", title: "Example with the required fields", onClick: () => { update({ body: { type: "json", contentType: "application/json", text: JSON.stringify(rb.example, null, 2) } }); renderPanel(); } }) : null,
-            rb?.fullExample !== undefined ? button("All fields", { small: true, kind: "ghost", title: "Example with every documented field", onClick: () => { update({ body: { type: "json", contentType: "application/json", text: JSON.stringify(rb.fullExample, null, 2) } }); renderPanel(); } }) : null,
-          ),
-          s.body.type === "none" ? h("p", { class: "muted" }, rb ? `This operation takes a ${rb.required ? "required " : ""}body (${rb.contentTypes.join(", ")}).` : "This request has no body.") : ta,
-          err,
-          rb?.schema !== undefined ? fieldsView(rb.schema) : null,
-          rb?.schema !== undefined ? h("details", { class: "schema-view" }, h("summary", null, "Body schema (JSON)"), jsonView(rb.schema)) : null,
-        );
-        check();
+      case "body":
+        renderBody();
         break;
-      }
       case "preview":
         renderPreview();
         break;
     }
+  }
+
+  // --- body: form, raw JSON, schema ---------------------------------------------------------------------------
+  function setBodyText(text: string, rerender: boolean): void {
+    s = { ...s, body: { type: "json", text, contentType: s.body.type === "json" ? s.body.contentType : (s.operation?.requestBody?.contentTypes.find((t) => /json/i.test(t)) ?? "application/json") } };
+    update({ body: s.body });
+    if (rerender) renderPanel();
+  }
+
+  async function generateSample(): Promise<void> {
+    const rb = s.operation?.requestBody;
+    if (!rb) return;
+    const sample = sampleFor(rb.schema);
+    if (sample === undefined) return void toast("The schema gives no basis for a sample; use Raw JSON.", "danger");
+    const current = s.body.text.trim();
+    if (current !== "" && current !== "{}") {
+      const ok = await dialog<boolean>({ title: "Replace the body with a sample?", icon: "info", body: [h("p", null, "The current body is replaced by synthetic values generated from the schema. Nothing is sent.")], actions: [{ label: "Cancel", value: false }, { label: "Replace", value: true, kind: "primary", testid: "sample-confirm" }] });
+      if (!ok) return;
+    }
+    touched = new Set();
+    showAllErrors = false;
+    serverErrors = new Map();
+    formOverride = false;
+    setBodyText(JSON.stringify(sample, null, 2), true);
+    toast("Sample generated from the schema. Synthetic values: review them before sending.", "success");
+  }
+
+  function bodyTools(op: OperationView | undefined, model: FieldModel | undefined): HTMLElement {
+    const rb = op?.requestBody;
+    const modes: Array<[BodyMode, string]> = [["form", "Form"], ["raw", "Raw JSON"], ["schema", "Schema"]];
+    return h(
+      "div",
+      { class: "body-tools" },
+      h(
+        "div",
+        { class: "segmented", role: "tablist", "aria-label": "Body view" },
+        modes.map(([m, l]) => h("button", { type: "button", class: bodyMode === m ? "active" : "", disabled: (m === "form" && !model) || (m === "schema" && rb?.schema === undefined), title: m === "form" && !model ? "This request has no JSON body schema to build a form from" : undefined, "data-testid": `body-mode-${m}`, onclick: () => { bodyMode = m; renderPanel(); } }, l)),
+      ),
+      op && rb ? helpButton("Request body", () => bodyHelp(op) as NonNullable<ReturnType<typeof bodyHelp>>, "help-body") : null,
+      h("span", { class: "spacer" }),
+      rb?.schema !== undefined ? button("Generate sample", { small: true, kind: "ghost", icon: "flask", testid: "body-sample", title: "Fill the body with synthetic values from the schema (nothing is sent)", onClick: () => void generateSample() }) : null,
+    );
+  }
+
+  function renderBody(): void {
+    const op = s.operation;
+    const rb = op?.requestBody;
+    const model = bodyModel(op);
+    if (bodyMode === "form" && !model) bodyMode = "raw";
+    if (bodyMode === "schema" && rb?.schema === undefined) bodyMode = "raw";
+    form = undefined;
+    const tools = bodyTools(op, model);
+    if (bodyMode === "schema" && rb) {
+      replace(panel, tools, h("p", { class: "muted small" }, "Every field of the request body, from the selected specification. Open a field's help for its description, type, constraints and rules."), fieldsView(rb.schema, true), h("details", { class: "schema-view" }, h("summary", null, "Body schema (JSON)"), jsonView(rb.schema)));
+      return;
+    }
+    if (bodyMode === "form" && model) {
+      const text = s.body.type === "json" ? s.body.text : "";
+      let value: unknown;
+      if (s.body.type === "raw") {
+        replace(panel, tools, h("div", { class: "callout tone-info" }, icon("info", 16), h("span", null, "The body is set to raw content, which the form cannot show. ", button("Edit in Raw JSON", { small: true, kind: "secondary", onClick: () => { bodyMode = "raw"; renderPanel(); } }))));
+        return;
+      }
+      if (text.trim() !== "") {
+        try {
+          value = JSON.parse(text);
+        } catch (e) {
+          replace(panel, tools, h("div", { class: "callout tone-warn", "data-testid": "form-unparsable" }, icon("alert", 16), h("span", null, `The body is not valid JSON (${(e as Error).message}), so the form cannot show it. It is kept as it is${s.negative ? " and, in negative mode, sent as it is" : ""}. `, button("Edit in Raw JSON", { small: true, kind: "secondary", testid: "goto-raw", onClick: () => { bodyMode = "raw"; renderPanel(); } }))));
+          return;
+        }
+        const risks = jsonTextRisks(text);
+        if (!formOverride && (risks.duplicateKeys.length || risks.impreciseNumbers.length)) {
+          const what = [risks.duplicateKeys.length ? `duplicate keys (${[...new Set(risks.duplicateKeys)].join(", ")}): only the last of each would remain` : "", risks.impreciseNumbers.length ? `numbers too long to keep exactly (${risks.impreciseNumbers.join(", ")})` : ""].filter(Boolean).join("; ");
+          replace(panel, tools, h("div", { class: "callout tone-warn", "data-testid": "form-lossy" }, icon("alert", 16), h("span", null, `The body text has ${what}. Editing it in the form would change it, so it is kept as it is. `, button("Edit in Raw JSON", { small: true, kind: "secondary", onClick: () => { bodyMode = "raw"; renderPanel(); } }), " ", button("Edit in the form anyway", { small: true, kind: "ghost", testid: "form-override", onClick: () => { formOverride = true; renderPanel(); } }))));
+          return;
+        }
+      }
+      const f = renderForm({
+        model,
+        value,
+        onChange: (next, key, structural) => {
+          touched.add(key);
+          clearRelated(serverErrors, key);
+          setBodyText(next === undefined ? "" : JSON.stringify(next, null, 2), false);
+          if (structural) {
+            const focusId = (document.activeElement as HTMLElement | null)?.dataset?.testid;
+            renderPanel();
+            if (focusId) panel.querySelector<HTMLElement>(`[data-testid="${CSS.escape(focusId)}"]`)?.focus();
+          } else refreshFormErrors();
+        },
+      });
+      form = f;
+      replace(
+        panel,
+        tools,
+        s.negative ? h("p", { class: "callout tone-warn small" }, icon("flask", 14), h("span", null, "Negative testing: the body is sent even if it breaks the contract. Raw JSON lets you send anything, invalid JSON included.")) : null,
+        f.element,
+      );
+      refreshFormErrors();
+      return;
+    }
+    // Raw JSON (and other content types)
+    const err = h("p", { class: "json-error", role: "alert", hidden: true });
+    const ta = h("textarea", { class: "body-editor mono", spellcheck: "false", "data-testid": "body", rows: 14, "aria-label": "Request body" }, s.body.text);
+    const check = () => {
+      if (s.body.type !== "json" || s.body.text.trim() === "") return void (err.hidden = true);
+      try {
+        JSON.parse(s.body.text);
+        err.hidden = true;
+      } catch (e) {
+        err.textContent = `Invalid JSON: ${(e as Error).message}${s.negative ? " (negative mode: it will be sent as is)" : ""}`;
+        err.hidden = false;
+      }
+    };
+    ta.addEventListener("input", () => {
+      s = { ...s, body: { ...s.body, text: ta.value } };
+      formOverride = false;
+      update({ body: s.body });
+      check();
+    });
+    ta.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        ta.setRangeText("  ", ta.selectionStart, ta.selectionEnd, "end");
+        ta.dispatchEvent(new Event("input"));
+      }
+    });
+    const type = h(
+      "select",
+      { "data-testid": "body-type", onchange: (e: Event) => { update({ body: { ...s.body, type: (e.target as HTMLSelectElement).value as "none" } }); renderPanel(); } },
+      ([["none", "No body"], ["json", "JSON"], ["raw", "Raw"]] as const).map(([v, l]) => h("option", { value: v, selected: s.body.type === v }, l)),
+    );
+    replace(
+      panel,
+      tools,
+      h(
+        "div",
+        { class: "body-tools" },
+        type,
+        s.body.type === "raw" ? h("input", { type: "text", class: "mono ct-input", value: s.body.contentType, placeholder: "content type", "aria-label": "Content type", oninput: (e: Event) => update({ body: { ...s.body, contentType: (e.target as HTMLInputElement).value } }) }) : null,
+        h("span", { class: "spacer" }),
+        s.body.type === "json" ? button("Format", { small: true, kind: "ghost", testid: "body-format", onClick: () => { try { update({ body: { ...s.body, text: JSON.stringify(JSON.parse(s.body.text), null, 2) } }); renderPanel(); } catch { toast("The body is not valid JSON.", "danger"); } } }) : null,
+      ),
+      s.body.type === "none" ? h("p", { class: "muted" }, rb ? `This operation takes a ${rb.required ? "required " : ""}body (${rb.contentTypes.join(", ")}).` : "This request has no body.") : ta,
+      err,
+      rb?.schema !== undefined ? fieldsView(rb.schema) : null,
+    );
+    check();
   }
 
   function renderPreview(): void {
@@ -496,6 +660,19 @@ export function createBuilder(onResult: (c: InspectorContent) => void): BuilderH
     if (sending) return;
     const prepared = await prepareNow();
     if (!prepared) return;
+    if (!s.negative && prepared.prepared.validation.status === "invalid") {
+      // The Core refuses to send it; show every finding next to its field.
+      showAllErrors = true;
+      preview = prepared;
+      if (bodyMode === "form" && bodyModel(s.operation) && bodyIssueCount() > 0 && tab !== "body") {
+        tab = "body";
+        renderTabs();
+        renderPanel();
+      }
+      renderTabs();
+      renderStatus();
+      refreshFormErrors();
+    }
     let confirmedFingerprint: string | undefined;
     if (prepared.confirmationRequired) {
       confirmedFingerprint = await confirmProdWrite(prepared.prepared);
@@ -512,6 +689,19 @@ export function createBuilder(onResult: (c: InspectorContent) => void): BuilderH
       const r = await api.post<ExecuteResponse>("/execute", { prepareId: prepared.prepareId, execId, confirmedFingerprint });
       store.lastEntry = r.entry;
       onResult({ kind: "entry", entry: r.entry });
+      // A server's validation_failed details are shown next to the fields they name (the full error stays in the
+      // Response Inspector); a field's message goes away when the field is edited.
+      const error = r.entry.record.response?.error;
+      serverErrors = error?.code === "validation_failed" ? serverIssues(error.details) : new Map();
+      if (serverErrors.size && bodyModel(s.operation) && [...serverErrors.keys()].some((k) => k !== "")) {
+        if (tab !== "body" || bodyMode !== "form") {
+          tab = "body";
+          bodyMode = "form";
+          renderTabs();
+          renderPanel();
+        }
+      }
+      refreshFormErrors();
     } catch (e) {
       onResult({ kind: "input-error", code: e instanceof ExplorerApiError ? e.code : "error", message: (e as Error).message });
     } finally {
@@ -563,7 +753,12 @@ export function createBuilder(onResult: (c: InspectorContent) => void): BuilderH
   function load(state: BuilderState): void {
     s = state;
     store.builder = s;
-    tab = "params";
+    tab = initialTab(s.operation);
+    bodyMode = bodyModel(s.operation) ? "form" : "raw";
+    touched = new Set();
+    showAllErrors = false;
+    serverErrors = new Map();
+    formOverride = false;
     preview = undefined;
     render();
     schedulePreview();
@@ -582,12 +777,12 @@ export function createBuilder(onResult: (c: InspectorContent) => void): BuilderH
 }
 
 /** The body's documented fields beside the raw JSON editor: name, type, required, and help for each. */
-function fieldsView(schema: unknown): HTMLElement | null {
+function fieldsView(schema: unknown, open = fieldsOpen): HTMLElement | null {
   const fields = bodyFields(schema);
   if (fields.length === 0) return null;
   return h(
     "details",
-    { class: "schema-view body-fields", "data-testid": "body-fields", open: fieldsOpen, ontoggle: (e: Event) => (fieldsOpen = (e.target as HTMLDetailsElement).open) },
+    { class: "schema-view body-fields", "data-testid": "body-fields", open, ontoggle: (e: Event) => (fieldsOpen = (e.target as HTMLDetailsElement).open) },
     h("summary", null, `Body fields (${fields.length})`),
     h(
       "ul",

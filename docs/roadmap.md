@@ -11,7 +11,7 @@ the next one does not start automatically.
 | API-DEV-M00 | Initialization | **DONE** (accepted 2026-12-16) | [M00](../tasks/API-DEV-M00-initialization.md) |
 | API-DEV-M01 | Public documentation and contract | **DONE** (accepted 2026-12-16) | [M01](../tasks/API-DEV-M01-documentation-and-contract.md) |
 | API-DEV-M02 | Shared API Core | **DONE** (accepted 2026-12-16) | [M02](../tasks/API-DEV-M02-api-core.md) |
-| API-DEV-M03 | API Explorer V1 | **REVIEW** (implemented 2026-12-16; review changes: contextual help, Overview dashboard, persistent API key storage (D13), contract update (release candidate); awaiting the owner's inspection) | [M03](../tasks/API-DEV-M03-explorer.md) |
+| API-DEV-M03 | API Explorer V1 | **DONE / ACCEPTED** (2026-12-16; with contextual help, Overview dashboard, persistent API key storage (D13), schema-driven request body form, content scan of tooling, contract r8 synced and released) | [M03](../tasks/API-DEV-M03-explorer.md) |
 | API-DEV-M04 | Test Runner V1 | not started | [M04](../tasks/API-DEV-M04-test-runner.md) |
 | API-DEV-M05 | Public v0.1.0 release | not started | [M05](../tasks/API-DEV-M05-release-0.1.0.md) |
 | API-DEV-M06 | Business test suites | not started (incremental, follows API-01) | [M06](../tasks/API-DEV-M06-business-test-suites.md) |

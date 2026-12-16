@@ -414,7 +414,8 @@
           "payload_too_large",
           "unsupported_media_type",
           "idempotency_conflict",
-          "idempotency_in_progress"
+          "idempotency_in_progress",
+          "idempotent_reply_unavailable"
         ],
         "parameters": [
           {
@@ -510,7 +511,8 @@
           "legal_pending",
           "unsupported_media_type",
           "idempotency_conflict",
-          "idempotency_in_progress"
+          "idempotency_in_progress",
+          "idempotent_reply_unavailable"
         ],
         "description": "A full replacement of the writable fields. An integration-model key may change only contacts its integration created or claimed (403 forbidden, reason ownership).",
         "parameters": [
@@ -606,7 +608,8 @@
           "validation_failed",
           "legal_pending",
           "idempotency_conflict",
-          "idempotency_in_progress"
+          "idempotency_in_progress",
+          "idempotent_reply_unavailable"
         ],
         "description": "No request body. Checks the contact's VAT number in VIES now (one number per request, with its own rate limit) and stores the result as evidence in the environment. When there is nothing to check, the error details say `vat_required` or `private_buyer`. DEMO uses the real public VIES lookup; its evidence stays in DEMO.",
         "parameters": [
@@ -744,7 +747,8 @@
           "legal_pending",
           "unsupported_media_type",
           "idempotency_conflict",
-          "idempotency_in_progress"
+          "idempotency_in_progress",
+          "idempotent_reply_unavailable"
         ],
         "parameters": [
           {
@@ -856,7 +860,8 @@
           "legal_pending",
           "unsupported_media_type",
           "idempotency_conflict",
-          "idempotency_in_progress"
+          "idempotency_in_progress",
+          "idempotent_reply_unavailable"
         ],
         "description": "A full replacement of the writable fields (the item's note, bundle recipe and margin default are not API fields and are kept; a bundle is refused, `bundle_not_supported`). An integration-model key may change only items its integration created or claimed.",
         "parameters": [
@@ -1148,7 +1153,8 @@
           "legal_pending",
           "environment_reset",
           "idempotency_conflict",
-          "idempotency_in_progress"
+          "idempotency_in_progress",
+          "idempotent_reply_unavailable"
         ],
         "x-conditional-scopes": {
           "description": "added to x-scopes by the server from the request body or the target document (see the permissions documentation: conditional scopes)",
@@ -1318,6 +1324,7 @@
           "idempotency_key_required",
           "idempotency_conflict",
           "idempotency_in_progress",
+          "idempotent_reply_unavailable",
           "external_ref_exists",
           "unsupported_kind",
           "validation_failed",
@@ -1526,7 +1533,8 @@
           "legal_pending",
           "environment_reset",
           "idempotency_conflict",
-          "idempotency_in_progress"
+          "idempotency_in_progress",
+          "idempotent_reply_unavailable"
         ],
         "description": "A full replacement of the draft's content. `If-Match` is required (`400 validation_failed` without it) and is checked under the update's write lock; a stale value answers `409 version_conflict`. An issued document answers `409 not_a_draft`, an imported one `409 conflict` (details code `imported`); a draft of a kind that is not available in this revision (`advance`, `credit_note`, `debit_note`) answers `422 unsupported_kind`.",
         "x-conditional-scopes": {
@@ -1606,7 +1614,8 @@
           "legal_pending",
           "environment_reset",
           "idempotency_conflict",
-          "idempotency_in_progress"
+          "idempotency_in_progress",
+          "idempotent_reply_unavailable"
         ],
         "description": "Deletes a draft (never an issued or imported document). The draft's external references stay as tombstones (409 external_ref_exists on a later create with the same reference).",
         "x-conditional-scopes": {
@@ -1700,6 +1709,7 @@
           "idempotency_key_required",
           "idempotency_conflict",
           "idempotency_in_progress",
+          "idempotent_reply_unavailable",
           "not_a_draft",
           "already_issued",
           "validation_failed",
@@ -1792,6 +1802,7 @@
           "idempotency_key_required",
           "idempotency_conflict",
           "idempotency_in_progress",
+          "idempotent_reply_unavailable",
           "already_reversed",
           "not_a_draft",
           "fiscal_refused",
@@ -1870,6 +1881,7 @@
           "idempotency_key_required",
           "idempotency_conflict",
           "idempotency_in_progress",
+          "idempotent_reply_unavailable",
           "validation_failed",
           "over_credit",
           "already_reversed",
@@ -1948,6 +1960,7 @@
           "idempotency_key_required",
           "idempotency_conflict",
           "idempotency_in_progress",
+          "idempotent_reply_unavailable",
           "validation_failed",
           "empty_document",
           "amount_invalid",
@@ -2013,6 +2026,7 @@
           "idempotency_key_required",
           "idempotency_conflict",
           "idempotency_in_progress",
+          "idempotent_reply_unavailable",
           "validation_failed",
           "over_credit",
           "currency_mismatch",
@@ -2256,6 +2270,7 @@
           "idempotency_key_required",
           "idempotency_conflict",
           "idempotency_in_progress",
+          "idempotent_reply_unavailable",
           "validation_failed",
           "amount_invalid",
           "currency_mismatch",
@@ -2329,6 +2344,7 @@
           "idempotency_key_required",
           "idempotency_conflict",
           "idempotency_in_progress",
+          "idempotent_reply_unavailable",
           "system_payment",
           "legal_pending",
           "environment_reset"
@@ -2414,6 +2430,7 @@
           "idempotency_key_required",
           "idempotency_conflict",
           "idempotency_in_progress",
+          "idempotent_reply_unavailable",
           "conflict",
           "capability_unavailable",
           "legal_pending",
@@ -2499,6 +2516,7 @@
           "idempotency_key_required",
           "idempotency_conflict",
           "idempotency_in_progress",
+          "idempotent_reply_unavailable",
           "conflict",
           "capability_unavailable",
           "legal_pending",
@@ -2545,6 +2563,7 @@
           "idempotency_key_required",
           "idempotency_conflict",
           "idempotency_in_progress",
+          "idempotent_reply_unavailable",
           "conflict",
           "capability_unavailable",
           "legal_pending",
@@ -2684,6 +2703,7 @@
           "idempotency_key_required",
           "idempotency_conflict",
           "idempotency_in_progress",
+          "idempotent_reply_unavailable",
           "validation_failed",
           "not_a_draft",
           "advance_exhausted",
@@ -2757,6 +2777,7 @@
           "idempotency_key_required",
           "idempotency_conflict",
           "idempotency_in_progress",
+          "idempotent_reply_unavailable",
           "not_a_draft",
           "settlement_incomplete",
           "legal_pending",
@@ -2939,6 +2960,7 @@
           "idempotency_key_required",
           "idempotency_conflict",
           "idempotency_in_progress",
+          "idempotent_reply_unavailable",
           "conflict",
           "capability_unavailable",
           "legal_pending",
@@ -3198,7 +3220,8 @@
           "external_ref_immutable",
           "legal_pending",
           "idempotency_conflict",
-          "idempotency_in_progress"
+          "idempotency_in_progress",
+          "idempotent_reply_unavailable"
         ],
         "parameters": [
           {
@@ -3258,7 +3281,8 @@
           "external_ref_immutable",
           "legal_pending",
           "idempotency_conflict",
-          "idempotency_in_progress"
+          "idempotency_in_progress",
+          "idempotent_reply_unavailable"
         ],
         "parameters": [
           {
@@ -3318,7 +3342,8 @@
           "external_ref_immutable",
           "legal_pending",
           "idempotency_conflict",
-          "idempotency_in_progress"
+          "idempotency_in_progress",
+          "idempotent_reply_unavailable"
         ],
         "parameters": [
           {

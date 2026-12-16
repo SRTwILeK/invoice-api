@@ -1,6 +1,6 @@
 # Idempotency
 
-> **Status: implemented** for the writes of the current contract revision (release candidate): contact and item
+> **Status: implemented** for the writes of the current contract revision (released): contact and item
 > create and update, the VIES check, draft create, replace and delete, and the external reference claims accept an
 > optional `Idempotency-Key`. `POST /invoices/validate` creates nothing and takes no key. The writes that
 > **require** a key (issuing, payments, external steps) are **planned**.
@@ -36,6 +36,7 @@ A repeat means the same integration, environment, operation and `Idempotency-Key
 | first one failed with a 4xx | the same 4xx again: fix the request and send it under a **new** key |
 | first one failed with a 5xx or was interrupted | the request runs again (nothing was committed) |
 | first one older than 90 days | the reply is rebuilt from the resource it created (`Idempotent-Replayed: true`, `Idempotent-Reply: reconstructed`); still never a second execution |
+| first one older than 90 days, reply cannot be rebuilt | `idempotent_reply_unavailable` (an earlier refusal keeps its 4xx status; a reply that is not a resource, such as a VIES check, gives `410`) with `Idempotent-Reply: unavailable`; the operation already completed and is **not** run again |
 
 A replayed reply also carries `Idempotent-Original-Request-Id`, the `X-Request-Id` of the first request.
 
@@ -57,6 +58,7 @@ repeat:
     409 idempotency_in_progress, 429, 503, 500, or no reply
                                -> wait (Retry-After if given, otherwise back off), then repeat with the same key
     409 idempotency_conflict   -> bug: the key was reused for a different request
+    idempotent_reply_unavailable -> stop: it already happened long ago; read the resource instead
     other 4xx                  -> stop; fix the request; a corrected request gets a new key
 ```
 

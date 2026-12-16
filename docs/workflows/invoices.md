@@ -1,6 +1,6 @@
 # Invoice workflows
 
-> **Status:** drafts are **implemented** in the current contract revision (release candidate): create
+> **Status:** drafts are **implemented** in the current contract revision (released): create
 > (`invoice`, `quote`, `proforma`), validate, replace with `If-Match`, delete, and reading documents of every kind.
 > **Planned**: issuing (`POST /invoices/{id}/issue`, `POST /invoices/issue`), storno, credit and debit notes, the
 > kinds `advance`, `credit_note` and `debit_note`, and payments; they appear in the

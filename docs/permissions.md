@@ -2,8 +2,7 @@
 
 > **Status:** the permission model is **implemented**: deny by default, scopes on keys, access models, the
 > scope-free operations `GET /me` and `GET /capabilities`. The read scopes, the master data and draft write scopes
-> and `external_refs.claim` are **implemented** (in the current contract revision, whose release specification is
-> a candidate); the other business scopes are **planned**: a key can already hold them, and they take effect when
+> and `external_refs.claim` are **implemented** (in the current, released contract revision); the other business scopes are **planned**: a key can already hold them, and they take effect when
 > their operations arrive. The *Status* column below says which.
 
 ## Scopes

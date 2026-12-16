@@ -279,6 +279,7 @@ paths:
         - unsupported_media_type
         - idempotency_conflict
         - idempotency_in_progress
+        - idempotent_reply_unavailable
       parameters:
         - $ref: "#/components/parameters/idempotencyKeyOptional"
       requestBody:
@@ -342,6 +343,7 @@ paths:
         - unsupported_media_type
         - idempotency_conflict
         - idempotency_in_progress
+        - idempotent_reply_unavailable
       description: A full replacement of the writable fields. An integration-model key may change only contacts its integration created or claimed (403 forbidden, reason ownership).
       parameters:
         - $ref: "#/components/parameters/idempotencyKeyOptional"
@@ -404,6 +406,7 @@ paths:
         - legal_pending
         - idempotency_conflict
         - idempotency_in_progress
+        - idempotent_reply_unavailable
       description: No request body. Checks the contact's VAT number in VIES now (one number per request, with its own rate limit) and stores the result as evidence in the environment. When there is nothing to check, the error details say `vat_required` or `private_buyer`. DEMO uses the real public VIES lookup; its evidence stays in DEMO.
       parameters:
         - $ref: "#/components/parameters/id"
@@ -491,6 +494,7 @@ paths:
         - unsupported_media_type
         - idempotency_conflict
         - idempotency_in_progress
+        - idempotent_reply_unavailable
       parameters:
         - $ref: "#/components/parameters/idempotencyKeyOptional"
       requestBody:
@@ -564,6 +568,7 @@ paths:
         - unsupported_media_type
         - idempotency_conflict
         - idempotency_in_progress
+        - idempotent_reply_unavailable
       description: A full replacement of the writable fields (the item's note, bundle recipe and margin default are not API fields and are kept; a bundle is refused, `bundle_not_supported`). An integration-model key may change only items its integration created or claimed.
       parameters:
         - $ref: "#/components/parameters/idempotencyKeyOptional"
@@ -754,6 +759,7 @@ paths:
         - environment_reset
         - idempotency_conflict
         - idempotency_in_progress
+        - idempotent_reply_unavailable
       x-conditional-scopes:
         description: "added to x-scopes by the server from the request body or the target document (see the permissions documentation: conditional scopes)"
         kind:
@@ -936,6 +942,7 @@ paths:
         - environment_reset
         - idempotency_conflict
         - idempotency_in_progress
+        - idempotent_reply_unavailable
       description: A full replacement of the draft's content. `If-Match` is required (`400 validation_failed` without it) and is checked under the update's write lock; a stale value answers `409 version_conflict`. An issued document answers `409 not_a_draft`, an imported one `409 conflict` (details code `imported`); a draft of a kind that is not available in this revision (`advance`, `credit_note`, `debit_note`) answers `422 unsupported_kind`.
       x-conditional-scopes:
         description: by the draft's kind (in this revision a kind that is not available is refused with `422 unsupported_kind` first)
@@ -990,6 +997,7 @@ paths:
         - environment_reset
         - idempotency_conflict
         - idempotency_in_progress
+        - idempotent_reply_unavailable
       description: Deletes a draft (never an issued or imported document). The draft's external references stay as tombstones (409 external_ref_exists on a later create with the same reference).
       x-conditional-scopes:
         description: by the draft's kind (in this revision a kind that is not available is refused with `422 unsupported_kind` first)
@@ -1179,6 +1187,7 @@ paths:
         - legal_pending
         - idempotency_conflict
         - idempotency_in_progress
+        - idempotent_reply_unavailable
       parameters:
         - $ref: "#/components/parameters/id"
         - $ref: "#/components/parameters/idempotencyKeyOptional"
@@ -1218,6 +1227,7 @@ paths:
         - legal_pending
         - idempotency_conflict
         - idempotency_in_progress
+        - idempotent_reply_unavailable
       parameters:
         - $ref: "#/components/parameters/id"
         - $ref: "#/components/parameters/idempotencyKeyOptional"
@@ -1257,6 +1267,7 @@ paths:
         - legal_pending
         - idempotency_conflict
         - idempotency_in_progress
+        - idempotent_reply_unavailable
       parameters:
         - $ref: "#/components/parameters/id"
         - $ref: "#/components/parameters/idempotencyKeyOptional"

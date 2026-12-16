@@ -4,11 +4,11 @@
   "api": {
     "version": "v1",
     "contractRevision": "2026-12-16",
-    "sourceSha256": "56fb60dc5d1c6629360b943f443d4c724be33c803bb4819c17e0c36a52ac865a"
+    "sourceSha256": "d2f812f9f377b809aac80e52b2b943a2c6116f1cf9dbed060803d9d0845fc84e"
   },
   "release": {
-    "status": "candidate",
-    "statusNote": "Release candidate: the release specification is not yet confirmed as released by the owner."
+    "status": "released",
+    "statusNote": "The release specification is released by the owner as the public contract. This does not mean that its operations are deployed or enabled on any server: only a server's GET /capabilities says that."
   },
   "licenses": {
     "specification": "MIT",
@@ -31,11 +31,11 @@
       "files": {
         "yaml": {
           "path": "openapi.yaml",
-          "sha256": "6e55ae00e0acc3cb3c889d6933e8ef950f5dc8eddacc19c13f823ff4de163c3e"
+          "sha256": "3a6a949f1e15677b41a1259c15af9a1f19973c2e3304c67c99a270378b37bfa0"
         },
         "json": {
           "path": "openapi.json",
-          "sha256": "363a96f5c15656f5064187251ba5e06f42067e4dfb84a6f7bf65631254150309"
+          "sha256": "808175c9a8a5160a47c272c8c32bf23d4e55c3eb0e58f986953014f51ec3bdad"
         }
       },
       "openapi": "3.1.0",
@@ -56,11 +56,11 @@
       "files": {
         "yaml": {
           "path": "openapi-preview.yaml",
-          "sha256": "6c6a5982ad06b68948b5d77ae1e1619e9b459796f3cb0b74ca9db303dc9eb889"
+          "sha256": "12c5c1c1a8b542da0c339d4f7f75b01cb3dd2b3ba4a2fe67f4be5778a13ec56a"
         },
         "json": {
           "path": "openapi-preview.json",
-          "sha256": "ab8dd73891ddee75725c191bb8fabae333c0892bccb48768b82f71c00539e46a"
+          "sha256": "143d123279284da6ddf87ea04fe6a39e6f431aff6a9fe87f861dd8aab3a22032"
         }
       },
       "openapi": "3.1.0",
@@ -85,7 +85,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "capabilities",
@@ -94,7 +94,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "companyGet",
@@ -103,7 +103,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "bankAccountsList",
@@ -112,7 +112,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "referenceData",
@@ -121,7 +121,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "contactsList",
@@ -130,7 +130,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "contactCreate",
@@ -139,7 +139,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "contactGet",
@@ -148,7 +148,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "contactUpdate",
@@ -157,7 +157,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "contactByRef",
@@ -166,7 +166,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "contactVies",
@@ -175,7 +175,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "itemsList",
@@ -184,7 +184,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "itemCreate",
@@ -193,7 +193,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "itemGet",
@@ -202,7 +202,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "itemUpdate",
@@ -211,7 +211,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "itemByRef",
@@ -220,7 +220,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "itemBySku",
@@ -229,7 +229,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "invoicesList",
@@ -238,7 +238,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "invoiceCreate",
@@ -247,7 +247,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "invoiceValidate",
@@ -256,7 +256,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "invoiceCreateAndIssue",
@@ -274,7 +274,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "invoiceUpdate",
@@ -283,7 +283,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "invoiceDelete",
@@ -292,7 +292,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "invoiceByRef",
@@ -301,7 +301,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "invoiceIssue",
@@ -355,7 +355,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "invoicePdf",
@@ -364,7 +364,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "invoiceUbl",
@@ -373,7 +373,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "paymentsList",
@@ -382,7 +382,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "paymentRecord",
@@ -544,7 +544,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "itemClaimRef",
@@ -553,7 +553,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     },
     {
       "operationId": "invoiceClaimRef",
@@ -562,7 +562,7 @@
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
-      "released": false
+      "released": true
     }
   ]
 }

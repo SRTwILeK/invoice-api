@@ -32,7 +32,10 @@ export interface MockApi {
   /** Milliseconds to wait before answering (to test cancellation). */
   delayMs: number;
   /** Changes the synthetic GET /me and GET /capabilities replies (long lists, missing fields, other contracts). */
-  overrides: { me?: (value: Record<string, unknown>) => Record<string, unknown>; capabilities?: (value: Record<string, unknown>) => Record<string, unknown> };
+  overrides: { me?: (value: Record<string, unknown>) => Record<string, unknown>; capabilities?: (value: Record<string, unknown>) => Record<string, unknown>;
+    /** Answers a write (POST/PUT/PATCH/DELETE) instead of the default reply; undefined keeps the default. */
+    write?: (method: string, path: string, body: string) => { status: number; value: unknown } | undefined;
+  };
   close(): Promise<void>;
 }
 
@@ -87,6 +90,10 @@ export async function startMockApi(): Promise<MockApi> {
       caps.environment = env;
       if (env === "prod") delete caps.demo;
       return send(res, 200, mock.overrides.capabilities ? mock.overrides.capabilities(caps) : caps, rid);
+    }
+    if (req.method !== "GET" && mock.overrides.write) {
+      const answer = mock.overrides.write(req.method ?? "", p, body);
+      if (answer) return send(res, answer.status, answer.value, rid);
     }
     if (p === "/invoices/1/pdf") {
       res.writeHead(200, { "content-type": "application/pdf", "x-request-id": rid });

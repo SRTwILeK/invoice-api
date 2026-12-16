@@ -1,6 +1,7 @@
 # API-DEV-M03: API Explorer V1
 
-Status: **REVIEW** (implemented 2026-12-16; not committed until the owner has launched and inspected it)
+Status: **DONE / ACCEPTED** (implemented 2026-12-16; accepted by the owner on 2026-12-16 after inspecting the running
+Explorer)
 
 ## Goal
 
@@ -180,6 +181,74 @@ are described in prose but not declared as response headers; error details such 
 section references and milestone identifiers (public rewrites added; the content scanner does not detect
 upper-case constant names, so the rewrite review caught one by hand).
 
+### Review changes: schema-driven request body form (owner instruction, 2026-12-16)
+
+The Request Builder's body is now a form generated from the operation's published `application/json` schema
+(`packages/explorer/src/ui/lib/schema-form/`: `model.ts` without DOM, `render.ts`; P17). No operation has its own
+form: `POST /invoices`, `/contacts`, `/items`, the updates and future operations use the same renderer.
+
+- **Views**: Form (default when the operation has a JSON body schema), Raw JSON, Schema (field documentation). The
+  body text is the only state; switching views never rewrites it. Keys the schema does not describe are kept and
+  sent; a wrong structure or a construct the form does not support (non-null `oneOf`/`anyOf` choices, tuples,
+  `patternProperties`, lists of lists, recursion) is shown as a JSON editor with the reason; a text the form would
+  change (invalid JSON, duplicate keys, numbers a JavaScript number cannot hold) stays in Raw JSON with a warning.
+- **Supported**: strings, decimal strings (kept as strings), integers and numbers (kept as numbers; other text is
+  kept as typed and reported by the Core), booleans, enums, `const`, `date` (date picker), `date-time`, `email`,
+  `uri`, nullable values (type arrays and `oneOf`/`anyOf` with `null`), nested objects, lists of values and of
+  objects (add, remove, reorder, `minItems`/`maxItems`), dictionaries (`additionalProperties`), `allOf` merged into
+  one object. Constraints (`minLength`, `pattern`, `minimum`, …), defaults and examples are shown in each field's
+  help; validation is the Core's Ajv validation of the prepared request, not a second engine. `if`/`then` and
+  dependent schemas are noted on the object and left to the Core (the contract has none in request bodies today).
+- **Field states**: omitted (the default for untouched fields; a server default is shown, not filled in), empty
+  string, `null` (explicit button for nullable fields), value. A required JSON body starts as `{}`; no business data
+  is filled in except by **Generate sample** (synthetic values from the schema's examples, defaults and enums;
+  required fields, plus the available non-nullable fields of objects that require nothing, such as an inline buyer
+  or a line; fields documented as not available are left out; nothing is sent).
+- **Conditional rules**: the contract writes them only in descriptions (Buyer: `contact_id` or an inline buyer;
+  LineWrite: `description`, `quantity` and `unit_price` unless an item is named). The form shows the object's
+  description as a rules note and in each field's help, and does not mark such fields required. Fields whose
+  description says a value is refused with `not_available` (`reference`, `note`, `metadata`,
+  `settle_advances`, the buyer's `email`) are listed apart as documented but not available; a future
+  `x-status`/`x-availability` marker is preferred automatically.
+- **Tabs**: a required body opens on Body; otherwise required path or query parameters open on Parameters;
+  otherwise an optional body opens on Body. Missing required parameters or headers and the number of body findings
+  are marked on the tabs.
+- **Errors**: findings of the Core's validation appear next to edited fields at once and next to all fields after a
+  send attempt (with a summary for findings without a control); a normal send is refused by the Core as before. A
+  server's `validation_failed` details (`field`, `code`, `message`) appear next to the named field
+  (`lines[0].quantity`, `buyer.name`, also `/lines/0/quantity`) and disappear when that field is edited; the full
+  error stays in the Response Inspector. Negative mode sends anything, including invalid JSON from Raw JSON;
+  DEMO/PROD protections are unchanged.
+- **Tests**: `packages/explorer/test/schema-form.test.ts` (11 unit tests: paths, classification of the published
+  invoice, contact and item schemas and of synthetic `allOf`/`oneOf`/`anyOf`/`const`/conditional schemas,
+  unavailable fields, representability, JSON text risks, samples, error mapping and clearing). Three browser tests
+  cover the acceptance list: POST /invoices opens on Body/Form; buyer and line controls; filling; a second line;
+  both lines in the JSON and exactly that body at the mock server; a missing required field blocks a normal send
+  with the error at the field; a server field error at the field, cleared on correction; negative mode sends a
+  missing field, a wrong type and invalid JSON; nested objects, enums, optional and omitted fields; Raw JSON and
+  Form share data, unknown keys survive and duplicate keys are not lost; POST /contacts and POST /items with the
+  same renderer; Generate sample without a request. The mock API can now answer writes per test.
+
+Contract gaps for API-01 (additive, not blocking; nothing patched here): the either/or rule of `Buyer` and the
+conditional requirement of `LineWrite` are prose only (machine-readable `oneOf`/`anyOf` of `required` sets or
+`dependentRequired` would let tools check them); fields not available in this revision are marked only in prose
+(a per-property `x-status: planned` or similar would be machine-readable); several decimal-like fields
+(`vat_rate`, `discount_percent`, `manual_exchange_rate`, `prepaid_received`, `cost`, `credit_limit`,
+`stock_threshold`, `opening_stock`) are plain strings without the `Decimal` pattern; `ItemWrite.names` does not
+state its accepted language keys (`propertyNames`) or that at least one is required (`minProperties`).
+
+### Review changes: public content scan of tooling (audit follow-up, 2026-12-16)
+
+The content scan no longer exempts `scripts/` and `tests/` from the internal-reference rules. Scripts, tests,
+fixtures and the contract rewrite configuration are checked like every other file (the Explorer's tests already
+were); intentional fixture text is allowed only by exact entries (file, pattern, text, reason) in
+`scripts/lib/content-allowlist.json` (14 entries, all fictional fixture identifiers, pattern descriptions and the
+public PHP example's file name). Credentials and absolute paths cannot be allowed; an unused entry fails the check.
+The scanner's tests build their fictional identifiers at run time and need no exception. New regression tests show
+that a fictional internal class name, backend document path and table name are found in an ordinary script, a
+test, an Explorer test and the rewrite configuration, and that an allow-list entry covers only its exact text in
+its own file (`tests/contract/published.test.ts`).
+
 ### Limitations
 
 - Cross-platform CI for M03 runs only after the owner's commit; locally verified on macOS (Node.js 26, Chrome).
@@ -191,7 +260,23 @@ upper-case constant names, so the rewrite review caught one by hand).
 - `stripTypeScriptTypes` is experimental in Node.js 22 and 24 (P12); a change of its behaviour would show in the
   tests.
 
-### Live DEMO acceptance
+### Contract sync on acceptance (2026-12-16)
 
-The checklist is in [packages/explorer/README.md](../packages/explorer/README.md#live-demo-acceptance-checklist).
-It needs the owner's DEMO key, entered in the Explorer; no automated test uses a real key.
+The owner accepted backend contract revision r8 (still identifier `2026-12-16`). The export was regenerated from the
+accepted, committed source and the release status set to **released** (deployment is still never implied). Change
+against the previous export: every idempotent write lists `idempotent_reply_unavailable` (documented in
+[errors](../docs/errors.md) and [idempotency](../docs/idempotency.md)); no new texts needed rewrites. The
+Explorer needed no change. The contract gaps above and the request-body proposals were sent to API-01 as additive,
+non-blocking maintenance items (a unique revision identifier for every meaningful contract change; descriptions of
+observable behaviour, not implementation; declared replay headers; error details in the schema; machine-readable
+conditional rules, availability markers, `Decimal` on decimal-like fields, `ItemWrite.names` keys).
+
+### Acceptance
+
+- **Owner's manual acceptance (2026-12-16):** the owner launched and inspected the running Explorer, including the
+  generated request body forms, and accepted the user interface and the M03 implementation. The detailed results
+  of individual steps were not reported to API-DEV, so they are not listed here.
+- **Not performed as part of this acceptance (as far as reported):** the live DEMO checklist with a real DEMO key
+  ([packages/explorer/README.md](../packages/explorer/README.md#live-demo-acceptance-checklist)); saved keys on
+  Windows and Linux; PROD use. No automated test uses a real key or server.
+- **Automated, at closure:** `npm run check` and `npm run test:e2e` (results below in the commit's CI).

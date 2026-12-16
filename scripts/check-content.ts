@@ -2,8 +2,10 @@
 //
 //   npm run check:content
 //
-// Fails on credential-shaped strings and absolute paths anywhere, and on internal backend references in public
-// documentation, examples and the published specification. Matches of credentials are shown redacted.
+// Fails on credential-shaped strings and absolute paths anywhere, and on internal backend references in every
+// public file: documentation, examples, the published specification, scripts, tests and fixtures. Intentional
+// fixture text is allowed only by exact entries in scripts/lib/content-allowlist.json. Matches of credentials are
+// shown redacted.
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";

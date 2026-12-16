@@ -7,7 +7,7 @@ import { describe, test } from "node:test";
 import { listOperations } from "../../scripts/contract/lib/publish.ts";
 import { verifyPublishedFolder } from "../../scripts/contract/lib/verify.ts";
 import { loadPublicationSettings } from "../../scripts/contract/settings.ts";
-import { scanRepository, scanText } from "../../scripts/lib/scan.ts";
+import { loadAllowlist, scanRepository, scanText } from "../../scripts/lib/scan.ts";
 import { ROOT } from "./helpers.ts";
 
 const OPENAPI = path.join(ROOT, "openapi");
@@ -47,10 +47,20 @@ describe("public content safety", () => {
     assert.deepEqual(findings.map((f) => `${f.file}:${f.line} ${f.patternId} ${f.excerpt}`), []);
   });
 
+  // Fictional identifiers in the shapes the scanner looks for, assembled at run time so that this file itself
+  // contains none of them.
+  const fake = {
+    phpClass: ["Inv", "Fake", "Ledger"].join(""),
+    member: ["Inv", "Fake", "Service", ":", ":run"].join(""),
+    table: ["tbl", "things"].join("_"),
+    backendPath: ["docs", "internal", "fake-design.md"].join("/"),
+    pseudo: ["input", "placeholder"].join("::"),
+  };
+
   test("the scanner detects what it must, and does not print secrets", () => {
     const secret = `inv_prod_k7m2qd4x3a.${"Z".repeat(43)}`;
     const home = ["", "Users", "someone", "project"].join("/");
-    const findings = scanText("docs/x.md", `key ${secret}\npath ${home}\nsee InvFakeService::run and tbl_things`);
+    const findings = scanText("docs/x.md", `key ${secret}\npath ${home}\nsee ${fake.member} and ${fake.table}`);
     assert.deepEqual(findings.map((f) => f.patternId).sort(), ["class-member", "easyinvoice-key", "prefixed-class", "table-name", "unix-home"]);
     assert.ok(findings.every((f) => !f.excerpt.includes(secret)));
     // Documented placeholders are not credentials.
@@ -59,8 +69,30 @@ describe("public content safety", () => {
     assert.equal(scanText("openapi/openapi.yaml", "delivered in M04").length, 1);
     assert.equal(scanText("docs/roadmap.md", "API-DEV-M04").length, 0);
     // CSS pseudo-elements are not class members; secrets, paths and other internal shapes are still found in CSS.
-    assert.deepEqual(scanText("ui/styles.css", "input::placeholder { color: red }"), []);
-    assert.equal(scanText("ui/styles.css", "/* see tbl_things */").length, 1);
-    assert.equal(scanText("docs/x.md", "input::placeholder").length, 1);
+    assert.deepEqual(scanText("ui/styles.css", `${fake.pseudo} { color: red }`), []);
+    assert.equal(scanText("ui/styles.css", `/* see ${fake.table} */`).length, 1);
+    assert.equal(scanText("docs/x.md", fake.pseudo).length, 1);
+  });
+
+  test("scripts and tests are checked for internal references too, with exceptions only for exact allow-listed text", () => {
+    const leak = `// loads ${fake.phpClass} from ${fake.backendPath} into ${fake.table}\n`;
+    for (const file of ["scripts/contract/lib/fake-tool.ts", "tests/contract/fake.test.ts", "packages/explorer/test/fake.test.ts", "scripts/contract/public-text.json"]) {
+      assert.deepEqual(scanText(file, leak).map((f) => f.patternId).sort(), ["internal-doc-path", "prefixed-class", "table-name"], file);
+    }
+    // An allow-listed fixture text is accepted in its file only; any other match there is still found.
+    const allowlist = [{ file: "tests/fixtures/fake.yaml", pattern: "table-name", match: fake.table, reason: "fixture" }];
+    assert.deepEqual(scanText("tests/fixtures/fake.yaml", `${fake.table}\n`, undefined, allowlist), []);
+    assert.equal(scanText("tests/fixtures/other.yaml", `${fake.table}\n`, undefined, allowlist).length, 1);
+    assert.deepEqual(scanText("tests/fixtures/fake.yaml", `${fake.table} ${fake.phpClass}\n`, undefined, allowlist).map((f) => f.patternId), ["prefixed-class"]);
+    // Secrets and absolute paths cannot be allow-listed.
+    const home = ["", "Users", "someone"].join("/");
+    assert.equal(scanText("tests/fixtures/fake.yaml", home, undefined, [{ file: "tests/fixtures/fake.yaml", pattern: "unix-home", match: home, reason: "x" }]).length, 1);
+  });
+
+  test("the allowlist holds only internal-reference exceptions, each still in use", () => {
+    const entries = loadAllowlist(ROOT);
+    assert.ok(entries.length > 0 && entries.every((e) => e.reason.trim() !== ""));
+    const stale = scanRepository(ROOT, undefined, [...entries, { file: "tests/contract/published.test.ts", pattern: "table-name", match: ["tbl", "nothing"].join("_"), reason: "x" }]);
+    assert.deepEqual(stale.map((f) => f.patternId), ["stale-allowlist-entry"]);
   });
 });

@@ -6,9 +6,9 @@ its [`GET /capabilities`](capabilities.md) reply says.
 
 Contract revision: **2026-12-16** (OpenAPI 3.1.0, API `v1`), exported from an updated source on 2026-12-16 (new
 source checksum in [`openapi/manifest.json`](../openapi/manifest.json); the revision identifier was not changed by
-the source). Release status of the release specification: **candidate**: the implemented operations of this update
-are not yet accepted by the owner, and the release specification is not released until they are. Released or not,
-the status says nothing about deployment or activation on any server.
+the source). Release status of the release specification: **released** (the owner accepted the operations of this update on
+2026-12-16). The status says nothing about deployment or activation on any server: only a server's
+`GET /capabilities` does.
 
 ## Summary
 

@@ -416,6 +416,7 @@ describe("Explorer in a real browser", { skip }, () => {
     // The body: its schema next to the raw editor, nested fields included.
     await page.goto(`${ex.url}#/explorer/contactCreate`);
     await page.click(tid("btab-body"));
+    await page.click(tid("body-mode-raw"));
     await page.click(tid("help-body"));
     await page.waitFor(`${helpOpen} && document.querySelector('${tid("help-popover")}').textContent.includes("application/json")`);
     await page.eval(`document.querySelector('${tid("body-fields")}').open = true`);
@@ -497,6 +498,190 @@ describe("Explorer in a real browser", { skip }, () => {
     await page.click(tid("test-connection"));
     await page.waitFor(`!document.querySelector('${tid("overview-error")}') && document.querySelector('${tid("ov-company")}')`);
     await page.viewport(1440, 900);
+  });
+
+  // --- the request body form, generated from the schema --------------------------------------------------
+  const f = (path: string) => tid(`f:${path}`);
+  const pick = (path: string, text: string) =>
+    page.eval(`(() => { const el = document.querySelector('${f(path)}'); const o = [...el.options].find((x) => x.textContent === ${JSON.stringify(text)}); if (!o) throw new Error("no option " + ${JSON.stringify(text)}); el.value = o.value; el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  const rawBody = async (): Promise<unknown> => {
+    await page.click(tid("body-mode-raw"));
+    const text = await page.eval<string>(`document.querySelector('${tid("body")}').value`);
+    await page.click(tid("body-mode-form"));
+    await page.waitFor(`document.querySelector('${tid("body-form")}')`);
+    return JSON.parse(text);
+  };
+  const visible = (selector: string) => page.eval<boolean>(`(() => { const e = document.querySelector('${selector}'); return Boolean(e) && !e.hidden; })()`);
+  const lastBody = () => JSON.parse(mock.requests.at(-1)?.body ?? "null") as Record<string, unknown>;
+
+  it("opens POST /invoices on a body form generated from the schema and sends exactly the body it shows", async () => {
+    mock.overrides.write = (method, p, body) => {
+      if (method !== "POST") return undefined;
+      let v: { lines?: Array<{ quantity?: string }> } = {};
+      try {
+        v = JSON.parse(body);
+      } catch {
+        return { status: 400, value: { error: { code: "invalid_json", message: "The body is not valid JSON." } } };
+      }
+      if (p === "/invoices" && v.lines?.some((l) => l.quantity === "0")) {
+        const i = v.lines.findIndex((l) => l.quantity === "0");
+        return { status: 422, value: { error: { code: "validation_failed", message: "The request is not valid.", details: [{ field: `lines[${i}].quantity`, code: "invalid", message: "Quantity must not be zero." }] } } };
+      }
+      return { status: 201, value: { id: 1 } };
+    };
+    await page.goto(`${ex.url}#/explorer/invoiceCreate`);
+    await page.waitFor(`document.querySelector('${tid("body-form")}')`);
+    assert.equal(await page.eval(`document.querySelector('${tid("btab-body")}').classList.contains("active")`), true, "the Body tab opens for an operation that needs a body");
+    assert.deepEqual(await rawBody(), {}, "no business data is filled in");
+    // Required fields are visible; documented-but-unavailable fields are set apart.
+    for (const p of ["kind", "buyer.name", "buyer.party_type", "lines[0].description", "lines[0].quantity", "lines[0].unit_price"]) assert.ok(await page.eval(`Boolean(document.querySelector('${f(p)}'))`), p);
+    assert.ok(await page.eval(`Boolean(document.querySelector('${tid("unav:")} ${f("reference")}'))`), "reference is under 'not available'");
+    assert.ok((await page.text(tid("state:currency"))).includes("server default"), "a default is shown, not filled in");
+
+    await pick("kind", "invoice");
+    await page.fill(f("buyer.name"), "Example Buyer d.o.o.");
+    await pick("buyer.party_type", "business");
+    await page.click(tid("add:buyer.address"));
+    await page.fill(f("buyer.address.street"), "Example Street 1");
+    await page.fill(f("buyer.address.city"), "Zagreb");
+    await page.fill(f("buyer.address.postal_code"), "10000");
+    await page.fill(f("buyer.address.country"), "HR");
+    await page.fill(f("lines[0].description"), "Consulting");
+    await page.fill(f("lines[0].quantity"), "2");
+    await page.fill(f("lines[0].unit_price"), "50.00");
+    await page.click(tid("add:lines"));
+    await page.fill(f("lines[1].description"), "Travel");
+    await page.fill(f("lines[1].quantity"), "1.5");
+    await page.fill(f("lines[1].unit_price"), "20.00");
+    await pick("lines[1].vat_category", "S");
+    await page.fill(f("lines[0].vat_rate"), "");
+
+    const body = (await rawBody()) as { lines: Array<Record<string, unknown>>; buyer: Record<string, unknown> };
+    assert.equal(body.lines.length, 2);
+    assert.deepEqual(body.lines[1], { description: "Travel", quantity: "1.5", unit_price: "20.00", vat_category: "S" });
+    assert.equal(body.lines[0]?.vat_rate, "", "an emptied text field is an empty string, not omitted");
+    assert.equal((body.buyer.address as Record<string, unknown>).country, "HR");
+    assert.equal("currency" in body, false, "untouched optional fields are not sent");
+    await page.click(tid("omit:lines[0].vat_rate"));
+
+    // Raw JSON and the form share one body: an edit in Raw JSON is in the form, an unknown key is kept.
+    await page.click(tid("body-mode-raw"));
+    const text = await page.eval<string>(`document.querySelector('${tid("body")}').value`);
+    await page.fill(tid("body"), text.replace(/^\{/, '{\n  "currency": "USD",\n  "x_extra": 1,'));
+    await page.click(tid("body-mode-form"));
+    await page.waitFor(`document.querySelector('${f("currency")}')`);
+    assert.equal(await page.eval(`document.querySelector('${f("currency")}').value`), "USD");
+    assert.ok((await page.text(tid("unknown:"))).includes("x_extra"));
+    await page.fill(f("currency"), "EUR");
+    const kept = (await rawBody()) as Record<string, unknown>;
+    assert.equal(kept.x_extra, 1, "a key the form does not show survives a form edit");
+    assert.equal(kept.currency, "EUR");
+    await page.click(tid("body-mode-raw"));
+    await page.fill(tid("body"), JSON.stringify({ ...kept, x_extra: undefined }, null, 2));
+    // Duplicate keys cannot be shown in the form without loss: the text is kept and the form says so.
+    await page.fill(tid("body"), '{"kind":"invoice","kind":"advance"}');
+    await page.click(tid("body-mode-form"));
+    await page.waitFor(`document.querySelector('${tid("form-lossy")}')`);
+    await page.click(tid("body-mode-raw"));
+    assert.equal(await page.eval(`document.querySelector('${tid("body")}').value`), '{"kind":"invoice","kind":"advance"}');
+    await page.fill(tid("body"), JSON.stringify({ ...kept, x_extra: undefined }, null, 2));
+    await page.click(tid("body-mode-form"));
+
+    // The prepared request shows the exact body; the mock server receives it.
+    await page.waitFor(`document.querySelector('.val-ok')`);
+    const before = mock.requests.length;
+    const r = await sendAndWait();
+    assert.equal(r.outcome, "success");
+    assert.equal(mock.requests.length, before + 1);
+    const sent = lastBody();
+    assert.deepEqual(sent, JSON.parse(JSON.stringify({ ...kept, x_extra: undefined })));
+    assert.equal((sent.lines as unknown[]).length, 2);
+    assert.equal(typeof (sent.lines as Array<Record<string, unknown>>)[0]?.quantity, "string", "decimal strings stay strings");
+  });
+
+  it("blocks an invalid normal send with field errors, shows server field errors, and sends invalid bodies in negative mode", async () => {
+    // Missing required field: refused locally, the error is next to the control.
+    await page.click(tid("btab-body"));
+    await pick("kind", "— omitted —");
+    const before = mock.requests.length;
+    const refused = await sendAndWait();
+    assert.notEqual(refused.outcome, "success");
+    assert.equal(mock.requests.length, before, "nothing is sent");
+    await page.waitFor(`document.querySelector('${tid("err:kind")}') && !document.querySelector('${tid("err:kind")}').hidden`);
+    assert.ok(await page.eval(`Boolean(document.querySelector('${tid("body-issue-count")}'))`), "the Body tab shows the findings");
+    await pick("kind", "invoice");
+    await page.waitFor(`document.querySelector('${tid("err:kind")}').hidden`);
+
+    // The server's validation_failed details appear next to the field and go away when it is corrected.
+    await page.fill(f("lines[1].quantity"), "0");
+    await page.waitFor(`document.querySelector('.val-ok')`);
+    const r = await sendAndWait();
+    assert.match(r.status, /^422/);
+    await page.waitFor(`document.querySelector('${tid("err:lines[1].quantity")}') && !document.querySelector('${tid("err:lines[1].quantity")}').hidden`);
+    assert.ok((await page.text(tid("err:lines[1].quantity"))).includes("Quantity must not be zero."));
+    assert.ok((await page.text(".inspector")).includes("validation_failed"), "the full error stays in the Response Inspector");
+    await page.fill(f("lines[1].quantity"), "3");
+    assert.equal(await visible(tid("err:lines[1].quantity")), false, "a corrected field's server error is cleared");
+
+    // Negative mode: a missing required field, a wrong type and invalid JSON are sent.
+    await page.click(tid("negative-toggle"));
+    await page.waitFor(`document.querySelector('${tid("negative-auth")}')`);
+    await page.click(tid("btab-body"));
+    await pick("kind", "— omitted —");
+    await page.fill(f("lines[0].quantity"), "");
+    await page.click(tid("body-mode-raw"));
+    const t = await page.eval<string>(`document.querySelector('${tid("body")}').value`);
+    await page.fill(tid("body"), t.replace(/^\{/, '{\n  "buyer_extra": true,').replace('"Consulting"', "42"));
+    let n = mock.requests.length;
+    await sendAndWait();
+    assert.equal(mock.requests.length, n + 1);
+    const wrong = lastBody();
+    assert.equal("kind" in wrong, false);
+    assert.equal((wrong.lines as Array<Record<string, unknown>>)[0]?.description, 42);
+    await page.fill(tid("body"), '{"kind": ');
+    n = mock.requests.length;
+    await sendAndWait();
+    assert.equal(mock.requests.length, n + 1);
+    assert.equal(mock.requests.at(-1)?.body, '{"kind": ');
+    await page.click(tid("body-mode-form"));
+    await page.waitFor(`document.querySelector('${tid("form-unparsable")}')`);
+    await page.click(tid("goto-raw"));
+    await page.fill(tid("body"), "{}");
+    await page.click(tid("negative-toggle"));
+  });
+
+  it("builds POST /contacts and POST /items with the same renderer, and generates a sample on request only", async () => {
+    await page.goto(`${ex.url}#/explorer/contactCreate`);
+    await page.waitFor(`document.querySelector('${tid("body-form")}')`);
+    await page.fill(f("name"), "Example Contact d.o.o.");
+    await pick("party_type", "business");
+    await page.fill(f("address.street"), "Example Street 2");
+    await page.fill(f("address.city"), "Split");
+    await page.fill(f("address.postal_code"), "21000");
+    await page.fill(f("address.country"), "HR");
+    await page.waitFor(`document.querySelector('.val-ok')`);
+    let r = await sendAndWait();
+    assert.equal(r.outcome, "success");
+    assert.deepEqual(lastBody(), { name: "Example Contact d.o.o.", party_type: "business", address: { street: "Example Street 2", city: "Split", postal_code: "21000", country: "HR" } });
+
+    await page.goto(`${ex.url}#/explorer/itemCreate`);
+    await page.waitFor(`document.querySelector('${tid("body-form")}')`);
+    await page.fill(tid("dkey:names"), "hr");
+    await page.click(tid("add:names"));
+    await page.fill(f("names.hr"), "Example service");
+    await page.fill(f("rate"), "10.00");
+    await pick("tracks_stock", "false");
+    await page.waitFor(`document.querySelector('.val-ok')`);
+    r = await sendAndWait();
+    assert.equal(r.outcome, "success");
+    assert.deepEqual(lastBody(), { names: { hr: "Example service" }, rate: "10.00", tracks_stock: false });
+
+    const before = mock.requests.length;
+    await page.click(tid("body-sample"));
+    await page.click(tid("sample-confirm"));
+    await page.waitFor(`document.querySelector('${f("rate")}')?.value === "1.00"`);
+    assert.equal(mock.requests.length, before, "generating a sample sends nothing");
+    mock.overrides = {};
   });
 
   it("renders a usable mobile layout", async () => {

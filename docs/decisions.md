@@ -140,6 +140,8 @@ the reasoning stays findable.
 | P14 | Explorer end-to-end test: a minimal Chrome DevTools Protocol driver over Node.js's built-in WebSocket | API-DEV-M03 |
 | P15 | Explorer server: fixed default port 4780 with a clear conflict message; session token embedded in the page | API-DEV-M03 |
 | P16 | Explorer saved keys: `@napi-rs/keyring` as an optional dependency, one entry per profile, identity-bound | API-DEV-M03 |
+| P17 | Explorer body form: a small schema-to-form renderer of its own (no form library); the body text is the only state, the Core's Ajv validation the only validator; structures it cannot represent stay JSON | API-DEV-M03 |
+| P18 | Public content scan: tooling gets every rule; intentional fixture text is allowed by exact file/pattern/text entries in `scripts/lib/content-allowlist.json`, never for secrets or paths | API-DEV-M03 |
 
 **P01: `yaml`.** The most widely used maintained YAML library for JavaScript, without dependencies; supports YAML
 1.1 and 1.2 schemas, which the export uses to make the published YAML mean the same to YAML 1.1 and 1.2 readers

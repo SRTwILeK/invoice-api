@@ -3,10 +3,14 @@
 Changes of the EasyInvoice public API contract, newest first. Changes of the developer tools in this repository are
 in [CHANGELOG.md](../CHANGELOG.md). How versions work: [API versioning](versioning.md).
 
-## Contract revision 2026-12-16, updated source (release candidate)
+## Contract revision 2026-12-16, updated source (released 2026-12-16)
 
 The source contract was extended without a new revision identifier; the manifest's source checksum identifies this
-version. The release specification is a **candidate** until the owner accepts the new operations.
+version. The owner accepted it on 2026-12-16; the release specification is **released** (which says nothing about
+deployment: only a server's `GET /capabilities` does).
+
+- Every idempotent write now lists `idempotent_reply_unavailable`: a repeat of a request completed more than 90 days
+  ago whose reply cannot be rebuilt is refused with that code and never run again ([idempotency](idempotency.md)).
 
 **Newly implemented** (`x-status: available`; in the release specification):
 

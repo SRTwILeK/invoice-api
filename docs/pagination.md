@@ -1,7 +1,7 @@
 # Pagination and filtering
 
 > **Status: implemented** for `GET /contacts`, `GET /items`, `GET /invoices` and `GET /reference-data/{set}` in the
-> current contract revision (release candidate). `GET /operations` is **planned**.
+> current contract revision (released). `GET /operations` is **planned**.
 
 ## Cursor pagination
 

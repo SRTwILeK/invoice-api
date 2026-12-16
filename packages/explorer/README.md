@@ -1,6 +1,6 @@
 # EasyInvoice API Explorer
 
-Status: **implemented (API-DEV-M03, in review)**. Version `0.1.0-dev`, not released.
+Status: **implemented (API-DEV-M03, accepted)**. Version `0.1.0-dev`, not released.
 
 A local graphical tool for exploring and manually testing the EasyInvoice public REST API. It runs on your own
 computer and opens in your own browser; it is not a hosted service and sends nothing anywhere except to the
@@ -48,17 +48,36 @@ another one; it does not pick a different port silently.
   tag, method badges, implemented or planned status, required scopes, and (after a connection test) whether the key
   has the scopes and the server offers the capability. Availability on a server is never assumed from the
   specification: before a connection test it is shown as "not checked".
-- **Request Builder**: path and query parameters, headers, JSON or raw body (with an example generated from the
-  schema), `Idempotency-Key` generation, required markers, validation feedback against the contract, a preview of
-  the prepared request without credentials; Send, Cancel, Reset, Generate code. A custom request (any method and
-  URL on the connection's server) is available as well.
+- **Request Builder**: path and query parameters, headers, the request body, `Idempotency-Key` generation,
+  required markers, validation feedback against the contract, a preview of the prepared request without
+  credentials; Send, Cancel, Reset, Generate code. A custom request (any method and URL on the connection's
+  server) is available as well. An operation that requires a body opens on the Body tab; one that needs only
+  parameters opens on Parameters; a tab with missing required input or contract findings is marked.
+- **Request body form**: generated from the operation's `application/json` schema in the published specification
+  (`$ref`s resolved), the same renderer for every operation. Three views of one body: **Form**, **Raw JSON** and
+  **Schema** (every field with its documentation). Required fields are always shown; optional fields sit in a
+  collapsible section and are sent only when filled. Each field shows whether it is omitted, an empty string,
+  `null` or a value; a server default is shown, never filled in. Nested objects are grouped; lists of objects can
+  be added, removed and reordered within their limits; dictionaries are edited as key/value rows. Decimal strings
+  stay strings, numbers stay numbers. An object's description (where the contract writes conditional rules such as
+  "either `contact_id` or an inline buyer") is shown with it; such fields are not marked required, because the
+  contract does not say so in machine-readable form. Fields the contract documents as not available are kept
+  apart. What the form cannot show faithfully (a choice between structures, a value of the wrong shape, keys the
+  schema does not describe) stays as JSON with the reason; a body text that the form would change (duplicate keys,
+  over-long numbers, invalid JSON) is kept in Raw JSON with a warning. **Generate sample** fills synthetic values
+  from the schema on request only, sends nothing, and does not apply rules that exist only in descriptions.
+  Contract findings of the Core's validation appear next to the fields (edited fields at once, all after a send
+  attempt) and block a normal send; a server's `validation_failed` details appear next to the fields they name
+  until the field is edited, and the full error stays in the Response Inspector. In negative testing mode anything
+  can be sent, invalid JSON included (Raw JSON). The body text is exactly what is prepared, previewed, used for
+  generated code and sent.
 - **Contextual help**: a small `?` next to every documented item (the endpoint, path, query and header
   parameters, the `Idempotency-Key`, the request body and each of its fields, nested ones included, and granted
   scopes on the Overview). Hover, click, tap or keyboard (Enter, Escape) open one shared popover; on a phone it is
   a bottom sheet. Its content comes only from the selected specification (`$ref`s resolved): description, type,
   format, required or optional, default, limits, accepted values, the contract's own example, other constraints,
-  deprecation. Where the contract has no description, it says so instead of inventing one. The raw JSON editor
-  stays as it is; the body's fields are documented in a list beside it.
+  deprecation. Where the contract has no description, it says so instead of inventing one. Every body field in
+  the form has its own `?`, which adds the rules of the enclosing object and the field's availability.
 - **Response Inspector**: status, duration, size, `X-Request-Id`, content type, error code and message, contract
   validation; tabs Response, Raw, Headers, Sent request, Validation; copy and download. It names the outcome:
   local validation failure, refused by the safety policy, authentication failure, network failure or timeout,
@@ -129,12 +148,16 @@ For the owner, with a real DEMO key; automated tests use only the local mock ser
 6. **Generate code** for `GET /me`; run the cURL or another sample with `EASYINVOICE_API_KEY` set in your shell.
 7. **History**: the requests are listed with status and request id; load one into the builder (nothing is sent);
    clear the history.
-8. Switch the theme (light, dark, system) and check the layout on a narrow window.
-9. Stop with Ctrl+C, start again: the connection is still there and shows "Saved on this device" (if "Remember API
+8. **Explorer → POST /invoices** (with a test that only creates a DEMO draft): the Body tab opens with the form.
+   Fill the buyer and two lines (or use **Generate sample** and edit it), compare **Raw JSON** and the
+   **Prepared request**, send, and check that the reply's field errors, if any, appear next to the fields. Try
+   `POST /contacts` and `POST /items` the same way.
+9. Switch the theme (light, dark, system) and check the layout on a narrow window.
+10. Stop with Ctrl+C, start again: the connection is still there and shows "Saved on this device" (if "Remember API
    key on this device" was checked in step 2); **Test connection** works without entering the key again. Then
    **Remove saved key**, restart, and confirm that the key is gone. (A key entered with the box unchecked is gone
    after a restart.)
-10. Optional, only with a PROD key and without a write: add a PROD connection, check the red banner, and test the
+11. Optional, only with a PROD key and without a write: add a PROD connection, check the red banner, and test the
     connection (reads only). Do not confirm a PROD write unless it is intended.
 
 ## Development

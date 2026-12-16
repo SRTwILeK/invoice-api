@@ -1,0 +1,19 @@
+{
+  "description": "Intentional matches of the internal-reference patterns in public files: synthetic fixtures of the contract export and the scanner's own pattern descriptions. Each entry allows one exact text, for one pattern, in one file; any other match in the same file is still a finding. Credentials and absolute paths can never be allowed. An entry that no longer matches anything fails the content check. Every identifier here is fictional.",
+  "entries": [
+    { "file": "scripts/lib/patterns.ts", "pattern": "class-member", "match": "Class::member", "reason": "describes the pattern itself" },
+    { "file": "scripts/lib/scan.ts", "pattern": "class-member", "match": "selector::pseudo", "reason": "explains the stylesheet exception" },
+    { "file": "tests/fixtures/contract/source.yaml", "pattern": "class-member", "match": "WidgetStore::persist", "reason": "synthetic internal text the export must remove" },
+    { "file": "tests/fixtures/contract/source.yaml", "pattern": "class-member", "match": "WidgetStore::list", "reason": "synthetic internal text the export must rewrite" },
+    { "file": "tests/fixtures/contract/source.yaml", "pattern": "internal-doc-path", "match": "docs/internal/widgets.md", "reason": "synthetic internal path the export must remove" },
+    { "file": "tests/fixtures/contract/source.yaml", "pattern": "internal-doc-path", "match": "docs/internal/errors.md", "reason": "synthetic internal path the export must remove" },
+    { "file": "tests/fixtures/contract/source.yaml", "pattern": "decision-id", "match": "OD-ABC-3", "reason": "synthetic decision identifier the export must remove" },
+    { "file": "tests/contract/export.test.ts", "pattern": "decision-id", "match": "OD-ABC-3", "reason": "asserts the synthetic identifier is removed" },
+    { "file": "tests/contract/export.test.ts", "pattern": "class-member", "match": "WidgetStore::create", "reason": "injects synthetic internal text to prove the export stops" },
+    { "file": "tests/contract/export.test.ts", "pattern": "class-member", "match": "WidgetStore::list", "reason": "matches the synthetic fixture text" },
+    { "file": "tests/contract/export.test.ts", "pattern": "class-member", "match": "WidgetStore::listAll", "reason": "changes the synthetic fixture text to prove stale rules stop the export" },
+    { "file": "tests/examples/examples.test.ts", "pattern": "source-file", "match": "easyinvoice.php", "reason": "the public PHP example in examples/php" },
+    { "file": "packages/explorer/test/codegen.test.ts", "pattern": "source-file", "match": "check.php", "reason": "a temporary file for the PHP syntax check of generated code" },
+    { "file": "packages/explorer/test/codegen.test.ts", "pattern": "source-file", "match": "code.php", "reason": "the generated PHP code (a property of the generated code object)" }
+  ]
+}
