@@ -32,6 +32,9 @@ export interface Identity {
 export interface CapabilityBlocker {
   readonly code: string;
   readonly message: string | undefined;
+  /** The feature that is switched off, when the server names one. */
+  readonly feature: string | undefined;
+  readonly retryable: boolean | undefined;
 }
 
 export interface CapabilityState {
@@ -40,6 +43,8 @@ export interface CapabilityState {
   readonly available: boolean | null;
   readonly inScope: boolean | undefined;
   readonly blockers: readonly CapabilityBlocker[];
+  /** Conditions that do not block, as the server words them. */
+  readonly warnings: readonly string[];
   /** Informational only, as the server sends it (kept while servers still return it). */
   readonly milestone: string | undefined;
 }
@@ -106,13 +111,14 @@ export function parseCapabilities(value: unknown): CapabilitiesSummary | undefin
   const capabilities: CapabilityState[] = Object.entries(obj(o.capabilities) ?? {}).map(([name, raw]) => {
     const c = obj(raw) ?? {};
     const blockers = Array.isArray(c.blockers)
-      ? c.blockers.map(obj).filter((b): b is Obj => b !== undefined).map((b) => ({ code: str(b.code) ?? "unknown", message: str(b.message) }))
+      ? c.blockers.map(obj).filter((b): b is Obj => b !== undefined).map((b) => ({ code: str(b.code) ?? "unknown", message: str(b.message), feature: str(b.feature), retryable: typeof b.retryable === "boolean" ? b.retryable : undefined }))
       : [];
     return {
       name,
       available: c.available === true ? true : c.available === false ? false : null,
       inScope: typeof c.in_scope === "boolean" ? c.in_scope : undefined,
       blockers,
+      warnings: strs(c.warnings),
       milestone: str(c.milestone),
     };
   });

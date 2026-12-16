@@ -441,7 +441,7 @@ export class ApiClient {
     let res: Response;
     try {
       const init: RequestInit = { method: exe.method, headers, redirect: "manual", signal };
-      if (exe.body !== undefined) init.body = exe.body;
+      if (exe.body !== undefined) init.body = exe.body as NonNullable<RequestInit["body"]>;
       res = await fetch(exe.url, init);
     } catch (e) {
       if (signal.aborted) return failure(abortCode(), timeout.aborted ? `No response within ${exe.timeoutMs} ms.` : "The request was cancelled.");

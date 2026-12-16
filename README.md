@@ -69,10 +69,21 @@ examples/         synthetic integration examples (cURL, PHP, Python, JavaScript)
 scripts/          contract export, verification, content and link checks, reference generator
 tests/            tests and synthetic fixtures
 tasks/            milestone task documents
+packages/core/    Shared API Core (connections, requests, validation, DEMO/PROD policy)
+packages/explorer/ API Explorer: local browser GUI (in review)
 ```
 
-The Core, the Explorer and the Test Runner (`packages/`) arrive with their milestones; see
-[docs/architecture.md](docs/architecture.md).
+The Test Runner arrives with its milestone; see [docs/architecture.md](docs/architecture.md).
+
+## API Explorer
+
+```sh
+npm ci
+npm start                # opens the Explorer at http://127.0.0.1:4780/ in your browser
+```
+
+A local graphical tool for exploring and testing the API with your own DEMO key. It runs on your computer only and
+keeps API keys in memory. Details: [packages/explorer/README.md](packages/explorer/README.md).
 
 ## Development
 

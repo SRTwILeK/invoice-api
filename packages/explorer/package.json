@@ -1,0 +1,17 @@
+{
+  "name": "@easyinvoice/api-explorer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "EasyInvoice API Explorer: a local, browser-based graphical tool for the EasyInvoice public REST API, built on the shared API Core.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "bin": {
+    "easyinvoice-explorer": "./src/server/main.ts"
+  },
+  "dependencies": {
+    "@easyinvoice/api-core": "0.0.0"
+  }
+}

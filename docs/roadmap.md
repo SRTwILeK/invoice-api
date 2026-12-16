@@ -11,7 +11,7 @@ the next one does not start automatically.
 | API-DEV-M00 | Initialization | **DONE** (accepted 2026-12-16) | [M00](../tasks/API-DEV-M00-initialization.md) |
 | API-DEV-M01 | Public documentation and contract | **DONE** (accepted 2026-12-16) | [M01](../tasks/API-DEV-M01-documentation-and-contract.md) |
 | API-DEV-M02 | Shared API Core | **DONE** (accepted 2026-12-16) | [M02](../tasks/API-DEV-M02-api-core.md) |
-| API-DEV-M03 | API Explorer V1 | not started | [M03](../tasks/API-DEV-M03-explorer.md) |
+| API-DEV-M03 | API Explorer V1 | **REVIEW** (implemented 2026-12-16; review changes: contextual help, Overview dashboard; awaiting the owner's inspection) | [M03](../tasks/API-DEV-M03-explorer.md) |
 | API-DEV-M04 | Test Runner V1 | not started | [M04](../tasks/API-DEV-M04-test-runner.md) |
 | API-DEV-M05 | Public v0.1.0 release | not started | [M05](../tasks/API-DEV-M05-release-0.1.0.md) |
 | API-DEV-M06 | Business test suites | not started (incremental, follows API-01) | [M06](../tasks/API-DEV-M06-business-test-suites.md) |
@@ -45,7 +45,8 @@ JSON Schema validation, diagnostics, response handling, credential redaction, un
 
 **M03: API Explorer V1.** Local loopback server, professional GUI in the EasyInvoice Adriatic style (light and
 dark), connections, Overview, OpenAPI endpoint browser, Request Builder, Response Inspector, negative testing mode,
-request history, example code (cURL, PHP, Python, JavaScript).
+request history, example code (cURL, PHP, Python, JavaScript). Added during review: contextual parameter
+documentation from the specification, and a redesigned Overview dashboard.
 
 **M04: Test Runner V1.** CLI, shared execution engine, connection / authentication / capabilities / environment
 isolation / contract validation suites, PASS/FAIL/SKIPPED reports, JSON export, Explorer integration.

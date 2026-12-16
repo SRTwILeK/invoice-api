@@ -1,0 +1,227 @@
+// The JSON interface between the Explorer UI and its local server. Type-only: shared by both sides, nothing here
+// runs in the browser.
+
+import type {
+  CapabilitiesSummary,
+  ContractInfo,
+  DiagnosticRecord,
+  Environment,
+  Identity,
+  NegativeAuth,
+  PreparedRequest,
+  SpecificationType,
+} from "@easyinvoice/api-core";
+
+export type { DiagnosticRecord, Environment, NegativeAuth, SpecificationType };
+
+export interface KeyStatus {
+  readonly present: boolean;
+  /** Display form with the secret hidden: `inv_demo_acme.[REDACTED]`. */
+  readonly hint: string | undefined;
+  readonly environment: Environment | undefined;
+  readonly companyId: string | undefined;
+}
+
+export interface ConnectionView {
+  readonly id: string;
+  readonly name: string;
+  readonly baseUrl: string;
+  readonly environment: Environment;
+  readonly timeoutMs: number;
+  readonly key: KeyStatus;
+  readonly lastCheck: { readonly checkedAt: string; readonly ok: boolean } | undefined;
+}
+
+export interface ConnectionInput {
+  readonly name: string;
+  readonly baseUrl: string;
+  readonly environment: Environment;
+  readonly timeoutMs?: number;
+}
+
+export interface AppState {
+  readonly version: string;
+  readonly connections: readonly ConnectionView[];
+  readonly activeConnectionId: string | undefined;
+  readonly persistence: { readonly enabled: boolean; readonly location: string | undefined };
+  readonly contracts: Readonly<Record<SpecificationType, ContractInfo>>;
+  readonly historySize: number;
+}
+
+export interface ParameterView {
+  readonly name: string;
+  readonly in: "path" | "query" | "header" | "cookie";
+  readonly required: boolean;
+  readonly description: string | undefined;
+  readonly schema: unknown;
+  /** A value to prefill: the contract's example, or one generated from the schema. */
+  readonly example: unknown;
+  /** The contract's own example (parameter or schema), never a generated one; for the contextual help. */
+  readonly contractExample: unknown;
+  readonly deprecated: boolean;
+}
+
+export interface OperationView {
+  readonly operationId: string;
+  readonly method: string;
+  readonly path: string;
+  readonly summary: string | undefined;
+  readonly description: string | undefined;
+  readonly tags: readonly string[];
+  readonly status: "available" | "planned" | "unknown";
+  readonly environments: readonly Environment[];
+  readonly scopes: readonly string[];
+  readonly conditionalScopes: unknown;
+  readonly accessModels: readonly string[] | undefined;
+  readonly feature: string | undefined;
+  readonly errors: readonly string[];
+  readonly deprecated: boolean;
+  readonly idempotencyKey: "required" | "optional" | "none";
+  /** The operation's `Idempotency-Key` header parameter (edited in its own field, so not in `parameters`). */
+  readonly idempotencyParameter: ParameterView | undefined;
+  readonly parameters: readonly ParameterView[];
+  readonly requestBody:
+    | { readonly required: boolean; readonly contentTypes: readonly string[]; readonly schema: unknown; readonly example: unknown; readonly fullExample: unknown }
+    | undefined;
+  readonly responses: ReadonlyArray<{ readonly status: string; readonly description: string | undefined; readonly contentTypes: readonly string[]; readonly headers: readonly string[] }>;
+}
+
+export interface SpecView {
+  readonly type: SpecificationType;
+  readonly contract: ContractInfo;
+  readonly tags: ReadonlyArray<{ readonly name: string; readonly description: string | undefined }>;
+  readonly operations: readonly OperationView[];
+}
+
+export interface KeyValueRow {
+  readonly name: string;
+  readonly value: string;
+  readonly enabled: boolean;
+}
+
+/** What the Request Builder sends to be prepared. */
+export interface BuilderInput {
+  readonly spec: SpecificationType;
+  readonly operationId: string | undefined;
+  readonly method: string;
+  /** A full URL typed or edited by the developer; when set it replaces the operation's path. */
+  readonly customUrl: string | undefined;
+  readonly pathParams: Readonly<Record<string, string>>;
+  readonly query: readonly KeyValueRow[];
+  readonly headers: readonly KeyValueRow[];
+  readonly body: { readonly type: "none" | "json" | "raw"; readonly text: string; readonly contentType: string };
+  readonly idempotencyKey: string;
+  readonly negative: boolean;
+  readonly negativeAuth: NegativeAuth | "none";
+  readonly allowPlanned: boolean;
+}
+
+export interface PrepareRequest {
+  readonly connectionId: string;
+  readonly input: BuilderInput;
+}
+
+export interface PrepareResponse {
+  readonly prepareId: string;
+  readonly prepared: PreparedRequest;
+  /** A manual PROD write: the confirmation dialog must be shown and the fingerprint sent back. */
+  readonly confirmationRequired: boolean;
+}
+
+/** A request that cannot be formed at all (not sent): bad URL, invalid JSON text, reserved header. */
+export interface InputError {
+  readonly error: { readonly code: string; readonly message: string };
+}
+
+export type OutcomeKind =
+  | "success"
+  | "redirect"
+  | "api-error"
+  | "auth-failure"
+  | "network-failure"
+  | "policy-refusal"
+  | "local-validation";
+
+export interface ExecuteRequest {
+  readonly prepareId: string;
+  readonly execId: string;
+  /** For a PROD write: the fingerprint of the request the developer confirmed in the dialog. */
+  readonly confirmedFingerprint?: string;
+}
+
+export interface HistorySummary {
+  readonly id: string;
+  readonly at: string;
+  readonly source: "explorer" | "connection-test";
+  readonly connectionId: string;
+  readonly connectionName: string;
+  readonly environment: Environment;
+  readonly method: string;
+  readonly url: string;
+  readonly operationId: string | undefined;
+  readonly outcome: OutcomeKind;
+  readonly status: number | undefined;
+  readonly durationMs: number | undefined;
+  readonly requestId: string | undefined;
+  readonly negative: boolean;
+}
+
+export interface HistoryEntry extends HistorySummary {
+  /** The builder input, redacted; `undefined` for connection tests. */
+  readonly input: BuilderInput | undefined;
+  readonly record: DiagnosticRecord;
+  /** A binary body is kept in memory for an explicit download only. */
+  readonly binaryAvailable: boolean;
+}
+
+export interface ExecuteResponse {
+  readonly entry: HistoryEntry;
+}
+
+export interface CallSummary<T> {
+  readonly kind: "ok" | "api-error" | "failed";
+  readonly value: T | undefined;
+  readonly status: number | undefined;
+  readonly errorCode: string | undefined;
+  readonly message: string | undefined;
+  readonly requestId: string | undefined;
+  readonly durationMs: number | undefined;
+  readonly historyId: string;
+  readonly outcome: OutcomeKind;
+}
+
+export interface OverviewView {
+  readonly connectionId: string;
+  readonly connectionName: string;
+  readonly baseUrl: string;
+  readonly environment: Environment;
+  readonly checkedAt: string;
+  readonly ok: boolean;
+  readonly key: KeyStatus;
+  readonly identity: CallSummary<Identity>;
+  readonly capabilities: CallSummary<CapabilitiesSummary>;
+  readonly lastSuccessAt: string | undefined;
+}
+
+export interface CodeSamples {
+  readonly curl: string;
+  readonly php: string;
+  readonly python: string;
+  readonly javascript: string;
+}
+
+export interface DocEntry {
+  readonly slug: string;
+  readonly title: string;
+  readonly group: string;
+  readonly source: string;
+}
+
+export interface DocPage extends DocEntry {
+  readonly html: string;
+}
+
+export interface DocsCatalog {
+  readonly contractRevision: string | undefined;
+  readonly groups: ReadonlyArray<{ readonly name: string; readonly entries: readonly DocEntry[] }>;
+}

@@ -22,6 +22,10 @@ export interface ParameterInfo {
   readonly schemaPointer: string | undefined;
   readonly style: string;
   readonly explode: boolean;
+  /** The parameter is marked `deprecated: true`. */
+  readonly deprecated: boolean;
+  /** The parameter's `example`, or the value of its first `examples` entry. */
+  readonly example: Json | undefined;
 }
 
 export interface MediaTypeInfo {
@@ -147,6 +151,13 @@ function mediaTypes(doc: JsonObject, content: Json, at: string): MediaTypeInfo[]
   });
 }
 
+function parameterExample(value: JsonObject): Json | undefined {
+  if (value.example !== undefined) return value.example;
+  if (!isObject(value.examples)) return undefined;
+  const first = Object.values(value.examples)[0];
+  return isObject(first) ? first.value : undefined;
+}
+
 function parameterInfo(doc: JsonObject, raw: Json, at: string): ParameterInfo {
   const { value, pointer: where } = deref(doc, raw, at);
   if (!isObject(value) || typeof value.name !== "string" || typeof value.in !== "string") {
@@ -163,6 +174,8 @@ function parameterInfo(doc: JsonObject, raw: Json, at: string): ParameterInfo {
     schemaPointer: value.schema === undefined ? undefined : `${where}/schema`,
     style,
     explode: typeof value.explode === "boolean" ? value.explode : style === "form",
+    deprecated: value.deprecated === true,
+    example: parameterExample(value),
   });
 }
 

@@ -9,11 +9,27 @@ Changes of the EasyInvoice API itself are recorded in the [API changelog](docs/a
 
 ### Fixed
 
+- Public content scan: CSS pseudo-elements in stylesheets are no longer reported as class members.
 - Contract export: the committed-source check no longer depends on path arithmetic (failed on Windows) and is
   independent of line-break conversion on checkout.
 
 ### Added
 
+- API-DEV-M03 (in review): API Explorer V1 in `packages/explorer`, started with `npm start`: loopback-only local
+  server with `Host`/`Origin` checks, a per-start session token and a strict Content-Security-Policy; connections
+  (several, DEMO default, saved without keys; keys in memory only); Overview after an explicit connection test;
+  three-panel Explorer (endpoint navigation from the release or preview specification, Request Builder, Response
+  Inspector) built on the Core; negative testing mode; PROD write confirmation bound to the exact request;
+  session history; example code in cURL, PHP, Python and JavaScript; Documentation view of the repository's
+  documents; Adriatic light and dark themes, responsive layout. Tests: server security, sessions and keys,
+  execution outcomes, PROD confirmation, history, code generation (run against a mock server), documentation,
+  UI logic, theme contrast, and a real-browser smoke test (`npm run test:e2e`, also in CI). Decisions P12–P15.
+  Review changes: contextual help for endpoints, path, query and header parameters, the `Idempotency-Key`, the
+  request body and its (nested) fields, generated from the selected specification only; a redesigned Overview
+  dashboard (wider on large screens, status figures, standalone alerts, a unified and filterable capabilities
+  table, sidebar with scopes, rate limits and environment details, a setup checklist before the first successful
+  test). Core: parameters keep `deprecated` and their own example; capabilities keep each blocker's `feature` and
+  `retryable` and a capability's `warnings`.
 - API-DEV-M02 (accepted 2026-12-16): shared API Core in `packages/core` (npm workspace): connection profiles with DEMO default,
   base URL validation and in-memory API keys; native `fetch` transport with timeouts, cancellation, response size
   limit, no redirects and no retries; prepared requests with a redacted inspection form; operation registry built

@@ -58,6 +58,15 @@ task), [docs/decisions.md](docs/decisions.md) (D01–D07), [docs/architecture.md
 - TLS verification on; redirects never followed automatically; local server on loopback only with Host/Origin
   checks and a session token.
 
+## Visual verification and screenshots
+
+- UI changes still need visual verification in the real browser, but quick, targeted and proportional to the change.
+- Do not create screenshots by default: no before/after sets, no per-screen, per-theme or per-resolution
+  collections, no screenshot reports or montages, and no browser sessions run only to produce screenshots.
+- Screenshots are allowed only when the owner asks for them, to investigate a visual defect, when a specific visual
+  result cannot be checked efficiently another way, or to diagnose a failed automated browser test.
+- Browser smoke tests run without screenshot artifacts (`EXPLORER_E2E_SCREENSHOTS` stays unset).
+
 ## Before handing work back
 
 - Scan changed files for credential patterns, absolute paths and internal backend identifiers.

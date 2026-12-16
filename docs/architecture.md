@@ -132,6 +132,8 @@ The tools handle real credentials for real companies. These rules apply to all c
   of the UI, and sends no permissive CORS headers.
 - Serves only its own static files and its own JSON endpoints; it is not a general-purpose proxy and only sends
   requests to the servers of the configured connections.
+- Implemented in M03: see [packages/explorer/README.md](../packages/explorer/README.md) (security, data locations)
+  and decisions P12–P15.
 
 **Data**
 
@@ -188,7 +190,7 @@ invoice-api/
 │   └── workflows/
 ├── packages/
 │   ├── core/                         (M02)
-│   ├── explorer/  server/  ui/       (M03)
+│   ├── explorer/  src/server/  src/ui/  test/   (M03)
 │   └── test-runner/                  (M04)
 ├── examples/  curl/  php/  python/  javascript/     (M01: synthetic only)
 ├── tests/  unit/  contract/  fixtures/  suites/

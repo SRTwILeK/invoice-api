@@ -29,3 +29,5 @@ jobs:
       - run: npm run check:content
       - run: npm run check:links
       - run: npm run docs:reference -- --check
+      # Real-browser smoke test of the Explorer (the hosted runners include Chrome; a missing browser fails in CI).
+      - run: npm run test:e2e

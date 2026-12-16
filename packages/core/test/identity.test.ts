@@ -41,6 +41,18 @@ describe("identity and capabilities parsing", () => {
     assert.equal(parseCapabilities("x"), undefined);
     assert.equal(parseIdentity([]), undefined);
   });
+
+  it("keeps every blocker's feature and retryable flag, and a capability's warnings", () => {
+    const caps = parseCapabilities({
+      capabilities: { "invoices.issue": { available: false, blockers: [{ code: "feature_disabled", feature: "fiscalization", retryable: false }, { code: "certificate_missing", message: "m" }], warnings: ["w", 1] } },
+    });
+    const c = caps?.capabilities[0];
+    assert.deepEqual(c?.blockers, [
+      { code: "feature_disabled", message: undefined, feature: "fiscalization", retryable: false },
+      { code: "certificate_missing", message: "m", feature: undefined, retryable: undefined },
+    ]);
+    assert.deepEqual(c?.warnings, ["w"]);
+  });
 });
 
 describe("identity helpers over the client", () => {

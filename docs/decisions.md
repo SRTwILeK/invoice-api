@@ -122,6 +122,10 @@ the reasoning stays findable.
 | P09 | The execution context has no default mode; an unknown caller is refused | API-DEV-M02 |
 | P10 | Negative authentication uses fixed synthetic keys and always the connection's own environment | API-DEV-M02 |
 | P11 | The Core offers no way to disable TLS verification | API-DEV-M02 |
+| P12 | Explorer UI: TypeScript modules served with their types stripped by Node.js; no bundler, no build step | API-DEV-M03 |
+| P13 | Explorer documentation view: a small escaping Markdown renderer for the repository's own documents | API-DEV-M03 |
+| P14 | Explorer end-to-end test: a minimal Chrome DevTools Protocol driver over Node.js's built-in WebSocket | API-DEV-M03 |
+| P15 | Explorer server: fixed default port 4780 with a clear conflict message; session token embedded in the page | API-DEV-M03 |
 
 **P01: `yaml`.** The most widely used maintained YAML library for JavaScript, without dependencies; supports YAML
 1.1 and 1.2 schemas, which the export uses to make the published YAML mean the same to YAML 1.1 and 1.2 readers
@@ -180,3 +184,27 @@ Ordinary connections keep the key-shape and key-environment checks.
 refuses remote requests when the process has disabled it (`NODE_TLS_REJECT_UNAUTHORIZED=0`). Local mock servers
 use plain `http://` on a loopback address instead. A per-connection DEMO exception (architecture) is not
 implemented; it would need a recorded decision with a concrete need.
+
+**P12: UI TypeScript without a build step.** The Explorer's browser code is written as TypeScript ES modules with
+erasable syntax only (P03). The local server strips the type annotations with Node.js's `stripTypeScriptTypes`
+when it serves a module (cached per file) and serves it as JavaScript; `tsc --noEmit -p tsconfig.ui.json` type
+checks it with the DOM library. The function is marked experimental in Node.js 22 and 24, so `npm start` silences
+the experimental warning. Rejected: a bundler (esbuild, Vite: a build step and dependencies for a few dozen
+modules), committed compiled JavaScript (two copies of every file to keep in step).
+
+**P13: Own Markdown renderer.** The Documentation view renders this repository's own Markdown files (headings,
+lists, tables, code, quotes, links). The renderer escapes all text and emits no raw HTML, rewrites links to
+catalog pages into in-app routes and other repository files into links to the public repository, and drops
+other schemes. Rejected: `marked` and `markdown-it` with a sanitizer (two dependencies, and HTML passthrough to
+disable and audit, for a small, known set of documents).
+
+**P14: CDP end-to-end driver.** The real-browser smoke test launches an installed Chrome, Chromium or Edge in
+headless mode and drives it over the Chrome DevTools Protocol with Node.js's built-in `WebSocket` (about 200
+lines). Rejected: Playwright and Puppeteer (large downloads of their own browser builds in `npm ci` for every
+developer and CI job, for one smoke test). GitHub's hosted runners include Chrome on Linux, macOS and Windows.
+
+**P15: Port and session token.** The Explorer listens on `127.0.0.1:4780` by default, so its address is stable
+for bookmarks; `--port 0` picks a free port. A port conflict ends the start with a message naming the likely
+cause (an Explorer already running) and the options; the Explorer never silently moves to another port. The
+per-start session token is embedded in the served page and required as a header on every JSON call; another web
+page cannot read it (no CORS, `Host` and `Origin` checks), and it is never put in a URL or browser storage.

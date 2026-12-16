@@ -39,6 +39,19 @@ describe("operation registry", () => {
     assert.deepEqual(get?.parameters.map((p) => `${p.in}:${p.name}:${p.required}`), ["path:id:true"]);
   });
 
+  it("keeps a parameter's deprecated flag and its own example", () => {
+    const r = loadSpecification({
+      openapi: "3.1.0",
+      paths: { "/a": { get: { operationId: "a", parameters: [
+        { name: "old", in: "query", deprecated: true, example: "x", schema: { type: "string" } },
+        { name: "many", in: "query", examples: { first: { value: 5 } }, schema: { type: "integer" } },
+        { name: "plain", in: "query", schema: { type: "string" } },
+      ] } } },
+    });
+    const ps = r.get("a")?.parameters ?? [];
+    assert.deepEqual(ps.map((p) => [p.name, p.deprecated, p.example]), [["old", true, "x"], ["many", false, 5], ["plain", false, undefined]]);
+  });
+
   it("marks planned operations and their environments", () => {
     const del = reg.get("invoiceDelete");
     assert.equal(del?.status, "planned");

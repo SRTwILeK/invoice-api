@@ -58,5 +58,9 @@ describe("public content safety", () => {
     // Milestone identifiers are only forbidden in the published specification.
     assert.equal(scanText("openapi/openapi.yaml", "delivered in M04").length, 1);
     assert.equal(scanText("docs/roadmap.md", "API-DEV-M04").length, 0);
+    // CSS pseudo-elements are not class members; secrets, paths and other internal shapes are still found in CSS.
+    assert.deepEqual(scanText("ui/styles.css", "input::placeholder { color: red }"), []);
+    assert.equal(scanText("ui/styles.css", "/* see tbl_things */").length, 1);
+    assert.equal(scanText("docs/x.md", "input::placeholder").length, 1);
   });
 });

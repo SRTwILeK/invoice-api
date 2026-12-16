@@ -15,5 +15,6 @@
     "resolveJsonModule": true,
     "skipLibCheck": true
   },
-  "include": ["scripts/**/*.ts", "tests/**/*.ts", "packages/*/src/**/*.ts", "packages/*/test/**/*.ts"]
+  "include": ["scripts/**/*.ts", "tests/**/*.ts", "packages/*/src/**/*.ts", "packages/*/test/**/*.ts"],
+  "exclude": ["packages/explorer/src/ui/**"]
 }

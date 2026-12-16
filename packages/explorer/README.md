@@ -1,0 +1,145 @@
+# EasyInvoice API Explorer
+
+Status: **implemented (API-DEV-M03, in review)**. Version `0.1.0-dev`, not released.
+
+A local graphical tool for exploring and manually testing the EasyInvoice public REST API. It runs on your own
+computer and opens in your own browser; it is not a hosted service and sends nothing anywhere except to the
+EasyInvoice server of the connection you choose. It builds on the [Shared API Core](../core/README.md): every
+request is prepared, validated, checked against the DEMO/PROD policy and sent by the Core.
+
+## Start
+
+Requirements: Node.js 22.18 or newer. No Docker, database or remote service.
+
+```bash
+npm ci
+npm start
+```
+
+The Explorer prints its address (by default `http://127.0.0.1:4780/`) and opens it in your browser. Stop it with
+Ctrl+C.
+
+| Option | Environment variable | Meaning |
+| --- | --- | --- |
+| `--port <n>` | `EASYINVOICE_EXPLORER_PORT` | Port on the loopback address (default 4780; `0` picks a free port) |
+| `--ipv6` |  | Listen on `::1` instead of `127.0.0.1` |
+| `--no-open` | `EASYINVOICE_EXPLORER_NO_OPEN=1` | Do not open the browser |
+| `--data-dir <dir>` | `EASYINVOICE_EXPLORER_DATA_DIR` | Where connection profiles are saved |
+| `--no-persist` |  | Keep connection profiles in memory only |
+
+Options go after `--`: `npm start -- --port 0 --no-open`. When the port is taken, the Explorer says so and suggests
+another one; it does not pick a different port silently.
+
+## What it does
+
+| View | Purpose |
+| --- | --- |
+| **Overview** | A dashboard after an explicit connection test (`GET /me` and `GET /capabilities`): the connection banner (status, server, last check, HTTP status and duration of both calls); API status figures (API version, server and Explorer contract, contract compatibility, platform and company switches, key rate limit, capability count); standalone alerts (failed test with diagnostics, pending legal acceptance, contract mismatch, switches, unreadable sources); company and integration; one searchable, filterable **API capabilities** table with every blocker code, message, feature and warning; key scopes (with the operations that need each); rate limits; DEMO or PROD details. Before a successful test: a setup checklist, never a "connected" claim |
+| **Explorer** | Endpoint navigation, Request Builder and Response Inspector in three resizable panels |
+| **History** | The requests of this session, in memory: inspect, load into the Request Builder (without sending), clear |
+| **Documentation** | The developer documentation of this repository, rendered locally, with the contract revision |
+| **Settings** | Connections (several; rename, delete, switch), API keys, theme |
+| **Test Runner** | Placeholder; the Test Runner arrives with API-DEV-M04 |
+
+### Explorer
+
+- **Endpoint navigation**, generated from the published specification (release or preview): search, grouping by
+  tag, method badges, implemented or planned status, required scopes, and (after a connection test) whether the key
+  has the scopes and the server offers the capability. Availability on a server is never assumed from the
+  specification: before a connection test it is shown as "not checked".
+- **Request Builder**: path and query parameters, headers, JSON or raw body (with an example generated from the
+  schema), `Idempotency-Key` generation, required markers, validation feedback against the contract, a preview of
+  the prepared request without credentials; Send, Cancel, Reset, Generate code. A custom request (any method and
+  URL on the connection's server) is available as well.
+- **Contextual help**: a small `?` next to every documented item (the endpoint, path, query and header
+  parameters, the `Idempotency-Key`, the request body and each of its fields, nested ones included, and granted
+  scopes on the Overview). Hover, click, tap or keyboard (Enter, Escape) open one shared popover; on a phone it is
+  a bottom sheet. Its content comes only from the selected specification (`$ref`s resolved): description, type,
+  format, required or optional, default, limits, accepted values, the contract's own example, other constraints,
+  deprecation. Where the contract has no description, it says so instead of inventing one. The raw JSON editor
+  stays as it is; the body's fields are documented in a list beside it.
+- **Response Inspector**: status, duration, size, `X-Request-Id`, content type, error code and message, contract
+  validation; tabs Response, Raw, Headers, Sent request, Validation; copy and download. It names the outcome:
+  local validation failure, refused by the safety policy, authentication failure, network failure or timeout,
+  API error, success.
+- **Negative testing**: sends deliberately invalid requests (schema violations, invalid JSON, missing key, invalid
+  key, key of the other environment). It bypasses request validation only; the transport security and the PROD
+  protections stay in force, and negative testing is refused on PROD connections.
+- **Example code**: cURL, PHP, Python and JavaScript for the prepared request. The code reads the key from the
+  `EASYINVOICE_API_KEY` environment variable; it never contains a key.
+
+### DEMO and PROD
+
+- The environment of the active connection is visible at all times; DEMO is the default for a new connection, and
+  a PROD connection shows a permanent red banner.
+- A modifying request (POST, PUT, PATCH, DELETE) to PROD opens a confirmation dialog with the connection, the exact
+  method, destination, headers and body. Confirming authorises exactly that request: the Core compares a
+  fingerprint of the prepared request, so any change needs a new confirmation.
+- The Explorer only executes manual requests; nothing is sent automatically (not on startup, not when a history
+  entry is loaded), a request is never retried, and there is no DEMO reset.
+
+## Security
+
+- The server listens on the loopback address only (`127.0.0.1` or `::1`). It refuses requests with an unexpected
+  `Host` (DNS rebinding) or from another web origin, and every JSON call needs the random session token of the
+  current start, which only the Explorer's own page carries. There is no CORS.
+- It is not a proxy: it sends API requests only to the server of a configured connection, through the Core's
+  policy; other hosts are refused before anything is sent.
+- **API keys are held in the memory of the Explorer server only.** They are never written to disk, never returned
+  to the browser (the page shows only the public prefix), and never appear in history, logs, error messages,
+  generated code or browser storage. After a restart you enter the key again; changing a connection's server or
+  environment forgets its key.
+- Connection profiles (name, server URL, environment, timeout) are saved without keys in `connections.json` in the
+  data folder: `~/Library/Application Support/EasyInvoice API Explorer` on macOS, `%APPDATA%\EasyInvoice API
+  Explorer` on Windows, `$XDG_CONFIG_HOME/easyinvoice-api-explorer` (or `~/.config/…`) on Linux. Only the theme
+  choice is kept in the browser.
+- Strict Content-Security-Policy; every script, style, font and image is served locally. No telemetry, analytics
+  or remote scripts.
+- Binary responses (for example a PDF) are never shown inline or put into reports; they can be downloaded
+  explicitly.
+
+## Live DEMO acceptance checklist
+
+For the owner, with a real DEMO key; automated tests use only the local mock server.
+
+1. `npm ci && npm start`; the browser opens at `http://127.0.0.1:4780/` and shows Settings. Confirm that nothing was
+   requested from the server yet.
+2. Add a connection: name, the DEMO server URL, environment **DEMO**. Enter the DEMO key; the page shows only
+   `inv_demo_<company>.[REDACTED]`.
+3. **Overview → Test connection**: company, integration, API version, contract revision, scopes, capabilities,
+   unavailable capabilities with reasons, rate limits and the time of the check are shown.
+4. **Explorer → GET /me → Send**: 200, a request id, contract validation "valid". Repeat for `GET /capabilities`.
+5. Negative tests on DEMO: "Missing API key" and "Invalid API key" give 401 `unauthorized`; "Key of the other
+   environment" gives 401 `environment_mismatch`.
+6. **Generate code** for `GET /me`; run the cURL or another sample with `EASYINVOICE_API_KEY` set in your shell.
+7. **History**: the requests are listed with status and request id; load one into the builder (nothing is sent);
+   clear the history.
+8. Switch the theme (light, dark, system) and check the layout on a narrow window.
+9. Stop with Ctrl+C, start again: the connection is still there, the key is not.
+10. Optional, only with a PROD key and without a write: add a PROD connection, check the red banner, and test the
+    connection (reads only). Do not confirm a PROD write unless it is intended.
+
+## Development
+
+```bash
+npm run test:explorer   # server, session, code generation, documentation, UI logic, theme
+npm run test:e2e        # real-browser smoke test (headless Chrome, Chromium or Edge)
+```
+
+The end-to-end test looks for an installed Chrome, Chromium or Edge; set `EXPLORER_E2E_BROWSER` to the browser's
+executable to choose one, and `EXPLORER_E2E_SCREENSHOTS` to a folder to save screenshots. Outside CI it is skipped
+when no browser is found; in CI a missing browser fails it.
+
+`node test/mock-api.ts` (from this folder) starts the mock EasyInvoice API used by the tests and prints its address
+and synthetic keys, for trying the Explorer without a real server.
+
+Layout: `src/server` (loopback HTTP server, session, profiles, specification views, documentation renderer, code
+generation), `src/ui` (HTML, CSS and TypeScript modules without a framework; the server strips the type annotations
+when it serves them), `test`.
+
+## Limitations
+
+- History and keys last for one run of the Explorer; history is not saved (by design).
+- XML and PDF responses can be downloaded but not previewed.
+- The UI is in English only.
+- The browser is opened with the platform's default handler; on systems without one, open the printed address.

@@ -24,11 +24,14 @@ export interface ScanFinding {
 const TOOLING = /^(?:scripts|tests)\//;
 /** Server-side file names are only forbidden in the specification: the examples folder has its own `.php` files. */
 const PROSE_INTERNAL = INTERNAL_REFERENCE_PATTERNS.filter((p) => p.id !== "source-file");
+/** In a stylesheet, `selector::pseudo-element` is CSS syntax, not a class member; every other rule still applies. */
+const STYLESHEET_INTERNAL = PROSE_INTERNAL.filter((p) => p.id !== "class-member");
 
 export function patternsFor(file: string): ContentPattern[] {
   const always = [...CREDENTIAL_PATTERNS, ...ABSOLUTE_PATH_PATTERNS];
   if (TOOLING.test(file)) return always;
   if (file.startsWith("openapi/")) return [...always, ...INTERNAL_REFERENCE_PATTERNS, ...MILESTONE_PATTERNS];
+  if (file.endsWith(".css")) return [...always, ...STYLESHEET_INTERNAL];
   return [...always, ...PROSE_INTERNAL];
 }
 
