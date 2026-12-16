@@ -1,0 +1,43 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.npm/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Local configuration and credentials: never commit
+.env
+.env.*
+!.env.example
+*.local.json
+connections.json
+.easyinvoice/
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+
+# Test Runner reports and captured responses (may contain real data)
+reports/
+test-results/
+*.report.json
+*.junit.xml
+captures/
+
+# Editors and operating systems
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Claude Code local settings
+.claude/settings.local.json
