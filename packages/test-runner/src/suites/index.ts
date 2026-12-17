@@ -3,14 +3,18 @@
 
 import type { Environment, OperationRegistry } from "@easyinvoice/api-core";
 import { READ_SUITE_IDS, SUITE_IDS, WRITE_SUITE_IDS, type SuiteId, type SuiteInfo } from "../model.ts";
+import { attendanceSuite } from "./attendance.ts";
 import { authenticationSuite } from "./authentication.ts";
+import { bankReconcileSuite, bankSuite } from "./bank.ts";
 import { externalRefsSuite } from "./business/external-refs.ts";
 import { idempotencySuite } from "./business/idempotency.ts";
 import { issuingSuite } from "./business/issuing.ts";
+import { marginSuite } from "./business/margin.ts";
 import { masterDataSuite } from "./business/master-data.ts";
 import { operationsSuite } from "./business/operations.ts";
 import { paymentsSuite } from "./business/payments.ts";
 import { permissionsSuite } from "./business/permissions.ts";
+import { recoverySuite } from "./business/recovery.ts";
 import { reversalsSuite } from "./business/reversals.ts";
 import { advancesSuite } from "./business/advances.ts";
 import { simulationSuite } from "./business/simulation.ts";
@@ -20,6 +24,7 @@ import type { SuiteDefinition } from "./common.ts";
 import { connectionSuite } from "./connection.ts";
 import { contractSuite } from "./contract.ts";
 import { environmentSuite } from "./environment.ts";
+import { reportsSuite } from "./reports.ts";
 import { smokeSuite } from "./smoke.ts";
 
 const BY_ID: Readonly<Record<SuiteId, SuiteDefinition>> = {
@@ -28,6 +33,9 @@ const BY_ID: Readonly<Record<SuiteId, SuiteDefinition>> = {
   capabilities: capabilitiesSuite,
   environment: environmentSuite,
   smoke: smokeSuite,
+  reports: reportsSuite,
+  bank: bankSuite,
+  attendance: attendanceSuite,
   "master-data": masterDataSuite,
   issuing: issuingSuite,
   idempotency: idempotencySuite,
@@ -35,8 +43,11 @@ const BY_ID: Readonly<Record<SuiteId, SuiteDefinition>> = {
   payments: paymentsSuite,
   reversals: reversalsSuite,
   advances: advancesSuite,
+  margin: marginSuite,
   simulation: simulationSuite,
   operations: operationsSuite,
+  recovery: recoverySuite,
+  "bank-reconcile": bankReconcileSuite,
   permissions: permissionsSuite,
   "write-isolation": writeIsolationSuite,
   contract: contractSuite,

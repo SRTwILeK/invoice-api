@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: EasyInvoice public REST API
-  version: "2026-12-16"
+  version: 2026-12-17.r19
   summary: "Release specification: only the operations implemented in this contract revision."
   description: |-
     The EasyInvoice public REST API.
@@ -14,13 +14,17 @@ info:
 
     Every reply carries an `X-Request-Id` header. Errors use one JSON envelope (`components.schemas.Error`) with a stable `code`. Writes that claim a document number, record a payment or start an external operation require an `Idempotency-Key` header. Money, quantities and rates are decimal strings; timestamps are RFC 3339 in UTC. Clients must ignore unknown fields in replies.
 
-    **Operation status.** `x-status: available` marks an operation implemented in this contract revision. `x-status: planned` marks an operation that is designed but not implemented yet; its shape may still change. Neither value says whether an operation is deployed or enabled on a particular server, for a particular company or key: the server's `GET /capabilities` reply answers that.
+    **Operation status.** `x-status: available` marks an operation implemented in this contract revision. `x-status: planned` marks an operation that is designed but not implemented yet; its shape may still change. Neither value says whether an operation is deployed or enabled on a particular server, for a particular company or key: the server's `GET /capabilities` reply answers that. This specification describes the contract; it is not a promise of availability in production.
+
+    **Operations in this revision.** The identity and capability reads (`GET /me`, `GET /capabilities`); the read surface (company, bank accounts, reference data, contacts, items, documents with their related documents and payments, PDF and UBL downloads); contact and item create and update, the VIES check, invoice, quote and proforma drafts (create, replace, delete, validate) and external-reference claims; issuing (issue a draft, create-and-issue), storno, full and partial credit notes, debit notes, apply-credit, payments (record, delete), the fiscalization and eRačun status of a document and the calling integration's operations; advance invoices and their settlement on a final invoice; one manual fiscalization attempt, the eRačun send and retry and the retry of an operation's external step (each `202` with the operation); the informational sales, VAT, receivables and margin-scheme reports; margin-scheme lines, items, purchase costs and the cost correction of an issued margin invoice; the bank ledger (accounts, transactions, one transaction with its outgoing-invoice match candidates) and the reconciliation of bank credits with outgoing invoices (preview, apply with the preview's token, reverse); the attendance records (read only). Reports, the bank ledger and attendance are for company-model keys only. Every other operation is `x-status: planned`. Webhooks are planned and not part of this revision: follow an operation with `GET /operations/{operation_id}`.
+
+    **Features.** `x-feature` names the company feature an operation needs: `public_api` for the API itself, `bank` for the bank operations, `attendance` for the attendance reads, `eracun` for the eRačun send and retry (the eRačun reads stay available while it is off). The `margin_scheme` feature gates no route: while it is off, new margin lines, items and documents are refused (`403 feature_disabled`), and a document's margin record, its cost correction and the margin report stay usable. A feature that is off answers `403 feature_disabled` naming it.
 
     **Vendor extensions.** On operations: `x-status` (see above); `x-environments`, the environments the operation exists in; `x-scopes`, the scopes the key must hold, all of them (`[]` means any valid key); `x-conditional-scopes`, scopes the server additionally requires depending on the request or the target document; `x-errors`, operation-specific error codes on top of the common set; `x-feature`, the feature that must be enabled for the company; `x-access-models`, the key access models allowed to call the operation. On response properties: `x-scope`, the scope without which the property is omitted from the reply.
 
     **Common errors.** Every operation can answer `unauthorized`, `forbidden`, `environment_mismatch`, `ip_not_allowed`, `integration_disabled`, `company_state`, `feature_disabled`, `rate_limited`, `not_found`, `method_not_allowed`, `not_acceptable`, `api_disabled`, `maintenance`, `environment_resetting` and `internal`.
 
-    **Rate limits** apply per key (60 requests per minute by default) and in aggregate per company; `429 rate_limited` comes with `Retry-After`.
+    **Rate limits** apply per key (60 requests per minute by default), in aggregate per company and per operation class; `429 rate_limited` comes with `Retry-After`.
 
     **DEMO** simulates fiscalization and eRačun; it never contacts the tax authority or FINA.
 
@@ -50,6 +54,21 @@ tags:
   - name: invoices
     description: drafts, issue, reversals
   - name: payments
+  - name: advances
+    description: advance invoices (386) and their settlement
+  - name: fiscalization
+    description: consumer (B2C) fiscalization state
+  - name: eracun
+    description: eRačun delivery through FINA
+  - name: operations
+    description: asynchronous operations
+  - name: reports
+  - name: margin scheme
+    description: margin-scheme (TAMS) reads; x-feature margin_scheme
+  - name: bank
+    description: the bank ledger imported in the web application and its reconciliation with outgoing invoices; x-feature bank
+  - name: attendance
+    description: attendance records (read only); x-feature attendance
 paths:
   /me:
     get:
@@ -478,6 +497,11 @@ paths:
       operationId: itemCreate
       x-scopes:
         - items.write
+      x-conditional-scopes:
+        description: an item made a margin-scheme item (r16)
+        vat_default:
+          TM:
+            - margin_scheme.write
       x-environments:
         - demo
         - prod
@@ -495,6 +519,7 @@ paths:
         - idempotency_conflict
         - idempotency_in_progress
         - idempotent_reply_unavailable
+        - feature_disabled
       parameters:
         - $ref: "#/components/parameters/idempotencyKeyOptional"
       requestBody:
@@ -552,6 +577,11 @@ paths:
       operationId: itemUpdate
       x-scopes:
         - items.write
+      x-conditional-scopes:
+        description: an item made a margin-scheme item (r16)
+        vat_default:
+          TM:
+            - margin_scheme.write
       x-environments:
         - demo
         - prod
@@ -569,7 +599,8 @@ paths:
         - idempotency_conflict
         - idempotency_in_progress
         - idempotent_reply_unavailable
-      description: A full replacement of the writable fields (the item's note, bundle recipe and margin default are not API fields and are kept; a bundle is refused, `bundle_not_supported`). An integration-model key may change only items its integration created or claimed.
+        - feature_disabled
+      description: A full replacement of the writable fields (the item's note and bundle recipe are not API fields and are kept; `vat_default` (r16) omitted keeps the stored treatment; a bundle is refused, `bundle_not_supported`). An integration-model key may change only items its integration created or claimed.
       parameters:
         - $ref: "#/components/parameters/idempotencyKeyOptional"
       requestBody:
@@ -684,6 +715,7 @@ paths:
                 - partial
                 - unpaid
                 - overdue
+                - reversed
           style: form
           explode: false
         - name: contact_id
@@ -736,7 +768,7 @@ paths:
       tags:
         - invoices
       summary: Create a draft (upsert by external_ref)
-      description: "Creates a draft of the requested kind. Every total is computed by the server; no client total is accepted. Kinds available in this revision: `invoice`, `quote` and `proforma`; `advance`, `credit_note` and `debit_note` answer `422 unsupported_kind`. The draft is checked for shape and amounts when it is created; the issue-time checks (buyer readiness, KPD, seller identity, fiscalization rules, advances) are reported by `POST /invoices/validate` or at issue. With `external_ref`, a repeat with equivalent business intent returns the existing document (200, `X-EasyInvoice-Existing: true`); a materially different one is `409 external_ref_conflict` (see the external references documentation: equivalence); the reference of a deleted draft is `409 external_ref_exists`."
+      description: "Creates a draft of the requested kind. Every total is computed by the server; no client total is accepted. Kinds: `invoice`, `advance` (an advance invoice, type 386; needs `advances.create`), `quote` and `proforma`; `credit_note` and `debit_note` answer `422 unsupported_kind`, as they are created from their parent document. `settle_advances[]` (needs `advances.settle`) plans the settlement of issued advances on an ordinary invoice draft (the final invoice) together with the draft: every listed advance is planned, or the request is refused and nothing is created (`advance_exhausted`, `over_settled`, `advance_mismatch`, `currency_mismatch`, or `not_found` for an advance the key cannot see). An omitted `amount` takes the default: as much as the advance and the supply allow. The draft is checked for shape and amounts when it is created; the issue-time checks (buyer readiness, KPD, seller identity, fiscalization rules, advances) are reported by `POST /invoices/validate` or at issue. With `external_ref`, a repeat with equivalent business intent returns the existing document (200, `X-EasyInvoice-Existing: true`); a materially different one is `409 external_ref_conflict` (see the external references documentation: equivalence); the reference of a deleted draft is `409 external_ref_exists`."
       operationId: invoiceCreate
       x-scopes:
         - invoices.draft.create
@@ -755,11 +787,17 @@ paths:
         - amount_invalid
         - language_unsupported
         - unsupported_media_type
+        - advance_exhausted
+        - over_settled
+        - advance_mismatch
+        - currency_mismatch
         - legal_pending
         - environment_reset
         - idempotency_conflict
         - idempotency_in_progress
         - idempotent_reply_unavailable
+        - margin_scheme_refused
+        - feature_disabled
       x-conditional-scopes:
         description: "added to x-scopes by the server from the request body or the target document (see the permissions documentation: conditional scopes)"
         kind:
@@ -771,6 +809,12 @@ paths:
             - invoices.debit_note
         settle_advances:
           - advances.settle
+        margin_costs:
+          - margin_scheme.write
+        margin_lines:
+          description: a margin-scheme (TM) line — the document's or a line's vat_category TM, or a TM item — adds margin_scheme.write (r16)
+          scopes:
+            - margin_scheme.write
       parameters:
         - $ref: "#/components/parameters/idempotencyKeyOptional"
       requestBody:
@@ -808,8 +852,8 @@ paths:
     post:
       tags:
         - invoices
-      summary: Dry-run the issue-time checks available in this revision on a document body, without creating anything
-      description: "Non-persistent: the body is evaluated as a draft inside a transaction that is rolled back, so nothing is created or sent: no draft, contact, item, number, revision, financial operation, fiscalization, eRačun or external request. Evaluated now: the total's sign, seller identity, working hours, the VAT status rule, the buyer gate (from stored VIES evidence only) and the KPD gate. Reported as `not_evaluated` in `checks[]`: the fiscalization plan, the delivery route, advances and numbering, which need the full issue preflight of a later revision. `would_issue` is therefore `null` in this revision, and never `true` on a partial check."
+      summary: Dry-run the issue-time checks on a document body without creating anything
+      description: "Non-persistent: the body is evaluated as a draft inside a transaction that is rolled back, so nothing is created or sent: no draft, contact, item, number, revision, financial operation, fiscalization, eRačun or external request. Evaluated now: the total's sign, seller identity, working hours, the VAT status rule, the buyer gate (from stored VIES evidence only), the KPD gate and the advances: the requested `settle_advances[]` planned on the rolled-back draft and the issue's advance checks (amounts, a fully reversed or exhausted advance, BT-23). Reported as `not_evaluated` in `checks[]`: the fiscalization plan, the delivery route and numbering. `would_issue` is therefore `null`, and never `true` on a partial check."
       operationId: invoiceValidate
       x-scopes:
         - invoices.draft.create
@@ -826,6 +870,7 @@ paths:
         - language_unsupported
         - unsupported_media_type
         - legal_pending
+        - feature_disabled
       x-conditional-scopes:
         description: "added to x-scopes by the server from the request body or the target document (see the permissions documentation: conditional scopes)"
         kind:
@@ -837,6 +882,12 @@ paths:
             - invoices.debit_note
         settle_advances:
           - advances.settle
+        margin_costs:
+          - margin_scheme.write
+        margin_lines:
+          description: a margin-scheme (TM) line — the document's or a line's vat_category TM, or a TM item — adds margin_scheme.write (r16)
+          scopes:
+            - margin_scheme.write
       requestBody:
         required: true
         content:
@@ -850,6 +901,100 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ValidationResult"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/issue:
+    post:
+      tags:
+        - invoices
+      summary: Create and issue in one request
+      description: |
+        The same workflow as create then `POST /invoices/{id}/issue`, in one request. `external_ref`
+        naming an issued document returns it (200) without issuing again; naming a draft issues that
+        draft. Requires both `invoices.draft.create` and `invoices.issue`. Requires `Idempotency-Key`.
+        With `settle_advances[]` (`advances.settle`) the final invoice is created with its planned
+        settlements and issued: the settlement storno (381) of each advance first, then the final, whose
+        BT-113 is the settled sum — `settlement_stornos[]` in the reply. A retry
+        with the same key after an interruption resumes from the settlement records: a storno already
+        issued is never issued again.
+      operationId: invoiceCreateAndIssue
+      x-scopes:
+        - invoices.draft.create
+        - invoices.issue
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - idempotency_key_required
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+        - external_ref_exists
+        - external_ref_conflict
+        - unsupported_kind
+        - validation_failed
+        - buyer_not_ready
+        - kpd_required
+        - kpd_invalid
+        - seller_identity_incomplete
+        - vat_status_mismatch
+        - working_hours
+        - fiscal_refused
+        - fiscal_issue_now
+        - empty_document
+        - language_unsupported
+        - amount_invalid
+        - advance_exhausted
+        - over_settled
+        - advance_mismatch
+        - currency_mismatch
+        - settlement_incomplete
+        - conflict
+        - capability_unavailable
+        - legal_pending
+        - environment_reset
+        - simulation_not_allowed
+        - restore_reconciliation
+        - margin_scheme_refused
+      x-conditional-scopes:
+        description: "added to x-scopes by the server from the request body or the target document (see the permissions documentation: conditional scopes)"
+        kind:
+          advance:
+            - advances.create
+          credit_note:
+            - invoices.credit_note
+          debit_note:
+            - invoices.debit_note
+        settle_advances:
+          - advances.settle
+        margin_costs:
+          - margin_scheme.write
+        margin_lines:
+          description: a margin-scheme (TM) line — the document's or a line's vat_category TM, or a TM item — adds margin_scheme.write (r16)
+          scopes:
+            - margin_scheme.write
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+        - $ref: "#/components/parameters/simulate"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/InvoiceWrite"
+                - $ref: "#/components/schemas/IssueOptions"
+      responses:
+        "200":
+          description: Already issued for this external_ref
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueResult"
+        "201":
+          $ref: "#/components/responses/Issued"
         default:
           $ref: "#/components/responses/Error"
   /invoices/{id}:
@@ -943,9 +1088,11 @@ paths:
         - idempotency_conflict
         - idempotency_in_progress
         - idempotent_reply_unavailable
-      description: A full replacement of the draft's content. `If-Match` is required (`400 validation_failed` without it) and is checked under the update's write lock; a stale value answers `409 version_conflict`. An issued document answers `409 not_a_draft`, an imported one `409 conflict` (details code `imported`); a draft of a kind that is not available in this revision (`advance`, `credit_note`, `debit_note`) answers `422 unsupported_kind`.
+        - margin_scheme_refused
+        - feature_disabled
+      description: "A full replacement of the draft's content. `If-Match` is required (`400 validation_failed` without it) and is checked under the update's write lock; a stale value answers `409 version_conflict`. An issued document answers `409 not_a_draft`, an imported one `409 conflict` (details code `imported`). An advance draft needs `advances.create`. `settle_advances` is refused here (`validation_failed`, `not_available`): a draft's settlements are changed with `POST` and `DELETE /invoices/{id}/advances`, and `PUT` keeps them. A credit or debit note draft (created from its parent document) is replaced like any draft: the body restates its kind, which never changes, and the parent link, exchange rate and buyer snapshot follow the application's rules. The document `note` follows the full replacement: a value given is stored; `null`, an empty or whitespace-only string, or an omitted `note` removes the stored note."
       x-conditional-scopes:
-        description: by the draft's kind (in this revision a kind that is not available is refused with `422 unsupported_kind` first)
+        description: by the draft's kind, and by `margin_costs` or a margin-scheme line in the body
         kind:
           advance:
             - advances.create
@@ -953,6 +1100,12 @@ paths:
             - invoices.credit_note
           debit_note:
             - invoices.debit_note
+        margin_costs:
+          - margin_scheme.write
+        margin_lines:
+          description: a margin-scheme (TM) line — the document's or a line's vat_category TM, or a TM item — adds margin_scheme.write (r16)
+          scopes:
+            - margin_scheme.write
       parameters:
         - name: If-Match
           in: header
@@ -998,9 +1151,9 @@ paths:
         - idempotency_conflict
         - idempotency_in_progress
         - idempotent_reply_unavailable
-      description: Deletes a draft (never an issued or imported document). The draft's external references stay as tombstones (409 external_ref_exists on a later create with the same reference).
+      description: Deletes a draft (never an issued or imported document) — including a credit or debit note draft and an advance draft. A final invoice draft's planned settlements go with it; one whose settlement storno exists is refused (409 settlement_incomplete). The draft's external references stay as tombstones (409 external_ref_exists on a later create with the same reference).
       x-conditional-scopes:
-        description: by the draft's kind (in this revision a kind that is not available is refused with `422 unsupported_kind` first)
+        description: by the draft's kind
         kind:
           advance:
             - advances.create
@@ -1030,8 +1183,40 @@ paths:
       x-errors:
         - validation_failed
         - gone
+      x-conditional-scopes:
+        description: as GET /invoices/{id} (the operation id after a lost reply is include=operations)
+        include:
+          payments:
+            - payments.read
+          fiscalization:
+            - fiscalization.read
+          eracun:
+            - eracun.read
+          advances:
+            - advances.read
+          related:
+            - invoices.read
+          operations: []
+          lines: []
       parameters:
         - $ref: "#/components/parameters/externalRef"
+        - name: include
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - lines
+                - payments
+                - fiscalization
+                - eracun
+                - related
+                - operations
+                - advances
+          style: form
+          explode: false
+          description: default lines
       responses:
         "200":
           description: OK
@@ -1039,6 +1224,325 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Invoice"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/issue:
+    post:
+      tags:
+        - invoices
+      summary: Issue a draft
+      description: "Issues the draft with the same checks and steps as issuing in the EasyInvoice web application: seller identity, working hours, VAT status, buyer readiness and VIES, KPD, the fiscalization rules, advance settlement; then the number is claimed and, where required, the protective code (ZKI) is computed; then the exchange rate is frozen, the document is sealed, one interactive fiscalization attempt is made, the PDF and UBL are produced, and the delivery route and the eRačun submission are recorded. Requires `Idempotency-Key`. The number is final when 201 is returned."
+      operationId: invoiceIssue
+      x-scopes:
+        - invoices.issue
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - idempotency_key_required
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+        - not_a_draft
+        - already_issued
+        - conflict
+        - unsupported_kind
+        - validation_failed
+        - buyer_not_ready
+        - kpd_required
+        - kpd_invalid
+        - seller_identity_incomplete
+        - vat_status_mismatch
+        - working_hours
+        - fiscal_refused
+        - fiscal_issue_now
+        - empty_document
+        - language_unsupported
+        - over_credit
+        - already_reversed
+        - advance_exhausted
+        - over_settled
+        - advance_mismatch
+        - currency_mismatch
+        - settlement_incomplete
+        - capability_unavailable
+        - legal_pending
+        - environment_reset
+        - simulation_not_allowed
+        - restore_reconciliation
+        - margin_scheme_refused
+      x-conditional-scopes:
+        description: "by the draft's kind and its planned settlements (see the permissions documentation: conditional scopes)"
+        kind:
+          advance:
+            - advances.create
+          credit_note:
+            - invoices.credit_note
+          debit_note:
+            - invoices.debit_note
+        settlements:
+          planned:
+            - advances.settle
+        margin_lines:
+          description: a draft with a margin-scheme (TM) line also needs margin_scheme.write (r16); whether it may be issued is Issue's margin guard (422 margin_scheme_refused)
+          scopes:
+            - margin_scheme.write
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/idempotencyKey"
+        - $ref: "#/components/parameters/simulate"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueOptions"
+      responses:
+        "201":
+          $ref: "#/components/responses/Issued"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/storno:
+    post:
+      tags:
+        - invoices
+      summary: Cancel an issued invoice in full (UNTDID 384) under the next invoice number
+      description: |
+        An advance invoice (386) is cancelled the same way (needs `advances.reverse`); afterwards it has
+        nothing left to settle and is no longer an advance candidate. Refused while the advance is credited
+        or settled in part (409 already_reversed, details partly_credited) or while a final invoice is making
+        its settlement storno right now (409 conflict, details settlement_in_progress).
+      operationId: invoiceStorno
+      x-scopes:
+        - invoices.storno
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - idempotency_key_required
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+        - already_reversed
+        - conflict
+        - unsupported_kind
+        - external_ref_exists
+        - external_ref_conflict
+        - seller_identity_incomplete
+        - kpd_required
+        - fiscal_refused
+        - fiscal_issue_now
+        - capability_unavailable
+        - legal_pending
+        - environment_reset
+        - simulation_not_allowed
+        - restore_reconciliation
+        - margin_scheme_refused
+      x-conditional-scopes:
+        description: a storno of an advance invoice (386) also needs advances.reverse; of a margin-scheme document, margin_scheme.write (r16)
+        kind:
+          advance:
+            - advances.reverse
+        margin_lines:
+          description: the parent has a margin-scheme (TM) line
+          scopes:
+            - margin_scheme.write
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/idempotencyKey"
+        - $ref: "#/components/parameters/simulate"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 500
+                external_ref:
+                  $ref: "#/components/schemas/ExternalRef"
+      responses:
+        "200":
+          description: An external_ref repeat naming this parent's issued storno — that document, nothing issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueResult"
+        "201":
+          $ref: "#/components/responses/Issued"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/credit-notes:
+    post:
+      tags:
+        - invoices
+      summary: Create a credit note (381) on an issued document
+      description: "`mode: full` creates and issues a credit note for the whole creditable remainder in one step (refused with `already_reversed` when anything was credited already; the limit is enforced when the note is issued). `mode: partial` creates a draft with the given lines, to be issued with `POST /invoices/{id}/issue`. `settle_parent` records the credit as a payment on the parent document. A credit note of an advance invoice (type 386; needs `advances.reverse`) refunds part or all of the advance: what it credits can no longer be settled, and its limit counts settlements being made at the same time."
+      operationId: invoiceCreditNote
+      x-scopes:
+        - invoices.credit_note
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - idempotency_key_required
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+        - validation_failed
+        - over_credit
+        - already_reversed
+        - conflict
+        - unsupported_kind
+        - external_ref_exists
+        - external_ref_conflict
+        - empty_document
+        - amount_invalid
+        - kpd_invalid
+        - seller_identity_incomplete
+        - fiscal_refused
+        - capability_unavailable
+        - legal_pending
+        - environment_reset
+        - simulation_not_allowed
+        - restore_reconciliation
+        - margin_scheme_refused
+      x-conditional-scopes:
+        description: a credit note of an advance invoice (386) also needs advances.reverse; of a margin-scheme document, margin_scheme.write (r16)
+        kind:
+          advance:
+            - advances.reverse
+        margin_lines:
+          description: the parent has a margin-scheme (TM) line
+          scopes:
+            - margin_scheme.write
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/idempotencyKey"
+        - $ref: "#/components/parameters/simulate"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreditNoteWrite"
+      responses:
+        "200":
+          description: An external_ref repeat naming this parent's credit note — that document, nothing created (X-EasyInvoice-Existing)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueResult"
+        "201":
+          description: "Created — partial: the DRAFT (no number; issue it with POST /invoices/{id}/issue) and an operation with no external step; full: the issued credit note, its operation and `settled`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueResult"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/debit-notes:
+    post:
+      tags:
+        - invoices
+      summary: Create a debit note (383) draft on an issued document (not on an advance invoice — 422 unsupported_kind)
+      operationId: invoiceDebitNote
+      x-scopes:
+        - invoices.debit_note
+      x-conditional-scopes:
+        description: of a margin-scheme document, or with a margin-scheme (TM) line in `lines` (a new margin unit), margin_scheme.write (r16)
+        margin_lines:
+          description: the parent or a line is margin-scheme (TM)
+          scopes:
+            - margin_scheme.write
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+        - validation_failed
+        - conflict
+        - unsupported_kind
+        - external_ref_exists
+        - external_ref_conflict
+        - amount_invalid
+        - kpd_invalid
+        - language_unsupported
+        - legal_pending
+        - environment_reset
+        - restore_reconciliation
+        - margin_scheme_refused
+        - feature_disabled
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/idempotencyKeyOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DebitNoteWrite"
+      responses:
+        "200":
+          description: An external_ref repeat naming this parent's debit note — that draft or document, nothing created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        "201":
+          description: Draft created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/apply-credit:
+    post:
+      tags:
+        - invoices
+      summary: Record an issued credit note as a payment on its parent (idempotent through the CN reference)
+      operationId: invoiceApplyCredit
+      x-scopes:
+        - invoices.credit_note
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - idempotency_key_required
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+        - validation_failed
+        - conflict
+        - unsupported_kind
+        - legal_pending
+        - environment_reset
+        - restore_reconciliation
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/idempotencyKey"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRollup"
         default:
           $ref: "#/components/responses/Error"
   /invoices/{id}/related:
@@ -1164,6 +1668,1333 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaymentList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      tags:
+        - payments
+      summary: Record a payment on an issued document (never on a quote or proforma)
+      operationId: paymentRecord
+      x-scopes:
+        - payments.record
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - idempotency_key_required
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+        - validation_failed
+        - amount_invalid
+        - reserved_reference
+        - conflict
+        - external_ref_exists
+        - external_ref_conflict
+        - legal_pending
+        - environment_reset
+        - restore_reconciliation
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentWrite"
+      responses:
+        "200":
+          description: An external_ref repeat naming the same payment (document, amount, day, method) — that payment, nothing recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentResult"
+        "201":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentResult"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/payments/{payment_id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+      - name: payment_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    delete:
+      tags:
+        - payments
+      summary: Delete a payment — a person's or a PRE row (the CN / ADV system rows are refused, 422 system_payment)
+      operationId: paymentDelete
+      x-scopes:
+        - payments.correct
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - idempotency_key_required
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+        - system_payment
+        - legal_pending
+        - environment_reset
+        - restore_reconciliation
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      responses:
+        "200":
+          description: Deleted; the new rollup
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRollup"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/fiscalization:
+    get:
+      tags:
+        - fiscalization
+      summary: The consumer fiscalization record of the document
+      operationId: fiscalizationGet
+      x-scopes:
+        - fiscalization.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - conflict
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fiscalization"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/fiscalization/retry:
+    post:
+      tags:
+        - fiscalization
+      summary: One manual fiscalization delivery attempt for the document (never a second ZKI)
+      description: |
+        The application's own "send now" of a consumer (B2C) fiscalization: the FROZEN message (same ZKI, same number,
+        the late-delivery flag when due) is sent once more to Porezna through the record's own lease, within the
+        interactive budget (8 s). It never claims a number, never computes a second ZKI and never shortens or replaces
+        the server's own retry schedule and deadline. Production records only.
+
+        Answers `202` with the operation (type `fiscalization.retry`, its one `fiscalization` step read from the
+        fiscalization record) and `attempt` — `attempted` (the result is in the step: `completed` with the JIR, or
+        `pending` / `attention_required` with Porezna's code), `already_confirmed` (a JIR exists: nothing sent),
+        `in_progress` (an attempt holds the lease right now: nothing sent, poll) or `resumed` (this Idempotency-Key's
+        earlier request already acted). Refused (409 `conflict`, nothing sent; `details[0].code`): `not_required`
+        (the document has no required fiscalization), `fiscal_not_configured` / `fiscal_review` / `fiscal_external_*`
+        (no message exists to send — the company's configuration or a person decides), `fiscal_technically_expired`
+        and other statuses a person must handle, `fiscal_environment` (not a production record), `draft`.
+        DEMO: the simulated record only (never Porezna); a `failure` or `unknown` simulated step is retried with the
+        request's `X-EasyInvoice-Simulate` (`fiscalization=…`, default success); a `timeout` resolves by itself.
+      operationId: fiscalizationRetry
+      x-scopes:
+        - fiscalization.retry
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - idempotency_key_required
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+        - conflict
+        - legal_pending
+        - simulation_not_allowed
+        - validation_failed
+        - restore_reconciliation
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/idempotencyKey"
+        - $ref: "#/components/parameters/simulate"
+      responses:
+        "202":
+          $ref: "#/components/responses/OperationAccepted"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/eracun:
+    get:
+      tags:
+        - eracun
+      summary: Delivery route, submission state and recipient availability
+      operationId: eracunGet
+      x-scopes:
+        - eracun.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - conflict
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Eracun"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/eracun/send:
+    post:
+      tags:
+        - eracun
+      summary: Send (or report) the document through FINA where its delivery route allows it, as the web application does
+      description: |
+        The application's own "Send to FINA" — or "Report to FINA" when the route recorded at issue is
+        FINA_EIZVJESTAVANJE — through its FINA queue: the current revision signed at run time, the recipient looked
+        up once when unconfirmed, one delivery per document, and the first attempt in this request. Only a document
+        whose recorded delivery route is a FINA one is sent; the route is never chosen by the caller.
+
+        `send` is the FIRST delivery of the document; once anything was handed to FINA use `…/eracun/retry`
+        (409 `already_submitted`). Answers `202` with the operation (type `eracun.send`, its one `eracun` step read
+        from the queue and the submission ledger) and `attempt`: `attempted`, `already_delivered` (FINA accepted it:
+        nothing sent), `in_progress` (a delivery is running or scheduled: nothing sent, poll) or `resumed`.
+        Refused, nothing sent: 409 `conflict` with `details[0].code` — `route_changed` (FINA's register shows the
+        buyer cannot receive eRačun: the route became reporting; a new request reports it), `route_NO_ERACUN` /
+        `route_NON_DOMESTIC` / `route_CLASSIC_FISCALIZATION` / `route_MANUAL_REVIEW` / `not_sendable` (eRačun does not
+        apply), `already_submitted`, `queued`, `invalid_document`, `draft`; 403 `capability_unavailable` with the
+        FINA readiness code (`FINA_DISABLED`, `OPERATION_NOT_READY`, `FINA_TRAFFIC_OFF`, certificate and delegated
+        codes — `blockers[]` as in /capabilities); 403 `feature_disabled` (feature `eracun`).
+        DEMO: the simulated record only (never FINA); the request's `X-EasyInvoice-Simulate` (`eracun=…`, default
+        accepted) chooses the outcome.
+      operationId: eracunSend
+      x-scopes:
+        - eracun.send
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: eracun
+      x-errors:
+        - idempotency_key_required
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+        - conflict
+        - capability_unavailable
+        - legal_pending
+        - simulation_not_allowed
+        - validation_failed
+        - restore_reconciliation
+        - maintenance
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/idempotencyKey"
+        - $ref: "#/components/parameters/simulate"
+      responses:
+        "202":
+          $ref: "#/components/responses/OperationAccepted"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/eracun/retry:
+    post:
+      tags:
+        - eracun
+      summary: Retry a failed or unknown eRačun submission (the server reconciles first; never a blind resend)
+      description: |
+        A new attempt of the document's existing FINA delivery (a permanent failure, a rejection, a cancelled job,
+        an unknown outcome), through the same path as `…/eracun/send`. An unknown outcome is RECONCILED by status
+        first — never resent blindly; what FINA accepted is never sent again; an active delivery is not duplicated.
+        Nothing sent yet → 409 `nothing_to_retry` (use `…/eracun/send`). Otherwise as `…/eracun/send`: `202` with
+        the operation (type `eracun.retry`) and `attempt`, the same refusals.
+        DEMO: a `rejected` simulated step is retried with the request's `X-EasyInvoice-Simulate` (`eracun=…`,
+        default accepted).
+      operationId: eracunRetry
+      x-scopes:
+        - eracun.retry
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: eracun
+      x-errors:
+        - idempotency_key_required
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+        - conflict
+        - capability_unavailable
+        - legal_pending
+        - simulation_not_allowed
+        - validation_failed
+        - restore_reconciliation
+        - maintenance
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/idempotencyKey"
+        - $ref: "#/components/parameters/simulate"
+      responses:
+        "202":
+          $ref: "#/components/responses/OperationAccepted"
+        default:
+          $ref: "#/components/responses/Error"
+  /advances/candidates:
+    get:
+      tags:
+        - advances
+      summary: Issued advances (386) a final draft may settle (same buyer, same currency, remaining > 0, not reversed)
+      description: |
+        The application's own candidate list for the final invoice draft `for`: issued advances in the
+        draft's currency with value left (a fully reversed or exhausted advance never appears), another
+        buyer's advance left out (it would be refused), the same buyer first. `remaining` is what the
+        advance still holds after issued credit notes and the settlement stornos being made right now.
+        An integration-model key sees only advances it owns.
+      operationId: advanceCandidates
+      x-scopes:
+        - advances.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+        - not_a_draft
+        - unsupported_kind
+        - conflict
+      parameters:
+        - name: for
+          in: query
+          required: true
+          schema:
+            type: integer
+          description: the final draft's id
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  final_id:
+                    type: integer
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AdvanceCandidate"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/advances:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    get:
+      tags:
+        - advances
+      summary: The settlement plan of a final (draft or issued)
+      description: |
+        The settlements of an ordinary invoice (the final invoice) as the application records them: per
+        advance the amount, the state (`planned` → `storno_draft` while its storno is made →
+        `storno_issued` → `settled` once the final is issued) and the settlement storno (381); what each
+        advance still holds; `room` (draft only) — what the final's gross leaves to settle. An advance the
+        key cannot see keeps only its id. Another kind of document is 422 unsupported_kind.
+      operationId: advancesGet
+      x-scopes:
+        - advances.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - unsupported_kind
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettlementPlan"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      tags:
+        - advances
+      summary: Plan (or change) the settlement of an advance on a final draft
+      description: |
+        Plans `amount` (gross, the document's currency) of issued advance `advance_id` on the final
+        invoice draft {id}; a second call for the same advance changes the planned amount. Omitted, the
+        amount is as much as the advance and the supply allow. Nothing is issued and no payment is
+        recorded: the settlement storno (381) is made when the final is issued. Refused: an advance the
+        key cannot see (404), not an issued advance (validation_failed, advance_not_an_advance), more than
+        the advance holds (409 advance_exhausted with `remaining`), more than the final's gross leaves
+        (409 over_settled), another buyer's advance (409 advance_mismatch), another currency (422
+        currency_mismatch), a settlement already started (409 settlement_incomplete).
+      operationId: advancePlan
+      x-scopes:
+        - advances.settle
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - idempotency_key_required
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+        - validation_failed
+        - amount_invalid
+        - not_a_draft
+        - unsupported_kind
+        - advance_exhausted
+        - over_settled
+        - advance_mismatch
+        - currency_mismatch
+        - settlement_incomplete
+        - conflict
+        - legal_pending
+        - environment_reset
+        - restore_reconciliation
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - advance_id
+              additionalProperties: false
+              properties:
+                advance_id:
+                  type: integer
+                amount:
+                  $ref: "#/components/schemas/Decimal"
+                  description: gross to settle; default min(remaining, room)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettlementPlan"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/advances/{advance_id}:
+    delete:
+      tags:
+        - advances
+      summary: Remove a planned (not yet reserved) settlement
+      description: |
+        Removes the planned settlement of advance {advance_id} from the final invoice draft {id}. A
+        settlement whose storno exists is never removed (409 settlement_incomplete: issue the final to
+        finish it). A reservation left without a storno by an interrupted issue is released once it is
+        older than two minutes and no issued settlement storno of that advance is unaccounted for.
+      operationId: advanceUnplan
+      x-scopes:
+        - advances.settle
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - idempotency_key_required
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+        - not_a_draft
+        - unsupported_kind
+        - settlement_incomplete
+        - legal_pending
+        - environment_reset
+        - restore_reconciliation
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - name: advance_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: "#/components/parameters/idempotencyKey"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettlementPlan"
+        default:
+          $ref: "#/components/responses/Error"
+  /operations:
+    get:
+      tags:
+        - operations
+      summary: The calling integration's operations (the "needs attention" list with state=attention_required)
+      operationId: operationsList
+      x-scopes: []
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+      parameters:
+        - name: state
+          in: query
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/OperationState"
+          style: form
+          explode: false
+        - name: type
+          in: query
+          schema:
+            type: string
+        - name: resource_id
+          in: query
+          schema:
+            type: integer
+        - name: updated_since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Operation"
+                  next_cursor:
+                    type:
+                      - string
+                      - "null"
+        default:
+          $ref: "#/components/responses/Error"
+  /operations/{operation_id}:
+    get:
+      tags:
+        - operations
+      operationId: operationGet
+      x-scopes: []
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors: []
+      parameters:
+        - $ref: "#/components/parameters/operationId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Operation"
+        default:
+          $ref: "#/components/responses/Error"
+  /operations/{operation_id}/retry:
+    post:
+      tags:
+        - operations
+      summary: Retry the external step of an operation (needs the step's scope; never issues a second document)
+      description: |
+        Dispatches to the SAME function as `POST /invoices/{id}/fiscalization/retry` or `…/eracun/retry` for the
+        operation's document — `step` names the step; omitted, the one external step that is not done is taken
+        (both open → 409 `step_required`). An eRačun step never sent (blocked at issue, fixed since) is sent. The
+        reply is the new retry operation (type `fiscalization.retry` / `eracun.retry`, `202`) with `attempt`; the
+        original operation reads the same records and shows the same state. The operation must be the calling
+        integration's and its document visible to the key (else 404). Refused (409 `conflict`, nothing done;
+        `details[0].code`): `settlement_not_retryable` (a settlement step: resend the final's issue request with its
+        Idempotency-Key, which resumes it), `issue_not_retryable`, `nothing_to_retry`, `step_required`,
+        `step_not_in_operation`, and every refusal of the step's own route. Needs the step's scope (403 `forbidden`
+        with `required_scopes`).
+      operationId: operationRetry
+      x-scopes: []
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - idempotency_key_required
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+        - conflict
+        - capability_unavailable
+        - legal_pending
+        - simulation_not_allowed
+        - validation_failed
+        - restore_reconciliation
+        - feature_disabled
+        - maintenance
+      x-conditional-scopes:
+        description: the scope of the step being retried (the operation names it); a settlement step is not retryable here (409 conflict)
+        step:
+          fiscalization:
+            - fiscalization.retry
+          eracun:
+            - eracun.retry
+      parameters:
+        - $ref: "#/components/parameters/operationId"
+        - $ref: "#/components/parameters/idempotencyKey"
+        - $ref: "#/components/parameters/simulate"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                step:
+                  type: string
+                  enum:
+                    - fiscalization
+                    - eracun
+                    - settlement
+                    - issue
+                  description: the step to retry; settlement / issue are refused (409)
+      responses:
+        "202":
+          $ref: "#/components/responses/OperationAccepted"
+        default:
+          $ref: "#/components/responses/Error"
+  /reports/sales:
+    get:
+      tags:
+        - reports
+      summary: Sales summary for a year and currency (as on the web application's Statistics page)
+      description: "The Statistics dashboard's sales view, the same builder and definitions (sales leave advances out; turnover, advances and outstanding are beside it): `filters`, `basis`, `kpis`, `monthly`, `mom`, `contacts`, `imported`, `advances`, `turnover`, `outstanding` (not year-scoped: what is owed now). Without `year` / `currency` the application's defaults (the latest year, the default currency) are chosen and named in `filters`. Informational (never an official accounting record, statement or tax return — `notice`); company-wide figures, so a company-model key only (403 `forbidden`, `reason: access_model`); DEMO keys read DEMO records only. Decimal numbers are strings."
+      operationId: reportSales
+      x-scopes:
+        - reports.sales.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+        - forbidden
+        - feature_disabled
+      x-access-models:
+        - company
+      parameters:
+        - name: year
+          in: query
+          schema:
+            type: string
+            description: YYYY or all
+        - name: currency
+          in: query
+          schema:
+            type: string
+            description: ISO 4217, or __base__ for every currency in the base currency
+        - name: source
+          in: query
+          schema:
+            type: string
+            enum:
+              - all
+              - internal
+              - imported
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        default:
+          $ref: "#/components/responses/Error"
+  /reports/vat:
+    get:
+      tags:
+        - reports
+      summary: The informational VAT summary of a period
+      description: "The application's informational VAT summary (the accountant page's and Statistics' one computation), its own keys: `output` / `input` rows per rate and category (pass-through N and the margin scheme TM rows as the application shows them), `reverse_charge`, `totals`, `output_total`, `input_total`, `missing_fx` (documents left out because their exchange rate is missing — never counted as zero), `hidden_docs`, `quality` (incomplete-data and review indicators), in the base currency. ONE period: `month` (YYYY-MM), `quarter` (YYYY-Qn), `year` (YYYY) or `from` + `to` (YYYY-MM-DD), at most 366 days; none = the previous month. Not a VAT return (PDV), never submitted anywhere. Informational (never an official accounting record, statement or tax return — `notice`); company-wide figures, so a company-model key only (403 `forbidden`, `reason: access_model`); DEMO keys read DEMO records only. Decimal numbers are strings."
+      operationId: reportVat
+      x-scopes:
+        - reports.tax.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+        - forbidden
+        - feature_disabled
+      x-access-models:
+        - company
+      parameters:
+        - name: month
+          in: query
+          schema:
+            type: string
+            pattern: ^\d{4}-\d{2}$
+        - name: quarter
+          in: query
+          schema:
+            type: string
+            pattern: ^\d{4}-[Qq][1-4]$
+        - name: year
+          in: query
+          schema:
+            type: string
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        default:
+          $ref: "#/components/responses/Error"
+  /reports/receivables:
+    get:
+      tags:
+        - reports
+      summary: Aged receivables grouped by contact
+      description: "The application's aged receivables report: every issued invoice still carrying money at `as_of` (default today), bucketed by days overdue (the company's ageing buckets) and grouped by contact — partial payments, credit notes, stornos, advances and their settlement as the application nets them; `buckets`, `groups` (contacts with their invoices), `totals`, `filters`, and `truncated` when the builder's row cap cut the list. One currency per reply (`currency`; default the default currency); the currencies with receivables are in `filters.currencies`. Informational (never an official accounting record, statement or tax return — `notice`); company-wide figures, so a company-model key only (403 `forbidden`, `reason: access_model`); DEMO keys read DEMO records only. Decimal numbers are strings."
+      operationId: reportReceivables
+      x-scopes:
+        - reports.receivables.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+        - forbidden
+        - feature_disabled
+      x-access-models:
+        - company
+      parameters:
+        - name: as_of
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: currency
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/margin-scheme:
+    get:
+      tags:
+        - margin scheme
+      summary: A document's margin-scheme record — its costs, margin, margin VAT and ledger (read only)
+      description: "The application's own margin-scheme view of the document (the web's margin record, unchanged): the unit (`unit_invoice_id`, the chain's root invoice its stornos, credit notes and settlements belong to; `is_root`), `cost_status` (missing / estimated / actual), `costs` (draft rows on a draft, quote or proforma; the sealed rows of an issued tax document), the unit's `unit` figures and its `ledger` rows (each event with its tax date, basis, sale, cost, margin, tax base and margin VAT), `last_ledger_id`, `reversed`, and the statutory `note`. `applies: false` (and nothing else) when the document has no margin lines and no record. Internal figures: never on the invoice PDF, share, portal or UBL. Informational (`notice`); nothing is computed here. A DRAFT also carries (r16) `preview` — the margin Issue would record, by the application's one rule over the margin line's sale after the invoice discount and the draft's costs (cost mode; ratio mode for an advance, its expected total price), indicative as in the web editor — and `issue_check`, the checks of POST /invoices/validate run read-only on the stored draft, Issue's margin guard included: a refusal there is certain; an empty list is no promise (`would_issue` stays null — the fiscalization plan, the delivery route and the number are Issue's). Readable while the `margin_scheme` feature is off (existing data is never hidden, as in the web application; r16; r15 answered feature_disabled). An integration-model key reads only its own documents, and the unit only when it may see the unit's root. DEMO keys read DEMO records only. Money as decimal strings."
+      operationId: marginSchemeGet
+      x-scopes:
+        - margin_scheme.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - not_found
+        - feature_disabled
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarginScheme"
+        default:
+          $ref: "#/components/responses/Error"
+  /invoices/{id}/margin-scheme/costs:
+    post:
+      tags:
+        - margin scheme
+      summary: Correct the purchase costs of an issued margin-scheme invoice (r16)
+      description: "The application's cost correction (the same as the web application's) of the ISSUED invoice that carries the margin record (the unit's root — never a draft, a storno or a credit note of it: 409 conflict, details margin_not_a_unit): the costs are replaced, the old rows superseded, the new ones sealed, and ONE ledger row dated today carries the effect on the margin and its VAT (the correction's period). `base_ledger_id` is the record's `last_ledger_id` the caller corrected from; a newer correction since then is 409 conflict (details margin_stale, `last_ledger_id`) — never overwritten. The same costs again change nothing (`changed: false`); a replay after a lost reply therefore never records a second correction. `costs: []` releases the costs of a unit reversed in full (a full storno); for any other unit a cost is required (422 margin_scheme_refused, margin_cost_missing). Manual rows only (as on a draft); supplier-invoice allocations are a later extension. Internal figures: never on the PDF, share, portal or UBL. No fiscalization, eRačun or other external step is triggered. Usable while the `margin_scheme` feature is off (it corrects an existing unit, as in the web application; r16). DEMO keys correct DEMO records only."
+      operationId: marginCostsCorrect
+      x-scopes:
+        - margin_scheme.correct
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - idempotency_key_required
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+        - validation_failed
+        - amount_invalid
+        - conflict
+        - margin_scheme_refused
+        - feature_disabled
+        - legal_pending
+        - environment_reset
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarginCostCorrection"
+      responses:
+        "200":
+          description: The record after the correction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarginCostCorrectionResult"
+        default:
+          $ref: "#/components/responses/Error"
+  /reports/margin-scheme:
+    get:
+      tags:
+        - reports
+      summary: The informational margin-scheme report of a period (the accountant page's margin report)
+      description: "The application's margin-scheme report (the same report as the web application's accountant page), with its own keys: `totals` (sale, cost, margin, tax base, margin VAT, unit and event counts, open estimates, loss units, later corrections, the non-deductible purchase VAT), `months`, `units` (each margin invoice with its period and to-date figures and its basis at the period's end), `events` (every margin ledger event dated in the period, on its own date), `purchases` (the supplier-side effects dated in the period), `missing_fx` (documents left out because their exchange rate is missing; never counted as zero), `available` and `basis`, in the base currency. Readable while the `margin_scheme` feature is off, as the web report is: existing history is returned, nothing new is calculated or stored. One period as for `/reports/vat` (`month`, `quarter`, `year`, or `from` and `to`, at most 366 days; none = the previous month); `basis` = `estimated` or `actual` filters the margin invoices by their basis at the period's end. Sums of the margin ledger only: no tax is computed and nothing is filed. Informational, never an official accounting record, statement or tax return (`notice`). Company-wide figures, so company-model keys only (`403 forbidden`, `reason: access_model`); DEMO keys read DEMO records only. Decimal numbers are strings."
+      operationId: reportMarginScheme
+      x-scopes:
+        - margin_scheme.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+        - forbidden
+        - feature_disabled
+      x-access-models:
+        - company
+      parameters:
+        - name: month
+          in: query
+          schema:
+            type: string
+            pattern: ^\d{4}-\d{2}$
+        - name: quarter
+          in: query
+          schema:
+            type: string
+            pattern: ^\d{4}-[Qq][1-4]$
+        - name: year
+          in: query
+          schema:
+            type: string
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: basis
+          in: query
+          schema:
+            type: string
+            enum:
+              - estimated
+              - actual
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        default:
+          $ref: "#/components/responses/Error"
+  /bank/accounts:
+    get:
+      tags:
+        - bank
+      summary: The bank accounts of the company's imported bank statements
+      description: "The accounts the bank ledger knows: those of the statements the company imported in the web application. Company-wide data: a company-model key only (403 `forbidden`, `reason: access_model`). DEMO keys read the DEMO database, whose bank ledger is empty (statements are imported in the web application only)."
+      operationId: bankAccountsLedger
+      x-scopes:
+        - bank.transactions.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: bank
+      x-errors:
+        - forbidden
+        - feature_disabled
+        - maintenance
+      x-access-models:
+        - company
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccountList"
+        default:
+          $ref: "#/components/responses/Error"
+  /bank/transactions:
+    get:
+      tags:
+        - bank
+      summary: Bank transactions of the imported statements (page-based)
+      description: "The bank ledger's transactions, newest first by default, with their reconciliation state and allocations; filters as the web application's Bank page: `account_id`, `direction` (credit / debit), `from` / `to` (booking date), `allocation` (allocated / unallocated), `status` (BOOK / PDNG / INFO), `state` (new / duplicate / conflict), `q` (references, names, IBAN, remittance, an allocated invoice's number, an amount), `sort` (date_desc, date_asc, amount_desc, amount_asc). Page-based: `page` (from 1) and `limit` (1–200, default 50); the reply has `total` and `has_more`. The match candidates are on the single transaction only. Company-model keys only. Money as decimal strings."
+      operationId: bankTransactionsList
+      x-scopes:
+        - bank.transactions.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: bank
+      x-errors:
+        - validation_failed
+        - forbidden
+        - feature_disabled
+        - maintenance
+      x-access-models:
+        - company
+      parameters:
+        - name: account_id
+          in: query
+          schema:
+            type: integer
+        - name: direction
+          in: query
+          schema:
+            type: string
+            enum:
+              - credit
+              - debit
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: allocation
+          in: query
+          schema:
+            type: string
+            enum:
+              - allocated
+              - unallocated
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - BOOK
+              - PDNG
+              - INFO
+        - name: state
+          in: query
+          schema:
+            type: string
+            enum:
+              - new
+              - duplicate
+              - conflict
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum:
+              - date_desc
+              - date_asc
+              - amount_desc
+              - amount_asc
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankTransactionList"
+        default:
+          $ref: "#/components/responses/Error"
+  /bank/transactions/{id}:
+    get:
+      tags:
+        - bank
+      summary: One bank transaction with its outgoing-invoice match candidates
+      description: "One transaction as the Bank page explains it: `match.candidates` are the OUTGOING invoices the application's matcher found (evidence, blockers, the proposed mode and amount); `match.other_candidates` counts candidates that only the web application reconciles (incoming invoices, payment orders). Company-model keys only."
+      operationId: bankTransactionGet
+      x-scopes:
+        - bank.transactions.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: bank
+      x-errors:
+        - not_found
+        - forbidden
+        - feature_disabled
+        - maintenance
+      x-access-models:
+        - company
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankTransaction"
+        default:
+          $ref: "#/components/responses/Error"
+  /bank/reconciliations/preview:
+    post:
+      tags:
+        - bank
+      summary: Preview a reconciliation of bank credits with outgoing invoices (nothing is written)
+      description: "The application's reconciliation preview: validates the requested allocations against the current state and shows each one's effect on its invoice (before / after: total, paid, outstanding, status), its evidence and its problems, with a `token` over everything the evaluation read. Nothing is written; no Idempotency-Key is needed. Only outgoing-invoice targets exist here: `new_payment` (records ONE payment, method bank, dated the booking date) or `link_payment` (links a payment already recorded; `payment_id` required). Incoming invoices, payment orders and non-invoice entries are reconciled in the web application. `ok: false` lists the problems per allocation (200: a preview that does not hold is still an answer). Company-model keys only."
+      operationId: bankReconcilePreview
+      x-scopes:
+        - bank.reconcile
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: bank
+      x-errors:
+        - validation_failed
+        - forbidden
+        - feature_disabled
+        - legal_pending
+        - maintenance
+      x-access-models:
+        - company
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankReconciliationRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankReconciliationPreview"
+        default:
+          $ref: "#/components/responses/Error"
+  /bank/reconciliations:
+    post:
+      tags:
+        - bank
+      summary: Apply a previewed reconciliation (token + Idempotency-Key)
+      description: "Applies the SAME allocations the preview evaluated, with its `token`: the evaluation is repeated under the write lock and a different token — anything changed since the preview, including this reconciliation already applied — is `409 conflict` with `details[0].code = stale` and the fresh `preview` (nothing written). A preview that does not hold is `422 reconciliation_refused` with each problem in `details`. Atomic: the payments, the allocations and the mandatory audit row commit together; then, in PROD, the existing FINA payment-report evaluation runs for each invoice exactly as after a payment recorded in the web application (`payment_reports`; null in DEMO). Records that money arrived — never a transfer, never a SEPA operation. Idempotency-Key required: a replay returns the first reply and records nothing. Company-model keys only."
+      operationId: bankReconcile
+      x-scopes:
+        - bank.reconcile
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: bank
+      x-errors:
+        - validation_failed
+        - conflict
+        - reconciliation_refused
+        - forbidden
+        - feature_disabled
+        - legal_pending
+        - maintenance
+        - idempotency_key_required
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+      x-access-models:
+        - company
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankReconciliationApply"
+      responses:
+        "201":
+          description: Applied
+          headers:
+            Idempotent-Replayed:
+              schema:
+                type: string
+                enum:
+                  - "true"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankReconciliationResult"
+        default:
+          $ref: "#/components/responses/Error"
+  /bank/allocations/{id}/reverse:
+    post:
+      tags:
+        - bank
+      summary: Reverse one outgoing-invoice allocation (kept as history; the payment stays)
+      description: "Marks one active allocation of a transaction to an outgoing invoice reversed, with a `reason` (2–500 characters), in the audit log. The payment it created or linked is NOT deleted (`follow_up.note = payment_kept`): correcting the payment is a separate act (DELETE /invoices/{id}/payments/{payment_id}, which carries its own FINA rules). An allocation to an incoming invoice, a payment order or a non-invoice classification is reversed in the web application (404 here). Already reversed: `409 conflict`, `details[0].code = already_reversed`. Idempotency-Key required. Company-model keys only."
+      operationId: bankAllocationReverse
+      x-scopes:
+        - bank.reconcile
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: bank
+      x-errors:
+        - validation_failed
+        - not_found
+        - conflict
+        - forbidden
+        - feature_disabled
+        - legal_pending
+        - maintenance
+        - idempotency_key_required
+        - idempotency_conflict
+        - idempotency_in_progress
+        - idempotent_reply_unavailable
+      x-access-models:
+        - company
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - reason
+              additionalProperties: false
+              properties:
+                reason:
+                  type: string
+                  minLength: 2
+                  maxLength: 500
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAllocationReversal"
+        default:
+          $ref: "#/components/responses/Error"
+  /attendance/employees:
+    get:
+      tags:
+        - attendance
+      summary: The employees of the attendance module
+      description: "Every employee of the attendance module, name-sorted: name, daily hours, the optional billing rate (`hourly_rate` at 4 places, `rate_currency` and `default_vat` with the app-wide defaults applied). Not returned: the photo and the free-text note. Personal data: company-model keys only. Read only."
+      operationId: attendanceEmployees
+      x-scopes:
+        - attendance.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: attendance
+      x-errors:
+        - forbidden
+        - feature_disabled
+      x-access-models:
+        - company
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceEmployeeList"
+        default:
+          $ref: "#/components/responses/Error"
+  /attendance/projects:
+    get:
+      tags:
+        - attendance
+      summary: The projects a working day may be tagged with (billing annotation)
+      operationId: attendanceProjects
+      x-scopes:
+        - attendance.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: attendance
+      x-errors:
+        - forbidden
+        - feature_disabled
+      x-access-models:
+        - company
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceProjectList"
+        default:
+          $ref: "#/components/responses/Error"
+  /attendance/sheets:
+    get:
+      tags:
+        - attendance
+      summary: The saved monthly working-time sheets of one year
+      description: "The saved sheets (one per employee and month) of `year` (default: the current year), optionally one `month` (1–12) and one `employee_id`, with the month's hours per bucket. A month never saved has no sheet. No paging: at most one sheet per employee and month. Company-model keys only."
+      operationId: attendanceSheets
+      x-scopes:
+        - attendance.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: attendance
+      x-errors:
+        - validation_failed
+        - forbidden
+        - feature_disabled
+      x-access-models:
+        - company
+      parameters:
+        - name: year
+          in: query
+          schema:
+            type: integer
+        - name: month
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+        - name: employee_id
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSheetList"
+        default:
+          $ref: "#/components/responses/Error"
+  /attendance/sheets/{id}:
+    get:
+      tags:
+        - attendance
+      summary: One saved sheet with its days
+      description: The sheet's snapshot (employee name and daily hours as saved), each day's status, start and end (HH:MM), hours per bucket, project tag, the public holiday's name and the day's note, and whether and when each party signed — never the signature images. Company-model keys only.
+      operationId: attendanceSheetGet
+      x-scopes:
+        - attendance.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: attendance
+      x-errors:
+        - not_found
+        - forbidden
+        - feature_disabled
+      x-access-models:
+        - company
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSheet"
         default:
           $ref: "#/components/responses/Error"
   /contacts/{id}/external-refs:
@@ -1300,6 +3131,13 @@ components:
       schema:
         type: integer
         minimum: 1
+    operationId:
+      name: operation_id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^op_[0-9A-Za-z]{10,32}$
     externalRef:
       name: external_ref
       in: path
@@ -1320,12 +3158,25 @@ components:
         minimum: 1
         maximum: 200
         default: 50
+    idempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        $ref: "#/components/schemas/IdempotencyKey"
     idempotencyKeyOptional:
       name: Idempotency-Key
       in: header
       required: false
       schema:
         $ref: "#/components/schemas/IdempotencyKey"
+    simulate:
+      name: X-EasyInvoice-Simulate
+      in: header
+      required: false
+      description: "DEMO only (see the environments guide, simulated external services). `fiscalization=success|failure|timeout|unknown`, `eracun=accepted|rejected|timeout`, comma separated, each channel at most once; defaults success / accepted. A simulated step exists only where the document's own business records require the channel (the fiscal policy said REQUIRED; the delivery route is FINA_EINVOICE / FINA_EIZVJESTAVANJE). `timeout` resolves to confirmed / accepted on the first read at least 20 s later; `unknown` stays external_unknown, and `failure` / `rejected` failed, until a manual retry: on a retry or send the header chooses THAT attempt's outcome (default success / accepted). An unknown value is 400 validation_failed; any value on /prod/ is 400 simulation_not_allowed. Part of the idempotency fingerprint."
+      schema:
+        type: string
   responses:
     Error:
       description: "Error: the JSON error envelope with a stable `code` (see the error handling documentation)"
@@ -1350,6 +3201,27 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Contact"
+    Issued:
+      description: The document is issued (number final) and the external steps are described by `operation`
+      headers:
+        Location:
+          schema:
+            type: string
+        Idempotent-Replayed:
+          schema:
+            type: string
+            enum:
+              - "true"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/IssueResult"
+    OperationAccepted:
+      description: Accepted
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Operation"
   schemas:
     Decimal:
       type: string
@@ -1421,6 +3293,18 @@ components:
         - G
         - TM
       description: TM only with the margin scheme feature
+    LineVatCategory:
+      type: string
+      enum:
+        - S
+        - AE
+        - E
+        - Z
+        - K
+        - G
+        - TM
+        - "N"
+      description: "A line's category: the document's categories (VatCategory) plus `N`, a pass-through amount outside the scope of VAT (for example the tourist tax): `vat_rate` must be 0 and there is no `discount_percent`; it is part of the total to pay, outside the VAT base, and never reduced by a document discount. A line only: `N` on the document answers `400 line_only`. An item whose default treatment is pass-through makes an `N` line. An ordinary document with `N` lines is issued normally. Issue refuses `N` lines on an advance invoice, on a final invoice settling advances, beside margin-scheme (`TM`) lines, and on a document of `N` lines only (`409 conflict`, details code `issue_refused`; no number is claimed, nothing is issued and the draft stays, also after create-and-issue). Consumer (B2C) fiscalization of a document with `N` lines is refused in production before a number is claimed (`422 fiscal_refused`, details code `fiscal_pass_through_not_enabled`) until the tax authority's message field for it is confirmed. These refusals are temporary; only a later contract revision lifts them."
     OperationState:
       type: string
       enum:
@@ -1594,7 +3478,7 @@ components:
               type: string
             contract:
               type: string
-              description: the contract date (openapi info.version)
+              description: "the contract revision (openapi info.version: the date, and from r11 the revision)"
             platform_switch:
               type: string
               enum:
@@ -1785,11 +3669,18 @@ components:
           properties:
             state:
               type: string
+            code:
+              type:
+                - string
+                - "null"
             expires_at:
               type:
                 - string
                 - "null"
               format: date-time
+        activation_proof:
+          type: boolean
+          description: Whether the tax authority's test environment has accepted this server version for the capability.
         eracun:
           type:
             - object
@@ -1797,6 +3688,10 @@ components:
           properties:
             mode:
               type: string
+            environment:
+              type:
+                - string
+                - "null"
             send_ready:
               type: boolean
             report_ready:
@@ -1806,6 +3701,7 @@ components:
               enum:
                 - "on"
                 - "off"
+                - unknown
             simulated:
               type: boolean
     Limits:
@@ -1974,6 +3870,1091 @@ components:
       properties:
         external_ref:
           $ref: "#/components/schemas/ExternalRef"
+    MarginScheme:
+      type: object
+      description: "a document's margin-scheme record (GET /invoices/{id}/margin-scheme): the application's own view, money as decimal strings; clients must ignore unknown fields"
+      required:
+        - invoice_id
+        - applies
+      additionalProperties: true
+      properties:
+        invoice_id:
+          type: integer
+        applies:
+          type: boolean
+          description: "false: no margin lines and no record — no other property is present"
+        informational:
+          type: boolean
+          const: true
+        notice:
+          type: string
+        unit_invoice_id:
+          type: integer
+        is_root:
+          type: boolean
+        status:
+          type: string
+        cost_status:
+          type: string
+          enum:
+            - missing
+            - estimated
+            - actual
+        costs:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+            properties:
+              line_ref:
+                type:
+                  - string
+                  - integer
+                  - "null"
+              amount:
+                $ref: "#/components/schemas/Decimal"
+              expected_sale:
+                type:
+                  - string
+                  - "null"
+              status:
+                type: string
+                enum:
+                  - estimated
+                  - actual
+              source:
+                type:
+                  - string
+                  - "null"
+              supplier:
+                type:
+                  - string
+                  - "null"
+              note:
+                type:
+                  - string
+                  - "null"
+              incoming_id:
+                type:
+                  - integer
+                  - "null"
+              vat:
+                type:
+                  - string
+                  - "null"
+        unit:
+          type: object
+          properties:
+            sale:
+              $ref: "#/components/schemas/Decimal"
+            cost:
+              $ref: "#/components/schemas/Decimal"
+            margin:
+              $ref: "#/components/schemas/Decimal"
+            base:
+              $ref: "#/components/schemas/Decimal"
+            vat:
+              $ref: "#/components/schemas/Decimal"
+        last_ledger_id:
+          type:
+            - integer
+            - "null"
+        reversed:
+          type: boolean
+        ledger:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+            properties:
+              id:
+                type: integer
+              event:
+                type: string
+              invoice_id:
+                type: integer
+              tax_date:
+                type: string
+                format: date
+              mode:
+                type: string
+              basis:
+                type: string
+              sale:
+                $ref: "#/components/schemas/Decimal"
+              cost:
+                $ref: "#/components/schemas/Decimal"
+              margin:
+                $ref: "#/components/schemas/Decimal"
+              base:
+                $ref: "#/components/schemas/Decimal"
+              vat:
+                $ref: "#/components/schemas/Decimal"
+        note:
+          type: string
+        preview:
+          type:
+            - object
+            - "null"
+          description: "r16, a draft only: what Issue would record (indicative). `problem` margin_cost_missing / margin_expected_missing when it cannot be computed (the figures are then null)"
+          properties:
+            mode:
+              type: string
+              enum:
+                - cost
+                - ratio
+            basis:
+              type: string
+              enum:
+                - missing
+                - estimated
+                - actual
+            sale:
+              $ref: "#/components/schemas/Decimal"
+            cost:
+              type:
+                - string
+                - "null"
+            expected_sale:
+              type:
+                - string
+                - "null"
+            margin:
+              type:
+                - string
+                - "null"
+            base:
+              type:
+                - string
+                - "null"
+            vat:
+              type:
+                - string
+                - "null"
+            problem:
+              type:
+                - string
+                - "null"
+        issue_check:
+          type:
+            - object
+            - "null"
+          description: "r16, a draft only: the checks of POST /invoices/validate on the stored draft (ValidationResult's checks / refusals / warnings), Issue's margin guard (`margin_scheme`) included"
+          properties:
+            would_issue:
+              type: "null"
+            checks:
+              type: array
+              items:
+                type: object
+                properties:
+                  check:
+                    type: string
+                  state:
+                    type: string
+                    enum:
+                      - passed
+                      - refused
+                      - not_evaluated
+                  reason:
+                    type: string
+            refusals:
+              type: array
+              items:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  field:
+                    type: string
+                  message:
+                    type: string
+                  details:
+                    type:
+                      - array
+                      - "null"
+            warnings:
+              type: array
+              items:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+    MarginCostWrite:
+      type: object
+      description: "r16: one manual purchase-cost row of a margin-scheme (TM) line — the web editor's cost row. Missing ≠ zero: a margin line without a cost row cannot be issued (an explicit 0.00 is a cost). Supplier-invoice allocations (`source`, `incoming_id`, `vat`) are refused not_available in this revision."
+      required:
+        - amount
+      additionalProperties: false
+      properties:
+        line_ref:
+          type:
+            - integer
+            - "null"
+          description: "the 0-based index in `lines` of the margin line (on a correction: its line on the issued document); default the document's margin line"
+        amount:
+          $ref: "#/components/schemas/Decimal"
+        status:
+          type: string
+          enum:
+            - estimated
+            - actual
+          default: estimated
+        expected_sale:
+          type:
+            - string
+            - "null"
+          description: "an advance invoice only: the trip's expected total price (ratio mode, Pravilnik čl. 187(5)); exactly one row carries it"
+        supplier:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+    MarginCostCorrection:
+      type: object
+      required:
+        - costs
+        - base_ledger_id
+      additionalProperties: false
+      properties:
+        costs:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/MarginCostWrite"
+        base_ledger_id:
+          type: integer
+          description: the record's last_ledger_id the correction was made from
+    MarginCostCorrectionResult:
+      type: object
+      required:
+        - changed
+        - vat_delta
+        - margin
+      properties:
+        changed:
+          type: boolean
+          description: "false: the costs were already these (nothing recorded)"
+        vat_delta:
+          $ref: "#/components/schemas/Decimal"
+        margin:
+          $ref: "#/components/schemas/MarginScheme"
+    NullableDecimal:
+      anyOf:
+        - $ref: "#/components/schemas/Decimal"
+        - type: "null"
+    BankAccountList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - iban
+              - currency
+            properties:
+              id:
+                type: integer
+              iban:
+                type:
+                  - string
+                  - "null"
+              other_id:
+                type:
+                  - string
+                  - "null"
+              currency:
+                type:
+                  - string
+                  - "null"
+              name:
+                type:
+                  - string
+                  - "null"
+              bic:
+                type:
+                  - string
+                  - "null"
+              created_at:
+                type:
+                  - string
+                  - "null"
+    BankAllocation:
+      type: object
+      required:
+        - id
+        - state
+        - target
+        - mode
+        - amount
+      properties:
+        id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - active
+            - reversed
+        target:
+          type: string
+          enum:
+            - invoice
+            - incoming
+            - instruction
+            - non_invoice
+          description: only `invoice` allocations are made and reversed through the API
+        mode:
+          type: string
+        invoice_id:
+          type:
+            - integer
+            - "null"
+        payment_id:
+          type:
+            - integer
+            - "null"
+        amount:
+          $ref: "#/components/schemas/Decimal"
+        created_at:
+          type:
+            - string
+            - "null"
+        reversed_at:
+          type:
+            - string
+            - "null"
+        reversal_reason:
+          type:
+            - string
+            - "null"
+    BankTransaction:
+      type: object
+      required:
+        - id
+        - account
+        - status
+        - direction
+        - amount
+        - currency
+        - reconciliation
+      properties:
+        id:
+          type: integer
+        account:
+          type: object
+          required:
+            - id
+          properties:
+            id:
+              type: integer
+            iban:
+              type:
+                - string
+                - "null"
+        source:
+          type: string
+          enum:
+            - statement
+            - report
+          description: a booked statement (camt.053) or an intraday report (camt.052)
+        status:
+          type: string
+          enum:
+            - BOOK
+            - PDNG
+            - INFO
+        direction:
+          type: string
+          enum:
+            - credit
+            - debit
+        amount:
+          $ref: "#/components/schemas/NullableDecimal"
+        currency:
+          type: string
+        booking_date:
+          type:
+            - string
+            - "null"
+          format: date
+        value_date:
+          type:
+            - string
+            - "null"
+          format: date
+        reversal:
+          type: boolean
+        bank_reference:
+          type:
+            - string
+            - "null"
+        counterparty:
+          type: object
+          properties:
+            name:
+              type:
+                - string
+                - "null"
+            iban:
+              type:
+                - string
+                - "null"
+        remittance:
+          type: object
+          properties:
+            structured_references:
+              type: array
+              items:
+                type: string
+            unstructured:
+              type: array
+              items:
+                type: string
+            additional:
+              type: array
+              items:
+                type: string
+        duplicate:
+          type: object
+          properties:
+            state:
+              type: string
+              enum:
+                - new
+                - duplicate
+                - conflict
+            of:
+              type:
+                - integer
+                - "null"
+        category:
+          type: object
+          properties:
+            value:
+              type: string
+            confirmed:
+              type: boolean
+        attention:
+          type: array
+          items:
+            type: string
+        reconciliation:
+          type: object
+          required:
+            - state
+            - allocated
+            - allocations
+          properties:
+            state:
+              type: string
+            allocated:
+              $ref: "#/components/schemas/Decimal"
+            remaining:
+              $ref: "#/components/schemas/NullableDecimal"
+            allocations:
+              type: array
+              items:
+                $ref: "#/components/schemas/BankAllocation"
+        match:
+          type: object
+          description: on GET /bank/transactions/{id} only
+          required:
+            - state
+            - candidates
+            - other_candidates
+          properties:
+            state:
+              type: string
+            remaining:
+              $ref: "#/components/schemas/NullableDecimal"
+            other_candidates:
+              type: integer
+              description: candidates only the web application reconciles (incoming invoices, payment orders)
+            blockers:
+              type: array
+              items:
+                type: string
+            candidates:
+              type: array
+              items:
+                type: object
+                required:
+                  - invoice_id
+                  - strong
+                  - evidence
+                  - blockers
+                  - proposed
+                properties:
+                  invoice_id:
+                    type: integer
+                  number:
+                    type:
+                      - string
+                      - "null"
+                  party:
+                    type:
+                      - string
+                      - "null"
+                  currency:
+                    type:
+                      - string
+                      - "null"
+                  total:
+                    $ref: "#/components/schemas/NullableDecimal"
+                  paid:
+                    $ref: "#/components/schemas/NullableDecimal"
+                  outstanding:
+                    $ref: "#/components/schemas/NullableDecimal"
+                  due_date:
+                    type:
+                      - string
+                      - "null"
+                  strong:
+                    type: boolean
+                  evidence:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - code
+                      properties:
+                        code:
+                          type: string
+                        value:
+                          type: string
+                  blockers:
+                    type: array
+                    items:
+                      type: string
+                  proposed:
+                    anyOf:
+                      - type: "null"
+                      - type: object
+                        required:
+                          - mode
+                          - amount
+                        properties:
+                          mode:
+                            type: string
+                            enum:
+                              - new_payment
+                              - link_payment
+                          amount:
+                            $ref: "#/components/schemas/NullableDecimal"
+                          payment_id:
+                            type:
+                              - integer
+                              - "null"
+                          requires_review:
+                            type: boolean
+    BankTransactionList:
+      type: object
+      required:
+        - items
+        - page
+        - limit
+        - total
+        - has_more
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BankTransaction"
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        has_more:
+          type: boolean
+    BankAllocationRequest:
+      type: object
+      required:
+        - transaction_id
+        - invoice_id
+        - mode
+        - amount
+      additionalProperties: false
+      properties:
+        transaction_id:
+          type: integer
+        invoice_id:
+          type: integer
+          description: an issued outgoing invoice
+        mode:
+          type: string
+          enum:
+            - new_payment
+            - link_payment
+        amount:
+          $ref: "#/components/schemas/Decimal"
+        payment_id:
+          type: integer
+          description: "link_payment only: the payment already recorded on the invoice"
+    BankReconciliationRequest:
+      type: object
+      required:
+        - allocations
+      additionalProperties: false
+      properties:
+        allocations:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/BankAllocationRequest"
+    BankReconciliationApply:
+      type: object
+      required:
+        - allocations
+        - token
+      additionalProperties: false
+      properties:
+        allocations:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/BankAllocationRequest"
+        token:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: the `token` of the preview you confirmed
+    BankInvoiceState:
+      type: object
+      properties:
+        total:
+          $ref: "#/components/schemas/NullableDecimal"
+        paid:
+          $ref: "#/components/schemas/NullableDecimal"
+        outstanding:
+          $ref: "#/components/schemas/NullableDecimal"
+        status:
+          type:
+            - string
+            - "null"
+    BankReconciliationPreview:
+      type: object
+      required:
+        - ok
+        - token
+        - allocations
+        - totals
+      properties:
+        ok:
+          type: boolean
+        token:
+          type: string
+        allocations:
+          type: array
+          items:
+            type: object
+            required:
+              - index
+              - transaction_id
+              - invoice_id
+              - mode
+              - amount
+              - ok
+              - problems
+            properties:
+              index:
+                type: integer
+              transaction_id:
+                type: integer
+              invoice_id:
+                type: integer
+              mode:
+                type: string
+              amount:
+                $ref: "#/components/schemas/Decimal"
+              payment_id:
+                type:
+                  - integer
+                  - "null"
+              ok:
+                type: boolean
+              problems:
+                type: array
+                items:
+                  type: string
+                description: the bank module's own problem codes (e.g. entry_not_found, invoice_not_found, exceeds_remaining, currency_mismatch)
+              effect:
+                anyOf:
+                  - type: "null"
+                  - type: object
+                    properties:
+                      number:
+                        type:
+                          - string
+                          - "null"
+                      party:
+                        type:
+                          - string
+                          - "null"
+                      before:
+                        $ref: "#/components/schemas/BankInvoiceState"
+                      after:
+                        $ref: "#/components/schemas/BankInvoiceState"
+                      creates_payment:
+                        type: boolean
+              evidence:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - code
+                  properties:
+                    code:
+                      type: string
+                    value:
+                      type: string
+        totals:
+          type: object
+          properties:
+            allocated:
+              $ref: "#/components/schemas/Decimal"
+            new_payments:
+              type: integer
+            links:
+              type: integer
+            invoices:
+              type: integer
+    BankReconciliationResult:
+      type: object
+      required:
+        - applied
+        - invoices
+        - payment_reports
+      properties:
+        applied:
+          type: array
+          items:
+            type: object
+            required:
+              - allocation_id
+              - transaction_id
+              - invoice_id
+              - mode
+              - amount
+            properties:
+              allocation_id:
+                type: integer
+              transaction_id:
+                type: integer
+              invoice_id:
+                type: integer
+              mode:
+                type: string
+              payment_id:
+                type:
+                  - integer
+                  - "null"
+              amount:
+                $ref: "#/components/schemas/Decimal"
+        invoices:
+          type: array
+          items:
+            type: integer
+        payment_reports:
+          type:
+            - object
+            - "null"
+          description: "PROD: the FINA payment-report evaluation per invoice id (as after a payment recorded in the web application); null in DEMO"
+          additionalProperties: true
+    BankAllocationReversal:
+      type: object
+      required:
+        - allocation
+        - follow_up
+      properties:
+        allocation:
+          anyOf:
+            - $ref: "#/components/schemas/BankAllocation"
+            - type: "null"
+        follow_up:
+          type: object
+          required:
+            - note
+          properties:
+            note:
+              type: string
+              enum:
+                - payment_kept
+            invoice_id:
+              type:
+                - integer
+                - "null"
+            payment_id:
+              type:
+                - integer
+                - "null"
+    AttendanceEmployeeList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - full_name
+              - daily_hours
+            properties:
+              id:
+                type: integer
+              full_name:
+                type: string
+              daily_hours:
+                $ref: "#/components/schemas/NullableDecimal"
+              hourly_rate:
+                $ref: "#/components/schemas/NullableDecimal"
+              rate_currency:
+                type:
+                  - string
+                  - "null"
+              default_vat:
+                type:
+                  - string
+                  - "null"
+              created_at:
+                type:
+                  - string
+                  - "null"
+              updated_at:
+                type:
+                  - string
+                  - "null"
+    AttendanceProjectList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - name
+              - status
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+              code:
+                type:
+                  - string
+                  - "null"
+              contact_id:
+                type:
+                  - integer
+                  - "null"
+              default_rate:
+                $ref: "#/components/schemas/NullableDecimal"
+              status:
+                type: string
+                enum:
+                  - active
+                  - archived
+              created_at:
+                type:
+                  - string
+                  - "null"
+              updated_at:
+                type:
+                  - string
+                  - "null"
+    AttendanceHours:
+      type: object
+      properties:
+        regular:
+          $ref: "#/components/schemas/NullableDecimal"
+        holiday:
+          $ref: "#/components/schemas/NullableDecimal"
+        vacation:
+          $ref: "#/components/schemas/NullableDecimal"
+        sick:
+          $ref: "#/components/schemas/NullableDecimal"
+        paid:
+          $ref: "#/components/schemas/NullableDecimal"
+        total:
+          $ref: "#/components/schemas/NullableDecimal"
+    AttendanceSheetHeader:
+      type: object
+      required:
+        - id
+        - employee_id
+        - employee_name
+        - year
+        - month
+        - signed
+        - totals
+      properties:
+        id:
+          type: integer
+        employee_id:
+          type: integer
+        employee_name:
+          type: string
+        year:
+          type: integer
+        month:
+          type: integer
+        daily_hours:
+          $ref: "#/components/schemas/NullableDecimal"
+        signed:
+          type: object
+          properties:
+            worker:
+              type:
+                - string
+                - "null"
+            employer:
+              type:
+                - string
+                - "null"
+          description: when each party signed (never the signature image)
+        totals:
+          $ref: "#/components/schemas/AttendanceHours"
+        created_at:
+          type:
+            - string
+            - "null"
+        updated_at:
+          type:
+            - string
+            - "null"
+    AttendanceSheetList:
+      type: object
+      required:
+        - year
+        - items
+      properties:
+        year:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttendanceSheetHeader"
+    AttendanceSheet:
+      allOf:
+        - $ref: "#/components/schemas/AttendanceSheetHeader"
+        - type: object
+          required:
+            - days
+          properties:
+            days:
+              type: array
+              items:
+                type: object
+                required:
+                  - day
+                  - date
+                  - status
+                  - hours
+                properties:
+                  day:
+                    type: integer
+                  date:
+                    type: string
+                    format: date
+                  weekday:
+                    type: integer
+                  status:
+                    type: string
+                    enum:
+                      - work
+                      - holiday
+                      - vacation
+                      - sick
+                      - paid
+                      - "off"
+                  start:
+                    type:
+                      - string
+                      - "null"
+                    pattern: ^\d{2}:\d{2}$
+                  end:
+                    type:
+                      - string
+                      - "null"
+                    pattern: ^\d{2}:\d{2}$
+                  hours:
+                    $ref: "#/components/schemas/AttendanceHours"
+                  project_id:
+                    type:
+                      - integer
+                      - "null"
+                  holiday_name:
+                    type:
+                      - string
+                      - "null"
+                  note:
+                    type:
+                      - string
+                      - "null"
+    Report:
+      type: object
+      description: One of the application's reports (sales summary, VAT summary, aged receivables, margin-scheme report). Money as decimal strings. A report can contain fields not listed here; clients must ignore unknown fields.
+      required:
+        - report
+        - generated_at
+        - truncated
+        - informational
+        - notice
+      additionalProperties: true
+      properties:
+        report:
+          type: string
+          enum:
+            - sales
+            - vat
+            - receivables
+            - margin_scheme
+        generated_at:
+          $ref: "#/components/schemas/Timestamp"
+        currency:
+          type:
+            - string
+            - "null"
+          description: "the reply's currency (sales, receivables: the chosen one; vat: the base currency); null when there is nothing to report in any currency"
+        period:
+          type:
+            - object
+            - "null"
+          properties:
+            from:
+              type: string
+              format: date
+            to:
+              type: string
+              format: date
+          description: "null for sales over all years and for receivables (a point in time: as_of)"
+        truncated:
+          type: boolean
+          description: the builder's own cap cut the list short (receivables); false otherwise
+        informational:
+          type: boolean
+          const: true
+        notice:
+          type: string
+          description: the application's statement that the report is informational, based on the documents in the application, may be incomplete, and is not an official accounting statement or tax return
     ReferenceSet:
       type: object
       description: every set but `kpd` is answered whole (next_cursor null); `kpd` searches the catalogue release effective on `date` (at most 100 entries per page) and names it in release_id
@@ -2272,6 +5253,14 @@ components:
             - string
             - "null"
           description: accepted only while the item has no ledger history
+        vat_default:
+          type:
+            - string
+            - "null"
+          enum:
+            - TM
+            - null
+          description: "r16: TM = a margin-scheme item (needs margin_scheme.write; refused feature_disabled while the margin_scheme feature is off, unless the item already is one); null = none; omitted = unchanged. A pick of a TM item makes a margin line (rate 0, category TM); its catalogue cost pre-fills the line's estimated purchase cost when the request names no margin_costs (r17)."
     Item:
       type: object
       description: An item as stored (the read shape; `ItemWrite` is the shape that create and update accept). A bundle's rate is its derived total, as the items page shows it.
@@ -2346,6 +5335,15 @@ components:
           description: null when the item does not track stock
         is_bundle:
           type: boolean
+        vat_default:
+          type:
+            - string
+            - "null"
+          enum:
+            - TM
+            - "N"
+            - null
+          description: "r16: the treatment a pick of the item takes — TM margin scheme, N pass-through"
         version:
           type: integer
           description: the KPD optimistic-lock version
@@ -2411,7 +5409,7 @@ components:
           description: not stored on a draft in this release (the recipient is the contact's e-mail); a value is refused (validation_failed, not_available)
     LineWrite:
       type: object
-      description: description, quantity and unit_price are required unless the line names an item (item_id, item_external_ref — the calling integration's own reference — or item_sku; at most one), which fills description (the document's first language), units, unit price, SKU, category, cost and KPD exactly as the web form's pick; explicit fields override. An expanding bundle and a margin-scheme item are refused; quantity defaults to 1.
+      description: "description, quantity and unit_price are required unless the line names an item (item_id, item_external_ref — the calling integration's own reference — or item_sku; at most one), which fills description (the document's first language), units, unit price, SKU, category, cost and KPD exactly as the web form's pick; explicit fields override. An expanding bundle is refused; a margin-scheme item (r16) makes a margin line (rate 0, category TM; r17: its catalogue cost pre-fills an estimated purchase cost unless the document names margin_costs); quantity defaults to 1."
       properties:
         item_id:
           type:
@@ -2435,6 +5433,7 @@ components:
           type:
             - string
             - "null"
+          description: A unit label in any language, matched case-insensitively against the company's unit catalogue (`GET /reference-data/units`), for example "night", "noćenje", "éjszaka", "Nacht" or "notte" (the Night unit, e-invoice unitCode E48), and stored with all its catalogue labels; an unmatched label is stored as given (unitCode C62).
         unit_price:
           $ref: "#/components/schemas/Decimal"
         discount_percent:
@@ -2447,7 +5446,7 @@ components:
             - "null"
           description: percent; default the document's
         vat_category:
-          $ref: "#/components/schemas/VatCategory"
+          $ref: "#/components/schemas/LineVatCategory"
         kpd_code:
           type:
             - string
@@ -2638,7 +5637,8 @@ components:
           type:
             - string
             - "null"
-          description: "not stored on a draft in this release: a non-empty value is refused (validation_failed, not_available)"
+          maxLength: 2000
+          description: "The document note: plain text printed once on the PDF after the legal notes (with a label in the PDF's language; the text itself is never translated or expanded) and appended to the e-invoice's document note (BT-22) after the statutory notes. Line breaks are kept (CRLF and CR are stored as LF); the text is trimmed and NFC-normalised; empty or whitespace-only means no note. At most 2000 characters after that normalisation: longer is `400 validation_failed` (details code `too_long`), never shortened; control characters other than LF and tab are `400` (`invalid`). `POST`: omitted or `null` means no note. `PUT` (a full replacement): omitted, `null` or empty removes the stored note. With `external_ref`, a request that names `note` (`null` included) is compared with the stored note (a different note is `409 external_ref_conflict`); one that omits it is not compared. Not part of the consumer-fiscalization message. Not inherited by a storno, credit or debit note; a converted quote or proforma keeps it."
         manual_exchange_rate:
           type:
             - string
@@ -2655,11 +5655,13 @@ components:
             $ref: "#/components/schemas/LineWrite"
         settle_advances:
           type: array
-          description: "Advances to settle on this final invoice (planned before issue; the same as `POST /invoices/{id}/advances`). Not available in this revision: a non-empty list is refused (`validation_failed`, `not_available`)."
+          maxItems: 50
+          description: "Needs `advances.settle`: issued advances to settle on this final invoice (kind `invoice` only), planned together with the draft by the same rule as `POST /invoices/{id}/advances`; each advance once; an omitted amount takes as much as the advance and the supply allow. Accepted by `POST /invoices`, `POST /invoices/issue` and `POST /invoices/validate`; refused by `PUT` (`validation_failed`, `not_available`). With `external_ref`, part of the equivalence: the same advances (and stated amounts) as the stored plan."
           items:
             type: object
             required:
               - advance_id
+            additionalProperties: false
             properties:
               advance_id:
                 type: integer
@@ -2667,6 +5669,15 @@ components:
                 type:
                   - string
                   - "null"
+                description: gross to settle
+        margin_costs:
+          type:
+            - array
+            - "null"
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/MarginCostWrite"
+          description: "r16 (needs margin_scheme.write): the purchase costs of the document's margin-scheme (TM) line, written in the draft's own transaction (the web save's rule). Named (a list, [] or null) = exactly these costs: null or [] = none, an explicit 0.00 is a cost; a catalogue figure never replaces them. OMITTED (r17, the web editor's pre-fill): a margin line made from a margin item with a catalogue cost gets one ESTIMATED row, source catalog, of the unit cost × the line quantity rounded to the cent — on POST, and on PUT only while the draft has no costs yet (otherwise PUT keeps the stored ones, like settle_advances); without such an item, none. Refused (validation_failed) on a document without a margin line. With external_ref, part of the equivalence when given."
         metadata:
           type: object
           propertyNames:
@@ -2676,6 +5687,14 @@ components:
             maxLength: 500
           maxProperties: 20
           description: "opaque client data (keys at most 40, values at most 500 characters) — not stored in this release: a non-empty object is refused (validation_failed, not_available); a later milestone adds its storage"
+    IssueOptions:
+      type: object
+      properties:
+        confirm_issue_now:
+          type: boolean
+          description: accept that a consumer invoice dated another day is issued with today's date (the fiscal rule)
+        settle_parent:
+          type: boolean
     Invoice:
       type: object
       properties:
@@ -2764,6 +5783,11 @@ components:
           type:
             - string
             - "null"
+        note:
+          type:
+            - string
+            - "null"
+          description: The document note as stored (LF line breaks), `null` when there is none; for an issued document, as frozen in its current revision.
         languages:
           type: array
           items:
@@ -2794,6 +5818,12 @@ components:
                     type: string
                   vat:
                     type: string
+            pass_through:
+              $ref: "#/components/schemas/Decimal"
+              description: "Present only when the document has pass-through (`N`) lines: the part of `net` and of `gross` outside the VAT base. `net` keeps its meaning (every line's net)."
+            taxable_base:
+              $ref: "#/components/schemas/Decimal"
+              description: "Present only with `pass_through`: `net` − `pass_through`, the VAT base."
         fx:
           type: object
           description: the exchange-rate snapshot frozen at Issue; every field null when none was taken (a draft, or a document in the base currency issued without one)
@@ -2924,6 +5954,30 @@ components:
           type:
             - string
             - "null"
+    IssueResult:
+      type: object
+      required:
+        - invoice
+        - operation
+      properties:
+        invoice:
+          $ref: "#/components/schemas/Invoice"
+        operation:
+          $ref: "#/components/schemas/Operation"
+        settlement_stornos:
+          type: array
+          items:
+            $ref: "#/components/schemas/Invoice"
+          description: the settlement stornos (381) of the final's advances, from the settlement records — every one made for this final, also those an interrupted earlier attempt issued (so a retry and a replay list the same); empty for any other document; a storno the key cannot see is omitted
+        simulated:
+          type: boolean
+          description: "true in DEMO: Porezna and FINA are the simulated driver's (environments.md)"
+        settled:
+          type: boolean
+          description: "full credit note with settle_parent: the CN: payment was recorded on the parent"
+        settle_warning:
+          type: string
+          description: "full credit note: why settle_parent could not be applied (the credit note itself is issued)"
     ValidationResult:
       type: object
       properties:
@@ -3001,6 +6055,58 @@ components:
               type:
                 - string
                 - "null"
+        margin_scheme:
+          description: "r16, only for a document with a margin-scheme line: the margin preview of the materialised request (MarginScheme.preview)"
+          type: object
+    CreditNoteWrite:
+      type: object
+      required:
+        - mode
+      properties:
+        mode:
+          type: string
+          enum:
+            - full
+            - partial
+        external_ref:
+          $ref: "#/components/schemas/ExternalRef"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineWrite"
+          description: "`partial` only: replaces the lines of the draft, which starts as the parent's lines negated. Each line credits, so quantity × unit_price is negative, as the credit note stores it. Omitted: all of the parent's lines negated, to be edited with `PUT /invoices/{id}`."
+        reason:
+          type:
+            - string
+            - "null"
+        settle_parent:
+          type: boolean
+        languages:
+          type: array
+          items:
+            type: string
+    DebitNoteWrite:
+      type: object
+      required:
+        - lines
+      properties:
+        external_ref:
+          $ref: "#/components/schemas/ExternalRef"
+        lines:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/LineWrite"
+          description: "the additional charge: quantity × unit_price positive"
+        reason:
+          type:
+            - string
+            - "null"
+          description: kept in the audit row
+        languages:
+          type: array
+          items:
+            type: string
     RelatedDocument:
       type: object
       required:
@@ -3039,6 +6145,32 @@ components:
           $ref: "#/components/schemas/Decimal"
         currency:
           type: string
+    PaymentWrite:
+      type: object
+      required:
+        - amount
+        - paid_on
+      properties:
+        amount:
+          $ref: "#/components/schemas/Decimal"
+        paid_on:
+          type: string
+          format: date
+        method:
+          $ref: "#/components/schemas/PaymentRowMethod"
+        reference:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+          description: never a CN / ADV / PRE prefix
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+        external_ref:
+          $ref: "#/components/schemas/ExternalRef"
     Payment:
       type: object
       description: A recorded payment (the read shape; recording payments through the API is planned). CN / ADV rows are written by the application (a credit note's settlement, an advance settled on a final invoice); PRE marks an advance received without an advance invoice.
@@ -3116,11 +6248,14 @@ components:
         amount_paid:
           $ref: "#/components/schemas/Decimal"
         outstanding:
-          $ref: "#/components/schemas/Decimal"
+          allOf:
+            - $ref: "#/components/schemas/Decimal"
+          description: "what the buyer still owes on this document: total − amount_paid, never below 0.00; always 0.00 for paid_status `reversed` (r12) and for a document that takes no payments"
         overpaid:
           type:
             - string
             - "null"
+          description: "money received beyond what the document asks for — the amount to pay back to the buyer; null when there is none. For paid_status `reversed` (r12: the document a full storno reverses) it is ALL the money really received on it (amount_paid), because nothing is owed any more; null on the storno itself. The application records no refund: paying it back is the user's own action outside the document"
         paid_status:
           type: string
           enum:
@@ -3129,14 +6264,27 @@ components:
             - unpaid
             - overdue
             - credit
+            - reversed
             - converted
             - accepted
             - declined
             - expired
             - sent
             - open
+          description: "derived, never stored. `reversed` (r12): an issued invoice that an issued full storno (384) reverses, and that storno — nothing outstanding, never overdue; its payments stay as recorded"
         currency:
           type: string
+    PaymentResult:
+      type: object
+      properties:
+        payment:
+          $ref: "#/components/schemas/Payment"
+        rollup:
+          $ref: "#/components/schemas/PaymentRollup"
+        obligations:
+          type: object
+          description: Art. 53 payment-report evaluation, when applicable
+          additionalProperties: true
     Fiscalization:
       type: object
       description: The fiscalization record of the document (without the XML messages)
@@ -3243,7 +6391,9 @@ components:
       description: "The eRačun state of the document: delivery route, recipient availability, delivery job and submission"
       properties:
         route:
-          type: string
+          type:
+            - string
+            - "null"
           enum:
             - FINA_EINVOICE
             - FINA_EIZVJESTAVANJE
@@ -3251,6 +6401,8 @@ components:
             - NON_DOMESTIC
             - NO_ERACUN
             - MANUAL_REVIEW
+            - null
+          description: null when eRačun does not apply to the document (no route is decided; the operation's eracun step is not_required with reason no_route)
         route_reason:
           type:
             - string
@@ -3327,19 +6479,65 @@ components:
               type:
                 - string
                 - "null"
+            error_code:
+              type:
+                - string
+                - "null"
         blocked_code:
           type:
             - string
             - "null"
         simulated:
           type: boolean
+        poll_after_seconds:
+          type:
+            - integer
+            - "null"
+          description: DEMO — seconds until a simulated timeout resolves
+    AdvanceCandidate:
+      type: object
+      properties:
+        id:
+          type: integer
+        number:
+          type: string
+        date_issued:
+          type: string
+          format: date
+        gross:
+          $ref: "#/components/schemas/Decimal"
+        remaining:
+          $ref: "#/components/schemas/Decimal"
+        currency:
+          type: string
+        buyer_match:
+          type: string
+          enum:
+            - same
+            - unknown
+          description: same — a contact or registration id both documents carry agrees (or the names, when nothing else compares); unknown — nothing to compare (the integration judges)
+        external_ref:
+          type:
+            - string
+            - "null"
+          description: the calling integration's own reference of the advance
     SettlementPlan:
       type: object
       properties:
         final_id:
           type: integer
+        status:
+          type: string
+          enum:
+            - draft
+            - issued
+        currency:
+          type: string
         room:
-          $ref: "#/components/schemas/Decimal"
+          type:
+            - string
+            - "null"
+          description: "draft only: what the final's gross leaves to settle (gross − settlements − prepaid_received); null once issued"
         prepaid_received:
           $ref: "#/components/schemas/Decimal"
         settlements:
@@ -3350,9 +6548,24 @@ components:
               advance_id:
                 type: integer
               advance_number:
-                type: string
+                type:
+                  - string
+                  - "null"
+                description: null when the key cannot see the advance
+              advance_gross:
+                type:
+                  - string
+                  - "null"
+              advance_remaining:
+                type:
+                  - string
+                  - "null"
+                description: what the advance still holds for other finals
               amount:
-                $ref: "#/components/schemas/Decimal"
+                type:
+                  - string
+                  - "null"
+                description: gross settled by this final; null when the key cannot see the advance
               state:
                 type: string
                 enum:
@@ -3449,9 +6662,21 @@ components:
           properties:
             code:
               type: string
+            step:
+              type: string
             message:
               type: string
             action:
+              type: string
+        simulation:
+          type:
+            - object
+            - "null"
+          description: "DEMO: the scenario the request chose ({fiscalization, eracun}); null in PROD"
+          properties:
+            fiscalization:
+              type: string
+            eracun:
               type: string
         poll_after_seconds:
           type:
@@ -3463,6 +6688,24 @@ components:
           type: boolean
         revoked_during_operation:
           type: boolean
+        attempt:
+          type:
+            - object
+            - "null"
+          description: "only in the reply of a retry or a send: what THIS request did — attempted (the result is in the step), already_confirmed / already_delivered (nothing sent), in_progress (an attempt or a delivery is running or scheduled: nothing sent, poll), resumed (this Idempotency-Key's earlier request acted); null on a reconstructed replay"
+          properties:
+            outcome:
+              type: string
+              enum:
+                - attempted
+                - already_confirmed
+                - already_delivered
+                - in_progress
+                - resumed
+            code:
+              type:
+                - string
+                - "null"
         created_at:
           $ref: "#/components/schemas/Timestamp"
         updated_at:

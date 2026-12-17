@@ -34,8 +34,11 @@ Official, free and open-source developer resources for the **EasyInvoice public 
 | [openapi/manifest.json](openapi/manifest.json) | contract revision, release status, operation lists, checksums |
 
 The files are generated from the authoritative API contract by one export run and are never edited by hand
-([publication rules](docs/publication.md)). Current release status: **released** (contract revision 2026-12-16). Released means published as the public
-contract, not deployed or enabled on a server: see [versioning](docs/versioning.md#planned-implemented-released-available).
+([publication rules](docs/publication.md)). Current release status: **released** (contract revision 2026-12-17.r19, 67 operations, accepted by the owner for
+development on 2026-12-17). Released means published as the public contract, not deployed or enabled on a server:
+production verification of this revision is pending, its newest operations are not yet deployed to production, and
+the API is not commercially activated for any company yet. See
+[versioning](docs/versioning.md#planned-implemented-released-available).
 
 ## What this repository is and is not
 
@@ -101,7 +104,7 @@ progress and the same JSON report.
 
 The **business workflow suites** (the acceptance suite for the document workflows: issuing, idempotency, external references,
 payments, storno, credit and debit notes, advances and their settlement, fiscalization and eRačun simulation,
-operations, permissions) create
+operations, retry and send of fiscalization and eRačun, permissions) create
 data on **DEMO only**: they run only when selected (`--suite business`) and confirmed with `--allow-demo-writes`,
 never against PROD. They need a contract with the document operations, which is not published yet (a local
 candidate file, `--candidate-spec`). Details: [packages/test-runner/README.md](packages/test-runner/README.md).

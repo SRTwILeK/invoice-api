@@ -2,12 +2,14 @@
 
 Documentation for developers and AI agents who integrate with the **EasyInvoice public REST API**.
 
-> **What works today.** The API contract implements 31 operations: identity and capabilities, company and reference
-> data, reading contacts, items, documents, PDFs, UBL and payments, writing contacts and items, invoice, quote and
-> pro forma drafts, and external references (released; see [API status](api-status.md)). Issuing,
-> reversals, payment writes, advances, fiscalization, eRačun, asynchronous operations and reports are **planned**:
-> designed in the contract, not implemented yet, and their details may still change. Pages and sections say which is which. Whether an operation is actually usable on your server,
-> for your key, right now, is answered by that server's [`GET /capabilities`](capabilities.md).
+> **What the contract covers.** The API contract (revision 2026-12-17.r19, released) implements 67 operations:
+> identity and capabilities, company and reference data, contacts and items, drafts, issuing, reversals, payments,
+> advances, fiscalization and eRačun steps, asynchronous operations, informational reports, margin-scheme documents,
+> the bank ledger and its reconciliation with outgoing invoices, and attendance records (see
+> [API status](api-status.md)). Webhooks are planned. **The contract is not a promise of production availability:**
+> production verification is pending, the newest operations are not yet deployed to production, and the API is
+> switched on company by company. Whether an operation is usable on your server, for your key, right now, is
+> answered by that server's [`GET /capabilities`](capabilities.md).
 
 ## Start here
 
@@ -24,17 +26,17 @@ Documentation for developers and AI agents who integrate with the **EasyInvoice 
 | Authentication | [authentication.md](authentication.md) | implemented |
 | API key management | [api-keys.md](api-keys.md) | implemented (in the EasyInvoice web application) |
 | DEMO and PROD | [environments.md](environments.md) | implemented |
-| Permissions and scopes | [permissions.md](permissions.md) | implemented model; business scopes planned |
+| Permissions and scopes | [permissions.md](permissions.md) | implemented |
 | Capabilities | [capabilities.md](capabilities.md) | implemented |
-| Error handling | [errors.md](errors.md) | implemented envelope; some codes planned |
+| Error handling | [errors.md](errors.md) | implemented |
 | Rate limiting | [rate-limits.md](rate-limits.md) | implemented |
-| Pagination and filtering | [pagination.md](pagination.md) | planned |
-| Idempotency | [idempotency.md](idempotency.md) | planned |
-| External references | [external-references.md](external-references.md) | planned |
-| Asynchronous operations | [operations.md](operations.md) | planned |
+| Pagination and filtering | [pagination.md](pagination.md) | implemented |
+| Idempotency | [idempotency.md](idempotency.md) | implemented |
+| External references | [external-references.md](external-references.md) | implemented |
+| Asynchronous operations | [operations.md](operations.md) | implemented (webhooks planned) |
 | API versioning | [versioning.md](versioning.md) | implemented |
 
-## Workflows (all planned)
+## Workflows
 
 - [Invoice workflows](workflows/invoices.md): drafts, issue, storno, credit and debit notes, payments, advances
 - [Fiscalization and eRačun](workflows/fiscalization-and-eracun.md)
@@ -43,7 +45,7 @@ Documentation for developers and AI agents who integrate with the **EasyInvoice 
 
 - [Endpoint reference](reference.md): every operation of the contract with its status and scopes
 - OpenAPI specifications: [release](../openapi/openapi.yaml) (implemented operations only) and
-  [preview](../openapi/openapi-preview.yaml) (implemented and planned), also as JSON, with a
+  [preview](../openapi/openapi-preview.yaml) (implemented and planned; in this revision the same operations), also as JSON, with a
   [manifest](../openapi/manifest.json)
 - [API changelog](api-changelog.md): changes of the API contract
 - [Integration examples](../examples/README.md): cURL, PHP, Python, JavaScript

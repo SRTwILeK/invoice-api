@@ -43,7 +43,12 @@ describe("business suites: a full DEMO run", () => {
     const { report, results } = await run(m);
     // A key with every scope cannot show a missing-scope refusal: those two are skipped, never passed. The
     // published preview has no paid_status reversed: the two tests of that later rule are skipped as not available.
-    assert.deepEqual(notPassed(results).map((x) => x.split(":")[0]), ["reversals.storno-reversed", "reversals.credit-note-status", "permissions.write-without-scope", "permissions.include-without-scope"], notPassed(results).join("\n"));
+    // The document note (r13) and the external-step recovery (r14) are not in the preview: every recovery test is skipped as not available.
+    // So are the margin-scheme writes (r16) and the bank reconciliation (r19).
+    const LATER = ["recovery.", "margin.", "bank-reconcile."];
+    const later = results.filter((r) => LATER.some((x) => r.id.startsWith(x)));
+    assert.ok(later.length > 0 && later.every((r) => r.status === "SKIPPED" && r.category === "not-available"));
+    assert.deepEqual(notPassed(results).filter((x) => !LATER.some((l) => x.startsWith(l))).map((x) => x.split(":")[0]), ["issuing.margin-scheme-none", "issuing.note", "reversals.storno-reversed", "reversals.credit-note-status", "permissions.write-without-scope", "permissions.include-without-scope"], notPassed(results).join("\n"));
     assert.equal(byId(results, "reversals.storno-reversed").category, "not-available");
     assert.equal(report.run.outcome, "passed");
     assert.ok(m.writes.length > 30);
@@ -71,7 +76,9 @@ describe("business suites: a full DEMO run", () => {
     const first = await run(m, { suites: ["master-data", "issuing", "external-refs", "payments", "contract"] });
     const second = await run(m, { suites: ["master-data", "issuing", "external-refs", "payments", "contract"] });
     assert.notEqual(first.report.run.tag, second.report.run.tag);
-    assert.deepEqual(notPassed(second.results), []);
+    // Only the tests of later revisions (r13 note, r15 margin scheme) are skipped against the preview.
+    assert.deepEqual(notPassed(second.results).map((x) => x.split(":")[0]), ["issuing.margin-scheme-none", "issuing.note"]);
+    assert.equal(byId(second.results, "issuing.note").category, "not-available");
     const refs = (r: typeof first) => new Set(r.report.created.map((c) => c.externalRef).filter(Boolean));
     for (const ref of refs(second)) assert.ok(!refs(first).has(ref), `reference ${ref} reused`);
   });
@@ -236,5 +243,214 @@ describe("business suites: the reversed status of a later contract revision", ()
     assert.equal(r.status, "FAIL");
     assert.equal(r.category, "business-assertion");
     assert.match(r.reason ?? "", /expected reversed/);
+  });
+});
+
+describe("business suites: retry, send, reports and margin-scheme reads of later contract revisions (r14, r15)", () => {
+  const r14 = businessRegistry({ r15: true });
+
+  it("recovers simulated failures (fiscalization, eRačun, an operation's step) and reads the reports", async () => {
+    const m = await mock({ accessModel: "company" });
+    const { results } = await run(m, { suites: ["issuing", "recovery", "reports", "contract"], registry: r14 });
+    // A first eRačun send is not reachable on DEMO (every issue on a FINA route records its delivery): skipped.
+    assert.deepEqual(notPassed(results).map((x) => x.split(":")[0]), ["recovery.eracun-first-send"]);
+    assert.equal(byId(results, "recovery.eracun-first-send").category, "not-verifiable");
+    assert.ok(byId(results, "recovery.fiscal-fails-again").checks.some((c) => c.includes("fiscalization failed, attempt attempted")));
+    assert.ok(byId(results, "issuing.note").checks.includes("note stored with LF line breaks, trimmed"));
+    assert.ok(byId(results, "recovery.fiscal-confirmed").checks.some((c) => c.includes("attempt already_confirmed")));
+    assert.ok(byId(results, "recovery.fiscal-replay").checks.some((c) => c.startsWith("same operation op_")));
+    assert.ok(byId(results, "recovery.operation-retry").checks.some((c) => c.includes("now shows fiscalization completed")));
+    assert.ok(byId(results, "reports.vat-default").checks.some((c) => /^period \d{4}-\d{2}-01 – /.test(c)));
+    assert.ok(byId(results, "issuing.margin-scheme-none").checks.includes("applies false, nothing else"));
+    assert.ok(byId(results, "reports.margin-scheme").checks.some((c) => c.startsWith("report margin_scheme")));
+    assert.ok(m.requests.every((r) => r.url.startsWith("/api/v1/demo/")));
+  });
+
+  it("a company without the margin scheme: the margin-scheme reads are skipped as not configured, never passed", async () => {
+    const m = await mock({ accessModel: "company", marginScheme: false });
+    const { results } = await run(m, { suites: ["issuing", "reports"], registry: r14 });
+    for (const id of ["issuing.margin-scheme-none", "reports.margin-scheme"]) {
+      assert.equal(byId(results, id).status, "SKIPPED", id);
+      assert.equal(byId(results, id).category, "not-configured", id);
+    }
+  });
+
+  it("r18: the margin report is read while the margin scheme is off; a server that still refuses it fails", async () => {
+    const r18 = businessRegistry({ r18: true });
+    const on = await mock({ accessModel: "company", marginScheme: false, marginReportWhileOff: true });
+    const ok = byId((await run(on, { suites: ["reports"], registry: r18 })).results, "reports.margin-scheme");
+    assert.equal(ok.status, "PASS", ok.reason);
+    const off = await mock({ accessModel: "company", marginScheme: false });
+    const bad = byId((await run(off, { suites: ["reports"], registry: r18 })).results, "reports.margin-scheme");
+    assert.equal(bad.status, "FAIL", `${bad.category}: ${bad.reason}`);
+    assert.equal(bad.category, "business-assertion");
+    assert.match(bad.reason ?? "", /r18/);
+    // The draft routes still refuse new margin documents: that stays a configuration skip.
+    const none = byId((await run(off, { suites: ["issuing"], registry: r18 })).results, "issuing.margin-scheme-none");
+    assert.equal(none.status, "SKIPPED");
+  });
+
+  it("against a contract without these operations every test is skipped as not available, nothing is written", async () => {
+    const m = await mock({ accessModel: "company" });
+    const { results } = await run(m, { suites: ["recovery", "reports"] });
+    assert.ok(results.every((r) => r.status === "SKIPPED" && r.category === "not-available"), notPassed(results).join("\n"));
+    assert.equal(m.writes.length, 0);
+  });
+
+  it("a server that sends a confirmed fiscalization again fails the rule", async () => {
+    const m = await mock({ accessModel: "company" });
+    m.defects.retryResends = true;
+    const { results } = await run(m, { suites: ["recovery"], registry: r14 });
+    const r = byId(results, "recovery.fiscal-confirmed");
+    assert.equal(r.status, "FAIL");
+    assert.equal(r.category, "business-assertion");
+    assert.match(r.reason ?? "", /expected already_confirmed/);
+  });
+
+  it("a company without eRačun: the eRačun recoveries are skipped as not configured, never passed", async () => {
+    const m = await mock({ eracunRoute: false });
+    const { results } = await run(m, { suites: ["recovery"], registry: r14 });
+    for (const id of ["recovery.eracun-send-submitted", "recovery.eracun-retry", "recovery.eracun-delivered", "recovery.operation-retry-eracun", "recovery.fiscal-not-required"]) {
+      assert.equal(byId(results, id).status, "SKIPPED", id);
+      assert.equal(byId(results, id).category, "not-configured", id);
+    }
+    assert.equal(byId(results, "recovery.fiscal-retry").status, "PASS");
+  });
+
+  it("an integration-model key: reports (suite and smoke) are skipped, never failed", async () => {
+    const m = await mock();
+    const { results } = await run(m, { suites: ["smoke", "reports"], registry: r14 });
+    for (const r of results.filter((x) => x.id.startsWith("reports.") || /^smoke\.report/.test(x.id))) {
+      assert.equal(r.status, "SKIPPED", r.id);
+      assert.equal(r.category, "missing-permission", r.id);
+    }
+    assert.equal(results.filter((r) => /^smoke\.report/.test(r.id)).length, 4);
+  });
+});
+
+describe("business suites: margin-scheme documents of a later contract revision (r16)", () => {
+  const r16 = businessRegistry({ r16: true });
+
+  it("validates, drafts, previews and issues a margin invoice to a foreign buyer, corrects its cost and refuses what the contract refuses", async () => {
+    const m = await mock({ accessModel: "company" });
+    const { results, report } = await run(m, { suites: ["issuing", "margin", "reports", "contract"], registry: r16 });
+    // The catalogue costs arrive with r17: skipped as not available against an r16 contract.
+    assert.deepEqual(notPassed(results).map((x) => x.split(":")[0]), ["margin.catalog-cost", "margin.catalog-cost-named"]);
+    assert.equal(byId(results, "margin.catalog-cost").category, "not-available");
+    assert.ok(byId(results, "margin.validate").checks.includes("margin_scheme: margin 180.00, VAT 36.00"));
+    assert.ok(byId(results, "margin.correct").checks.includes("vat_delta -8.00"));
+    assert.ok(report.created.some((c) => c.type === "invoice" && c.status === "issued"));
+    assert.ok(m.requests.every((r) => r.url.startsWith("/api/v1/demo/")));
+  });
+
+  it("r17: a margin line from a catalogue-costed item gets its cost row; named costs win", async () => {
+    const m = await mock({ catalogCosts: true });
+    const { results } = await run(m, { suites: ["margin", "contract"], registry: businessRegistry({ r17: true }) });
+    assert.deepEqual(notPassed(results), []);
+    assert.ok(byId(results, "margin.catalog-cost").checks.includes("catalogue cost row 100.00, estimated, source catalog"));
+  });
+
+  it("r17: a server that ignores the catalogue cost fails the rule", async () => {
+    const m = await mock({ catalogCosts: false });
+    const { results } = await run(m, { suites: ["margin"], registry: businessRegistry({ r17: true }) });
+    assert.equal(byId(results, "margin.catalog-cost").status, "FAIL");
+    assert.equal(byId(results, "margin.catalog-cost-named").status, "PASS");
+  });
+
+  it("a key without margin_scheme.write: the margin suite is skipped and writes nothing", async () => {
+    const m = await mock({ scopes: ALL_SCOPES.filter((s) => s !== "margin_scheme.write") });
+    const { results } = await run(m, { suites: ["margin"], registry: r16 });
+    // (The r17 catalogue tests are skipped first as not available against r16.)
+    assert.ok(results.every((r) => r.status === "SKIPPED" && (r.category === "missing-permission" || (r.category === "not-available" && r.id.startsWith("margin.catalog")))), notPassed(results).join("\n"));
+    assert.equal(m.writes.length, 0);
+  });
+
+  it("a company without the margin scheme: new margin documents are skipped as not configured, never passed", async () => {
+    const m = await mock({ marginScheme: false });
+    const { results } = await run(m, { suites: ["margin"], registry: r16 });
+    assert.equal(results.filter((r) => r.status === "PASS").length, 0);
+    for (const id of ["margin.item-tm", "margin.validate", "margin.draft"]) assert.equal(byId(results, id).category, "not-configured", id);
+  });
+
+  it("a server that overwrites a newer correction fails the rule", async () => {
+    const m = await mock();
+    m.defects.marginStaleIgnored = true;
+    const { results } = await run(m, { suites: ["margin"], registry: r16 });
+    const r = byId(results, "margin.correct-stale");
+    assert.equal(r.status, "FAIL");
+    assert.match(r.reason ?? "", /ACCEPTED/);
+  });
+});
+
+describe("bank and attendance of a later contract revision (r19)", () => {
+  const r19 = businessRegistry({ r19: true });
+  const SUITES: SuiteId[] = ["bank", "attendance", "bank-reconcile"];
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zagreb", year: "numeric" }).format(new Date());
+
+  it("an empty DEMO ledger and no sheets: the reads and refusals pass, the single reads are skipped, nothing applies", async () => {
+    const m = await mock({ accessModel: "company" });
+    const { results } = await run(m, { suites: SUITES, registry: r19 });
+    assert.deepEqual(notPassed(results).map((x) => x.split(":")[0]), ["bank.transaction", "attendance.sheet"], notPassed(results).join("\n"));
+    for (const id of ["bank.transaction", "attendance.sheet"]) assert.equal(byId(results, id).category, "missing-prerequisite");
+    assert.ok(byId(results, "bank-reconcile.preview-unknown").checks.some((c) => c.includes("entry_not_found")));
+    // Only POSTs were sent as writes, and none applied anything.
+    assert.ok(m.writes.every((w) => w.path.startsWith("/bank/")));
+  });
+
+  it("with a transaction and a saved sheet the single reads pass, paging and filters hold", async () => {
+    const m = await mock({ accessModel: "company" });
+    const y = Number(today);
+    m.r19.transactions.push(...Array.from({ length: 12 }, (_v, i) => ({ id: 100 + i, account: { id: 1, iban: null }, status: "BOOK", direction: i % 3 ? "credit" : "debit", amount: "10.00", currency: "EUR", booking_date: `${y}-01-${String(i + 1).padStart(2, "0")}`, reconciliation: { state: "unallocated", allocated: "0.00", allocations: [] } })));
+    m.r19.sheets.push({ id: 7, employee_id: 1, employee_name: "Example Employee", year: y, month: 1, signed: {}, totals: {}, days: [] }, { id: 8, employee_id: 1, employee_name: "Example Employee", year: y, month: 2, signed: {}, totals: {}, days: [] });
+    const { results } = await run(m, { suites: SUITES, registry: r19 });
+    assert.deepEqual(notPassed(results), []);
+    assert.ok(byId(results, "bank.transactions").checks.some((c) => c.includes("10 item(s) of total 12, has_more true")));
+  });
+
+  it("servers that break a rule fail: a stale refusal without its preview, sheets that ignore the month, an apply that ignores the token", async () => {
+    const m = await mock({ accessModel: "company" });
+    m.r19.defects.staleWithoutPreview = true;
+    m.r19.defects.sheetsIgnoreMonth = true;
+    m.r19.sheets.push({ id: 9, employee_id: 1, employee_name: "Example Employee", year: Number(today), month: 3, signed: {}, totals: {}, days: [] });
+    const { results } = await run(m, { suites: SUITES, registry: r19 });
+    assert.equal(byId(results, "bank-reconcile.apply-stale").status, "FAIL");
+    assert.match(byId(results, "bank-reconcile.apply-stale").reason ?? "", /preview/);
+    assert.equal(byId(results, "attendance.sheets-month").status, "FAIL");
+    const n = await mock({ accessModel: "company" });
+    n.r19.defects.applyIgnoresToken = true;
+    assert.equal(byId((await run(n, { suites: ["bank-reconcile"], registry: r19 })).results, "bank-reconcile.apply-stale").status, "FAIL");
+  });
+
+  it("features off: SKIPPED not-configured; an integration-model key: SKIPPED missing-permission; an older contract: not-available", async () => {
+    const off = await mock({ accessModel: "company" });
+    off.r19.bank = false;
+    off.r19.attendance = false;
+    const a = (await run(off, { suites: SUITES, registry: r19 })).results;
+    assert.ok(a.every((r) => r.status === "SKIPPED" && ["not-configured", "missing-permission", "missing-prerequisite", "not-verifiable"].includes(r.category ?? "")), notPassed(a).join("\n"));
+    assert.equal(byId(a, "bank.accounts").category, "not-configured");
+    assert.equal(byId(a, "attendance.employees").category, "not-configured");
+    const integration = await mock();
+    const b = (await run(integration, { suites: SUITES, registry: r19 })).results;
+    assert.ok(b.every((r) => r.status === "SKIPPED" && r.category === "missing-permission"), notPassed(b).join("\n"));
+    const old = await mock({ accessModel: "company" });
+    const c = (await run(old, { suites: SUITES, registry: businessRegistry({ r18: true }) })).results;
+    assert.ok(c.every((r) => r.status === "SKIPPED" && r.category === "not-available"), notPassed(c).join("\n"));
+    assert.equal(old.writes.length, 0);
+  });
+
+  it("pending legal documents: every reconciliation test is SKIPPED not-configured, the reads still pass", async () => {
+    const m = await mock({ accessModel: "company" });
+    m.r19.legalPending = true;
+    const { results } = await run(m, { suites: SUITES, registry: r19 });
+    const rec = results.filter((r) => r.suite === "bank-reconcile");
+    assert.ok(rec.length === 5 && rec.every((r) => r.status === "SKIPPED" && r.category === "not-configured"), notPassed(rec).join("\n"));
+    assert.equal(byId(results, "bank.accounts").status, "PASS");
+  });
+
+  it("a PROD connection never runs the reconciliation suite", async () => {
+    const m = await mock({ accessModel: "company" });
+    const { results } = await run(m, { suites: ["bank-reconcile"], registry: r19, env: "prod", allowDemoWrites: false, allowProdReads: true });
+    assert.ok(results.every((r) => r.status !== "PASS"));
+    assert.equal(m.writes.length, 0);
   });
 });

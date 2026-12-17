@@ -2,8 +2,8 @@
 
 > **Status: implemented**: the two environments, the environment check, the DEMO environment's creation and
 > reset, and the business reads and the master data and draft writes of the current contract revision, which use
-> DEMO's own data in DEMO. **Planned**: the simulation header and the
-> operations that issue documents or start external steps.
+> DEMO's own data in DEMO, and (2026-12-17.r19) the simulation header with the operations that issue documents or
+> start external steps.
 
 EasyInvoice has two explicit, fully separated environments. Every request names one of them in its path.
 
@@ -65,11 +65,11 @@ from DEMO are invalid; a numeric id can come back for a different, new record.
 
 **Stop your integration's DEMO traffic before a reset** and clear what it stored about DEMO records afterwards.
 
-## Simulated external services in DEMO (planned)
+## Simulated external services in DEMO
 
-Issuing documents is planned (see [invoice workflows](workflows/invoices.md)). When it is available, DEMO will
-simulate fiscalization and eRačun instead of contacting the tax authority or FINA. A simulated result is marked
-`"simulated": true` and never looks like an official confirmation. You will be able to choose the simulated outcome
+When you issue documents in DEMO (see [invoice workflows](workflows/invoices.md)), DEMO simulates fiscalization
+and eRačun instead of contacting the tax authority or FINA. A simulated result is marked `"simulated": true` and
+never looks like an official confirmation. You choose the simulated outcome
 per request with the `X-EasyInvoice-Simulate` header (DEMO only; PROD answers `400 simulation_not_allowed`):
 
 | Value | Simulated outcome |

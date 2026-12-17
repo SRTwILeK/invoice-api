@@ -3,6 +3,44 @@
 Changes of the EasyInvoice public API contract, newest first. Changes of the developer tools in this repository are
 in [CHANGELOG.md](../CHANGELOG.md). How versions work: [API versioning](versioning.md).
 
+## Contract revision 2026-12-17.r19 (released 2026-12-17)
+
+The owner accepted this revision for development on 2026-12-17; the release specification is **released**.
+**Production status:** production verification is pending, the bank and attendance operations are not yet
+deployed to production, and the public API is not commercially activated for any company yet (it is switched on
+company by company). Only a server's [`GET /capabilities`](capabilities.md) says what is usable there.
+
+**Newly implemented** (`x-status: available`; every operation of the contract is now implemented):
+
+- Issuing: `POST /invoices/{id}/issue` and create-and-issue `POST /invoices/issue`, each `201` with the document
+  and an `operation` describing the fiscalization and eRačun steps ([asynchronous operations](operations.md)).
+- Reversals: storno, full and partial credit notes, debit notes, apply a credit.
+- Payments: record (`POST /invoices/{id}/payments`, also by external reference) and delete.
+- Advances: the kind `advance` (type 386), the advance candidates of a final invoice, its settlement plan (read,
+  plan, remove), `settle_advances[]` on create, create-and-issue and validate, and the settlement stornos a final
+  invoice's issue makes.
+- Fiscalization and eRačun: the state of a document, one manual fiscalization attempt, the eRačun send and retry
+  (each `202` with the operation); operations: list, read and retry of an external step.
+- DEMO simulation of the tax authority and FINA with the `X-EasyInvoice-Simulate` header
+  ([environments](environments.md#simulated-external-services-in-demo)).
+- Informational reports (company-model keys): sales, VAT (one period, at most 366 days), aged receivables and the
+  margin-scheme report.
+- Margin scheme: margin-scheme (`TM`) lines and items, purchase costs `margin_costs[]` on drafts (a catalogue
+  cost pre-fills an estimated cost row when none is named), the draft's margin preview, the margin-scheme record of
+  a document and the cost correction of an issued margin invoice; error `margin_scheme_refused`. The margin report
+  stays readable while the `margin_scheme` feature is off.
+- Bank (company-model keys, feature `bank`): the accounts and transactions of imported bank statements, one
+  transaction with its outgoing-invoice match candidates, and the reconciliation of bank credits with outgoing
+  invoices: a preview with a token, the apply with that token and an `Idempotency-Key`, the reversal of an
+  allocation; error `reconciliation_refused`.
+- Attendance (company-model keys, feature `attendance`): employees, projects and monthly sheets, read only.
+- Drafts: the document `note`; pass-through lines (`vat_category: N`); the Night unit.
+- `paid_status: reversed` for a fully stornoed original and its storno.
+
+**Not yet**: the draft fields `reference` and `metadata` and the buyer's `email` are refused when non-empty
+(`400 validation_failed`, detail `not_available`). **Planned**: webhooks (`operation.state_changed`); follow an
+operation by polling `GET /operations/{operation_id}`.
+
 ## Contract revision 2026-12-16, updated source (released 2026-12-16)
 
 The source contract was extended without a new revision identifier; the manifest's source checksum identifies this

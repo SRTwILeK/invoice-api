@@ -7,7 +7,7 @@
 | What | Where | Example |
 | --- | --- | --- |
 | **API major version** | the URL path | `/api/v1/` |
-| **Contract revision** | the specification's `info.version`, `api.contract` in `GET /me` and `GET /capabilities` | `2026-12-16` |
+| **Contract revision** | the specification's `info.version`, `api.contract` in `GET /me` and `GET /capabilities` | `2026-12-17.r19` |
 | **Developer tools** | this repository's releases and [CHANGELOG](../CHANGELOG.md) | `0.1.0` (planned) |
 
 ## Compatible and breaking changes

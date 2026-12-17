@@ -145,7 +145,7 @@ export const MILESTONE_PATTERNS: readonly ContentPattern[] = [
     id: "project-id",
     category: "milestone",
     description: "an internal project identifier (ABC-01, API-F01, …)",
-    regex: /\b(?!BT-|BG-)[A-Z]{2,6}-[A-Z]?\d{2}\b/g,
+    regex: /\b(?!BT-|BG-)[A-Z]{2,6}-[A-Z]?\d{2}[A-Z]?\b/g,
   },
   {
     id: "section-reference",

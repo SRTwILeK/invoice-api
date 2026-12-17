@@ -1,7 +1,7 @@
 # Asynchronous operations
 
-> **Status: planned.** No operation that starts asynchronous work is implemented yet. This page describes the
-> contract for the planned operations. Details may change before they are implemented.
+> **Status: implemented** in the current contract revision (2026-12-17.r19, released), except webhooks, which are
+> planned (see the end of this page).
 
 Issuing an invoice is local and immediate: the number is claimed and the document becomes final. What follows may
 not be: **fiscalization** talks to the tax authority and **eRačun** talks to FINA; both can be slow, time out, or
@@ -75,6 +75,15 @@ done.
 Operations are visible only to the integration that started them. If the key that started an operation is revoked
 while it runs, the operation shows `revoked_during_operation: true`; statutory steps of an issued document still
 complete.
+
+## Webhooks (planned)
+
+> **Status: planned, not available.** No revision of the contract so far delivers webhooks, and none of them
+> appears in the specification. Follow an operation by polling `GET /operations/{operation_id}` as described above.
+
+A later release is planned to notify an integration when one of its operations changes state (an event
+`operation.state_changed`). Its format, delivery and signing are not settled yet and are not documented here; this
+page will describe them once a contract revision marks them available.
 
 ---
 *Part of the EasyInvoice API developer documentation, licensed under

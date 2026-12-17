@@ -1,9 +1,8 @@
 # Error handling
 
 > **Status:** the error envelope, `X-Request-Id`, the authentication, environment, switch, rate limit and routing
-> errors, and the codes of the reads and of the master data and draft writes of the current contract revision
-> (released) are **implemented**. Codes that belong to planned operations (issuing, reversals, payments,
-> advances, fiscalization, eRačun) are **planned** with those operations.
+> errors, and the codes of every operation of the current contract revision (2026-12-17.r19, released) are
+> **implemented**.
 
 ## The error envelope
 
@@ -96,7 +95,7 @@ Never retry a write without an `Idempotency-Key`: the first attempt may have suc
 | 503 | `maintenance` | the server is temporarily unavailable; see `Retry-After` | yes, after the delay |
 | 503 | `environment_resetting` | the DEMO environment is being reset | yes, after the delay |
 
-### Planned (with the operations that need them)
+### Document workflows, margin scheme and bank
 
 | HTTP | Code | When | Retry |
 | --- | --- | --- | --- |
@@ -118,6 +117,10 @@ Never retry a write without an `Idempotency-Key`: the first attempt may have suc
 | 422 | `empty_document` | a credit or debit note with a zero total | no |
 | 422 | `currency_mismatch` | a payment or advance in another currency than the document | no |
 | 422 | `reserved_reference`, `system_payment` | the payment reference or row is reserved for the system | no |
+| 422 | `margin_scheme_refused` | a margin-scheme rule refuses the document; `details` gives the reason (for example a missing purchase cost) | no |
+| 409 | `margin_stale`, `margin_not_a_unit` | a cost correction from an outdated basis, or of a document that is not an issued margin invoice | no |
+| 409 | `conflict` (`details[0].code` `stale`) | a bank reconciliation whose preview token no longer matches; the error carries a fresh `preview` | after a new preview |
+| 422 | `reconciliation_refused` | the previewed bank reconciliation does not hold; one problem per `details` entry | no |
 | 503 | `restore_reconciliation` | after a platform restore, until the operator confirms the PROD data | later |
 
 The specification lists, per operation, the codes specific to it (`x-errors`). Every operation can additionally
@@ -131,8 +134,8 @@ These are stable too; show `details[].message` to the person who must fix the da
 | Status | Meaning |
 | --- | --- |
 | `200` | read, update, or an upsert that found an existing resource |
-| `201` | created, with a `Location` header; issuing also answers `201` (planned) |
-| `202` | accepted for asynchronous execution, for example a retry (planned) |
+| `201` | created, with a `Location` header; issuing also answers `201` |
+| `202` | accepted for asynchronous execution, for example a retry |
 | `204` | deleted, for example a draft |
 
 ---

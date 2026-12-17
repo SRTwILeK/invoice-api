@@ -145,6 +145,33 @@ export function requireOperation(ctx: RunContext, operationId: string): Operatio
   return op;
 }
 
+/**
+ * An operation for company-model keys only (company-wide data): available, its scopes held and the key's access
+ * model allowed; otherwise SKIPPED (`what` names the family in the reason).
+ */
+export async function requireCompanyOperation(ctx: RunContext, operationId: string, what: string): Promise<OperationInfo> {
+  const op = requireOperation(ctx, operationId);
+  const { identity, capabilities } = await ctx.requireReady();
+  const scopes = identity.key.scopes.length > 0 ? identity.key.scopes : capabilities.key.scopes;
+  const missing = op.scopes.filter((s) => !scopes.includes(s));
+  if (missing.length > 0) throw new Skip("missing-permission", `The API key lacks the scope ${missing.join(", ")}. A key does not need every scope; this is not a failure.`);
+  const model = identity.key.accessModel ?? capabilities.key.accessModel;
+  if (op.accessModels?.length && model !== undefined && !op.accessModels.includes(model)) {
+    throw new Skip("missing-permission", `${what} are for ${op.accessModels.join(" or ")}-model keys only (company-wide data); this key's access model is ${model}.`);
+  }
+  return op;
+}
+
+/** A refusal for the key's access model (403 forbidden, reason access_model) is SKIPPED, never FAILED. */
+export function accessModelRefusal(ex: Exchange, expected: string): CaseOutcome | undefined {
+  const res = responseOf(ex);
+  const raw = res?.body.kind === "json" && isObj(res.body.json) && isObj(res.body.json.error) ? res.body.json.error : undefined;
+  if (res?.status === 403 && res.error?.code === "forbidden" && raw?.reason === "access_model") {
+    return skip("missing-permission", "The API refused this for the key's access model (403 forbidden, reason access_model): company-model keys only.", { expected, actual: "403 forbidden (access_model)", exchange: ex });
+  }
+  return undefined;
+}
+
 export interface Setup {
   readonly scopes: readonly string[];
   readonly caps: CapabilitiesSummary;
@@ -324,6 +351,8 @@ export interface DocOptions {
   readonly kind?: "invoice" | "advance";
   /** Issued advances to settle on this final invoice (`settle_advances[]`). */
   readonly settleAdvances?: ReadonlyArray<{ advance_id: number; amount?: string }>;
+  /** The document note (stored from contract revision r13). */
+  readonly note?: string;
 }
 
 /** An invoice body for the given buyer; the contact must exist (created by the master data steps). */
@@ -340,6 +369,7 @@ export async function invoiceBody(ctx: RunContext, o: DocOptions): Promise<Obj> 
     ...(s.language ? { languages: [s.language] } : {}),
     lines: o.lines ?? standardLines(s, itemId),
     ...(o.settleAdvances ? { settle_advances: o.settleAdvances } : {}),
+    ...(o.note !== undefined ? { note: o.note } : {}),
   };
 }
 

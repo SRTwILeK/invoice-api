@@ -7,12 +7,12 @@ import type { Environment, NegativeAuth, SkipReason, SpecificationType, TestStat
 export type { TestStatus };
 
 /** Read-only suites: the default selection (`all`). */
-export const READ_SUITE_IDS = ["connection", "authentication", "capabilities", "environment", "smoke"] as const;
+export const READ_SUITE_IDS = ["connection", "authentication", "capabilities", "environment", "smoke", "reports", "bank", "attendance"] as const;
 /**
  * Business workflow suites: they create and change data, on DEMO only, and only when selected explicitly together
  * with the DEMO write opt-in. Never part of `all` or of the default selection.
  */
-export const WRITE_SUITE_IDS = ["master-data", "issuing", "idempotency", "external-refs", "payments", "reversals", "advances", "simulation", "operations", "permissions", "write-isolation"] as const;
+export const WRITE_SUITE_IDS = ["master-data", "issuing", "idempotency", "external-refs", "payments", "reversals", "advances", "margin", "simulation", "operations", "recovery", "bank-reconcile", "permissions", "write-isolation"] as const;
 /** Every suite, in run order: reads first, then business workflows, contract validation last (it checks every response). */
 export const SUITE_IDS = [...READ_SUITE_IDS, ...WRITE_SUITE_IDS, "contract"] as const;
 export type SuiteId = (typeof SUITE_IDS)[number];

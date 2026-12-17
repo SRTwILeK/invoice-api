@@ -1,11 +1,9 @@
 # Invoice workflows
 
-> **Status:** drafts are **implemented** in the current contract revision (released): create
-> (`invoice`, `quote`, `proforma`), validate, replace with `If-Match`, delete, and reading documents of every kind.
-> **Planned**: issuing (`POST /invoices/{id}/issue`, `POST /invoices/issue`), storno, credit and debit notes, the
-> kinds `advance`, `credit_note` and `debit_note`, and payments; they appear in the
-> [preview specification](../../openapi/openapi-preview.yaml) and may change before they are implemented. Check
-> [`GET /capabilities`](../capabilities.md) for what your server offers today.
+> **Status: implemented** in the current contract revision (2026-12-17.r19, released): drafts of every kind,
+> validation, issuing and create-and-issue, storno, credit and debit notes, payments, advances and their
+> settlement, and margin-scheme documents. Check [`GET /capabilities`](../capabilities.md) for what your server
+> offers today.
 
 ## Document kinds
 

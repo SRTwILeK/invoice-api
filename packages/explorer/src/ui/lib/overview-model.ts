@@ -105,7 +105,11 @@ export interface Compatibility {
 }
 
 const normVersion = (v: string | undefined) => v?.trim().replace(/^v/i, "") || undefined;
-const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+/** A contract revision `YYYY-MM-DD` or `YYYY-MM-DD.rN` as an orderable pair; undefined for any other form. */
+function revisionKey(v: string): [string, number] | undefined {
+  const m = /^(\d{4}-\d{2}-\d{2})(?:\.r(\d+))?$/.exec(v);
+  return m ? [m[1] as string, m[2] ? Number(m[2]) : 0] : undefined;
+}
 
 /**
  * Compares the server's reported API version and contract revision with the Explorer's loaded contract. Both the
@@ -126,8 +130,10 @@ export function compatibility(server: { apiVersion: string | undefined; contract
       ? { state: "compatible", label: "Compatible", tone: "success", message: `Same API version (${sv}) and contract revision (${sr}).` }
       : { state: "same-revision", label: "Same revision", tone: "neutral", message: `Same contract revision (${sr}), but the API version was not reported, so compatibility is not confirmed.` };
   }
-  if (isDate(sr) && isDate(lr)) {
-    return sr > lr
+  const sk = revisionKey(sr);
+  const lk = revisionKey(lr);
+  if (sk && lk) {
+    return sk[0] > lk[0] || (sk[0] === lk[0] && sk[1] > lk[1])
       ? { state: "server-newer", label: "Server is newer", tone: "warn", message: `The server reports contract ${sr}; this Explorer loaded ${lr}. Operations added since are missing here, and changed ones may validate differently.` }
       : { state: "explorer-newer", label: "Explorer is newer", tone: "warn", message: `The server reports contract ${sr}; this Explorer loaded ${lr}. Operations the Explorer lists may not exist on this server yet.` };
   }

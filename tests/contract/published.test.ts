@@ -24,9 +24,10 @@ describe("published contract (openapi/)", { skip: published ? false : "openapi/ 
     const preview = JSON.parse(readFileSync(path.join(OPENAPI, "openapi-preview.json"), "utf8"));
     assert.ok(listOperations(release).every((o) => o.status === "available"));
     const planned = listOperations(preview).filter((o) => o.status === "planned");
-    assert.ok(planned.length > 0);
     const releaseIds = new Set(listOperations(release).map((o) => o.operationId));
     assert.ok(planned.every((o) => !releaseIds.has(o.operationId)));
+    // Every operation is in exactly one of the two sets (a revision may have no planned operation at all).
+    assert.equal(listOperations(preview).length, releaseIds.size + planned.length);
   });
 
   test("carries the approved licences (D08) and the configured documentation URL (D11)", () => {

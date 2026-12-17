@@ -9,7 +9,7 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { main } from "../../test-runner/src/cli.ts";
 import { SUITE_IDS, WRITE_SUITE_IDS } from "../../test-runner/src/index.ts";
-import { BUSINESS_OPERATIONS, startBusinessMock } from "../../test-runner/test/business-mock.ts";
+import { startBusinessMock } from "../../test-runner/test/business-mock.ts";
 import { REPOSITORY_ROOT, startRunnerMock, type RunnerMock } from "../../test-runner/test/mock-api.ts";
 import { explorer, type Client } from "./helpers.ts";
 import type { TestRunView } from "../src/server/types.ts";
@@ -161,7 +161,6 @@ describe("Explorer Test Runner interface", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "explorer-candidate-"));
     try {
       const doc = JSON.parse(readFileSync(path.join(REPOSITORY_ROOT, "openapi", "openapi-preview.json"), "utf8")) as { paths: Record<string, Record<string, Record<string, unknown>>> };
-      for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op && typeof op === "object" && BUSINESS_OPERATIONS.includes(String(op.operationId))) op["x-status"] = "available";
       const file = path.join(dir, "candidate.json");
       writeFileSync(file, JSON.stringify(doc));
       const cx = await explorer({ candidateSpec: file });

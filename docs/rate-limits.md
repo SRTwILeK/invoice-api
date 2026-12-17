@@ -1,6 +1,6 @@
 # Rate limiting
 
-> **Status: implemented.** The operation-class limits apply to planned operations and take effect with them.
+> **Status: implemented**, including the operation-class limits (2026-12-17.r19).
 
 ## Limits
 
@@ -12,16 +12,15 @@ Requests are counted per calendar minute. Several limits apply at once; the firs
 | per integration | twice the per-key limit | over all keys of the integration |
 | per company | 300 requests / minute | over all keys of the company: creating more keys never raises it |
 | platform | a platform-wide total | protects every company on the server |
-| document issuing | 60 / minute per company | operation class `document_issue` (planned operations) |
-| PDF rendering | 30 / minute per company | operation class `pdf_render` (planned operations) |
-| reports | 10 / minute per key | operation class `reports` (planned operations) |
+| document issuing | 60 / minute per company | operation class `document_issue` |
+| PDF rendering | 30 / minute per company | operation class `pdf_render` |
+| reports | 10 / minute per key | operation class `reports` |
 | failed authentication | per IP address | repeated `401` replies from one address are throttled |
 
 The effective values for your key are in the `limits` object of [`GET /capabilities`](capabilities.md). They are
 configuration, not a performance guarantee, and can change.
 
-Other size limits: a request body is at most 1 MiB (`413 payload_too_large`, planned with the first write
-operation), and a page of a list is at most 200 items (`limits.page_size_max`; see [pagination](pagination.md)).
+Other size limits: a request body is at most 1 MiB (`413 payload_too_large`), and a page of a list is at most 200 items (`limits.page_size_max`; see [pagination](pagination.md)).
 
 ## When a limit is reached
 
@@ -43,7 +42,7 @@ What to do:
 2. Then retry. A read can simply be repeated. A write must be repeated **with the same `Idempotency-Key`**
    ([idempotency](idempotency.md)).
 3. If you hit the limit often, spread your requests: queue work, avoid polling in tight loops, use
-   `updated_since` filters instead of re-reading everything (planned list operations).
+   `updated_since` filters instead of re-reading everything.
 
 Do not create more keys to get around a limit: the company limit counts all keys together.
 

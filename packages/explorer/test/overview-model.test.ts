@@ -61,6 +61,13 @@ describe("contract compatibility", () => {
     assert.equal(compatibility({ apiVersion: "1", contract: "2026-12-16" }, local).state, "compatible");
     assert.equal(compatibility({ apiVersion: undefined, contract: "2026-12-16" }, local).state, "same-revision", "a matching date alone is not compatibility");
     assert.equal(compatibility({ apiVersion: "2", contract: "2026-12-16" }, local).state, "api-version-differs");
+    // Revisioned contracts order by date, then by revision number (the base date is revision 0).
+    const r19 = { apiVersion: "v1", revision: "2026-12-17.r19" };
+    assert.equal(compatibility({ apiVersion: "1", contract: "2026-12-17.r20" }, r19).state, "server-newer");
+    assert.equal(compatibility({ apiVersion: "1", contract: "2026-12-17.r9" }, r19).state, "explorer-newer", "r9 is older than r19 (numeric, not text)");
+    assert.equal(compatibility({ apiVersion: "1", contract: "2026-12-17" }, r19).state, "explorer-newer");
+    assert.equal(compatibility({ apiVersion: "1", contract: "2027-01-01" }, r19).state, "server-newer");
+    assert.equal(compatibility({ apiVersion: "1", contract: "next" }, r19).state, "revision-differs");
   });
   it("tells which side is newer, and handles revisions that are not dates", () => {
     assert.equal(compatibility({ apiVersion: "1", contract: "2027-01-01" }, local).state, "server-newer");

@@ -5,7 +5,7 @@
 // EXPLORER_E2E_SCREENSHOTS=<folder> saves screenshots).
 
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { startExplorer, type ExplorerServer } from "../../src/server/app.ts";
@@ -143,7 +143,7 @@ describe("Explorer in a real browser", { skip }, () => {
     await page.click(tid("test-connection"));
     await page.waitFor(`document.querySelector('${tid("capabilities")}')`);
     const text = await page.eval<string>(`document.querySelector('.view').textContent`);
-    for (const s of ["Example Trade d.o.o.", "example-webshop", "2026-12-16", "60 / min", "not_implemented", "Connected"]) assert.ok(text.includes(s), s);
+    for (const s of ["Example Trade d.o.o.", "example-webshop", "2026-12-17.r19", "60 / min", "not_implemented", "Connected"]) assert.ok(text.includes(s), s);
     assert.deepEqual(mock.requests.map((r) => r.url), ["/api/v1/demo/me", "/api/v1/demo/capabilities"]);
     await shot("overview-light");
   });
@@ -155,7 +155,7 @@ describe("Explorer in a real browser", { skip }, () => {
     await page.waitFor(`!document.querySelector('${tid("ep-me")}') && document.querySelector('${tid("ep-capabilities")}')`);
     await page.fill(tid("spec-select"), "preview");
     await page.fill(tid("endpoint-search"), "post invoices");
-    await page.waitFor(`document.querySelectorAll('.ep-item.is-planned').length > 0`);
+    await page.waitFor(`document.querySelectorAll('a.ep-item').length > 0 && [...document.querySelectorAll('a.ep-item .method')].every((m) => m.textContent === 'POST')`);
     assert.equal(await page.eval(`[...document.querySelectorAll('a.ep-item .method')].every((m) => m.textContent === 'POST')`), true);
     await page.fill(tid("spec-select"), "release");
     await page.fill(tid("endpoint-search"), "");
@@ -305,7 +305,7 @@ describe("Explorer in a real browser", { skip }, () => {
   it("opens the documentation and navigates between pages", async () => {
     await page.goto(`${ex.url}#/docs/getting-started`);
     await page.waitFor(`document.querySelector('${tid("doc-content")} h1')?.textContent === "Getting started"`);
-    assert.equal(await page.text(tid("doc-revision")), "2026-12-16");
+    assert.equal(await page.text(tid("doc-revision")), "2026-12-17.r19");
     for (const slug of ["authentication", "permissions", "environments", "capabilities", "errors", "reference", "examples"]) {
       await page.click(tid(`doc-${slug}`));
       await page.waitFor(`location.hash === "#/docs/${slug}" && document.querySelector('${tid("doc-content")} h1')`);
@@ -412,7 +412,7 @@ describe("Explorer in a real browser", { skip }, () => {
     await page.waitFor(`${helpOpen} && document.querySelector('${tid("help-popover")}').textContent.includes("Idempotency-Key")`);
     assert.ok((await helpText()).replace(/\s/g, "").includes("Length1–128characters"));
     await page.click(tid("help-headers-X-EasyInvoice-Simulate"));
-    await page.waitFor(`document.querySelector('${tid("help-desc")}')?.textContent.startsWith("DEMO only.")`);
+    await page.waitFor(`document.querySelector('${tid("help-desc")}')?.textContent.startsWith("DEMO only")`);
     // The body: its schema next to the raw editor, nested fields included.
     await page.goto(`${ex.url}#/explorer/contactCreate`);
     await page.click(tid("btab-body"));
@@ -438,12 +438,16 @@ describe("Explorer in a real browser", { skip }, () => {
     await page.click(tid("help-operation"));
     await page.waitFor(`${helpOpen} && document.querySelector('${tid("help-popover")}').textContent.includes("GET /me")`);
     await key("Escape");
-    // A planned operation exists only in the preview: the form keeps that contract and says so.
-    await page.goto(`${ex.url}#/explorer/operationsList`);
-    await page.waitFor(`document.querySelector('${tid("help-query-state")}')`);
-    await page.fill(tid("spec-select"), "release");
-    await page.waitFor(`[...document.querySelectorAll('.toast')].some((t) => t.textContent.includes("not in the release specification"))`);
-    assert.ok(await page.eval(`document.querySelector('${tid("help-query-state")}') !== null`));
+    // A planned operation exists only in the preview: the form keeps that contract and says so. (Checked when the
+    // published preview has a planned operation; revision 2026-12-17.r19 has none.)
+    const preview = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "..", "..", "..", "openapi", "openapi-preview.json"), "utf8")) as { paths: Record<string, Record<string, { operationId?: string; "x-status"?: string }>> };
+    const planned = Object.values(preview.paths).flatMap((item) => Object.values(item)).find((o) => o?.["x-status"] === "planned" && o.operationId);
+    if (planned) {
+      await page.goto(`${ex.url}#/explorer/${planned.operationId}`);
+      await page.waitFor(`document.querySelector('.builder-head h2')`);
+      await page.fill(tid("spec-select"), "release");
+      await page.waitFor(`[...document.querySelectorAll('.toast')].some((t) => t.textContent.includes("not in the release specification"))`);
+    }
     await page.fill(tid("spec-select"), "release");
   });
 

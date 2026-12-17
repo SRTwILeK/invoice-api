@@ -130,6 +130,24 @@ export const issuingSuite: SuiteDefinition = {
         },
       });
     }),
+    t("margin-scheme-none", "GET /invoices/{id}/margin-scheme of an ordinary invoice: applies false and nothing else (r15 and later)", async (ctx) => {
+      requireOperation(ctx, "marginSchemeGet");
+      await requireScopes(ctx, ["margin_scheme.read"]);
+      const inv = invoiceOf(await issued(ctx, "ref", { externalRef: ref(ctx, "invoice") }), "The created-and-issued invoice");
+      const ex = await send(ctx, { key: "biz:margin-none", operationId: "marginSchemeGet", pathParams: { id: String(inv.id) } });
+      return judgeWrite(ex, {
+        expected: `200 MarginScheme: invoice_id ${str(inv.id)}, applies false, no other property (the invoice has no margin lines)`,
+        statuses: [200],
+        check: (j) => {
+          const problems: string[] = [];
+          if (str(j.invoice_id) !== str(inv.id)) problems.push(`invoice_id is ${str(j.invoice_id)}, expected ${str(inv.id)}.`);
+          if (j.applies !== false) problems.push(`applies is ${JSON.stringify(j.applies)}, expected false: the invoice has no margin-scheme lines.`);
+          const extra = Object.keys(j).filter((k) => k !== "invoice_id" && k !== "applies");
+          if (extra.length) problems.push(`A record that does not apply carries other properties (${extra.join(", ")}).`);
+          return { problems, checks: ["applies false, nothing else"] };
+        },
+      });
+    }),
     t("pdf", "Download the PDF of the issued invoice (GET /invoices/{id}/pdf)", async (ctx) => {
       requireOperation(ctx, "invoicePdf");
       await requireScopes(ctx, ["documents.pdf.read"]);
@@ -172,6 +190,18 @@ export const issuingSuite: SuiteDefinition = {
           return { problems, checks: [`${res.contentType ?? "?"}, ${res.size} bytes, Invoice root, number present`] };
         },
       });
+    }),
+    t("note", "The document note is stored and normalised (CRLF as LF, trimmed) on a draft (r13 and later)", async (ctx) => {
+      const invoice = ctx.registry.resolve("/components/schemas/Invoice");
+      const props = isObj(invoice) && isObj(invoice.properties) ? invoice.properties : {};
+      if (!("note" in props)) throw new Skip("not-available", "The selected contract does not return the document note (Invoice.note, revision r13 and later); this test needs such a contract.");
+      const d = await draft(ctx, "note", { note: "  Synthetic note, line one\r\nline two  " });
+      if (d.outcome.status !== "PASS") return d.outcome;
+      const j = d.json ?? {};
+      const want = "Synthetic note, line one\nline two";
+      return j.note === want
+        ? { ...d.outcome, checks: [...(d.outcome.checks ?? []), "note stored with LF line breaks, trimmed"] }
+        : { ...d.outcome, status: "FAIL", category: "business-assertion", reason: `note is ${JSON.stringify(j.note)}, expected ${JSON.stringify(want)} (CRLF stored as LF, trimmed).` };
     }),
     t("draft-delete", "Delete a draft (DELETE /invoices/{id}); it is gone afterwards", async (ctx) => (await deletedDraft(ctx)).outcome),
   ],

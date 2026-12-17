@@ -80,7 +80,7 @@ describe("contextual help", () => {
     assert.equal(idem.required, true);
     assert.equal(fact(idem.facts, "Length"), "1–128 characters");
     assert.ok(!issue.parameters.some((p) => p.name === "Idempotency-Key"), "edited in its own field");
-    assert.match(parameterHelp(param("invoiceIssue", "X-EasyInvoice-Simulate", "header")).description ?? "", /^DEMO only\./);
+    assert.match(parameterHelp(param("invoiceIssue", "X-EasyInvoice-Simulate", "header")).description ?? "", /^DEMO only\b/);
     const h = operationHelp(issue);
     assert.equal(h.title, "POST /invoices/{id}/issue");
     assert.ok((h.description ?? "").length > 300);
@@ -118,8 +118,10 @@ describe("contextual help", () => {
     const h = scopeHelp("contacts.read", preview.operations);
     assert.ok(h.lists?.[0]?.items.includes("GET /contacts"));
     assert.ok(scopeHelp("contacts.read", release.operations).lists?.[0]?.items.includes("GET /contacts"));
-    // A scope whose operations are all planned lists them in the preview only.
-    assert.ok(scopeHelp("payments.record", preview.operations).lists?.[0]?.items.includes("POST /invoices/{id}/payments"));
-    assert.equal(scopeHelp("payments.record", release.operations).lists?.length, 0);
+    // A scope whose operations are all planned lists them in the preview only (r19 has no planned operation, so
+    // the preview's payment operations are marked planned here).
+    const planned = preview.operations.map((o) => (o.scopes.includes("payments.record") ? { ...o, status: "planned" as const } : o));
+    assert.ok(scopeHelp("payments.record", planned).lists?.[0]?.items.includes("POST /invoices/{id}/payments"));
+    assert.equal(scopeHelp("payments.record", planned.filter((o) => o.status === "available")).lists?.length, 0);
   });
 });

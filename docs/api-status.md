@@ -4,21 +4,26 @@ The state of the EasyInvoice public REST API as published in this repository. It
 export. **It is not a statement about any particular server**: what a server can do for your key right now is what
 its [`GET /capabilities`](capabilities.md) reply says.
 
-Contract revision: **2026-12-16** (OpenAPI 3.1.0, API `v1`), exported from an updated source on 2026-12-16 (new
-source checksum in [`openapi/manifest.json`](../openapi/manifest.json); the revision identifier was not changed by
-the source). Release status of the release specification: **released** (the owner accepted the operations of this update on
-2026-12-16). The status says nothing about deployment or activation on any server: only a server's
-`GET /capabilities` does.
+Contract revision: **2026-12-17.r19** (OpenAPI 3.1.0, API `v1`), exported on 2026-12-17. Release status of the
+release specification: **released** (the owner accepted this revision for development on 2026-12-17). Released
+means published as the public contract. It says nothing about deployment or activation on any server: only a
+server's `GET /capabilities` does.
+
+**Production status (2026-12-17).** Production verification of this revision is pending, and the latest
+operations (the bank ledger, the bank reconciliation and the attendance records) are not yet deployed to
+production. The public API is not commercially activated for any company yet; it is switched on company by
+company, on the owner's authorisation. Do not assume an operation is usable in production until your server's
+`GET /capabilities` says so.
 
 ## Summary
 
 | | Count |
 | --- | --- |
-| Paths in the contract | 45 |
-| Operations in the contract | 54 |
-| Implemented (`x-status: available`) | **31** |
-| Planned (`x-status: planned`) | 23 |
-| Schemas: release specification / preview specification | 49 / 58 |
+| Paths in the contract | 58 |
+| Operations in the contract | 67 |
+| Implemented (`x-status: available`) | **67** |
+| Planned (`x-status: planned`) | 0 |
+| Schemas: release specification / preview specification | 80 / 81 |
 
 ## Implemented operations
 
@@ -30,40 +35,35 @@ operation: [endpoint reference](reference.md).
 | Identity | `GET /me`, `GET /capabilities` | none (any valid key) |
 | Company | `GET /company`, `GET /bank-accounts` | `company.read` |
 | Reference data | `GET /reference-data/{set}` | `reference_data.read` |
-| Contacts: read | list and search, read, lookup by external reference | `contacts.read` |
-| Contacts: write | create (create-or-return by external reference), update, VIES check | `contacts.write` |
-| Items: read | list and search, read, lookup by external reference, lookup by SKU | `items.read` |
-| Items: write | create (create-or-return by external reference), update | `items.write` |
-| Documents: read | list and search, read, lookup by external reference, related documents | `invoices.read` |
-| Drafts | create a draft (`invoice`, `quote`, `proforma`), validate (dry run, nothing is created), replace a draft (`If-Match` required), delete a draft | `invoices.draft.create`, `.update`, `.delete` |
-| PDF and UBL | the PDF and the UBL XML of an issued document | `documents.pdf.read`, `documents.ubl.read` |
-| Payments: read | the payments of a document | `payments.read` |
+| Contacts | list and search, read, lookups; create (create-or-return by external reference), update, VIES check | `contacts.read`, `contacts.write` |
+| Items | list and search, read, lookups by external reference and SKU; create, update | `items.read`, `items.write` |
+| Documents: read | list and search, read, lookup by external reference, related documents, PDF, UBL | `invoices.read`, `documents.pdf.read`, `documents.ubl.read` |
+| Drafts | create (`invoice`, `advance`, `quote`, `proforma`), validate (dry run), replace (`If-Match`), delete | `invoices.draft.create`, `.update`, `.delete` |
+| Issuing | issue a draft, create-and-issue | `invoices.issue` |
+| Reversals | storno, full and partial credit notes, debit notes, apply a credit | `invoices.storno`, `invoices.credit_note`, `invoices.debit_note` |
+| Payments | list, record, delete | `payments.read`, `payments.record`, `payments.correct` |
+| Advances | advance invoices, the candidates of a final invoice, its settlement plan (read, plan, remove) | `advances.read`, `advances.create`, `advances.settle`, `advances.reverse` |
+| Fiscalization and eRačun | the state of a document, a manual fiscalization attempt, the eRačun send and retry | `fiscalization.read`, `fiscalization.retry`, `eracun.read`, `eracun.send`, `eracun.retry` |
+| Operations | list and read the integration's operations, retry an external step | none beyond the operation's own scopes |
+| Reports (company-model keys) | sales, VAT, aged receivables, margin scheme (informational) | `reports.sales.read`, `reports.tax.read`, `reports.receivables.read`, `margin_scheme.read` |
+| Margin scheme | a document's margin-scheme record, margin lines and purchase costs on drafts, the cost correction of an issued margin invoice | `margin_scheme.read`, `margin_scheme.write`, `margin_scheme.correct` |
+| Bank (company-model keys) | the accounts and transactions of imported bank statements, one transaction with its match candidates; reconcile credits with outgoing invoices (preview, apply, reverse) | `bank.transactions.read`, `bank.reconcile` |
+| Attendance (company-model keys) | employees, projects, monthly sheets (read only) | `attendance.read` |
 | External references | claim a reference for an existing contact, item or document | `external_refs.claim` plus the resource's scope |
 
-Not yet in this revision, although the fields or kinds exist in the contract: issuing (a draft never gets a number
-through the API yet), the document kinds `advance`, `credit_note` and `debit_note` (`422 unsupported_kind`), and
-the draft fields `reference`, `note`, `metadata`, `settle_advances` and the buyer's `email` (a non-empty value is
-refused with `400 validation_failed`, detail `not_available`).
+Not in this revision, although the fields exist in the contract: the draft fields `reference` and `metadata` and the
+buyer's `email` (a non-empty value is refused with `400 validation_failed`, detail `not_available`).
 
 **Implemented is not the same as available on your server.** Implemented means implemented in the API contract
 revision. It does not mean deployed, or switched on for a company: the public API is off by default for every
 company and is switched on by the company's administrator. This repository never describes an operation as
 available in production on the basis of the contract alone. See [versioning](versioning.md#planned-implemented-released-available).
 
-## Planned operations by family
+## Planned
 
-Planned operations are designed in the contract and will be implemented incrementally. Their shape may still
-change before they are implemented. Every operation: [endpoint reference](reference.md).
-
-| Family | Planned operations |
-| --- | --- |
-| Invoices | create-and-issue, issue, storno, credit note, debit note, apply credit (6) |
-| Payments | record, delete (2) |
-| Fiscalization | state, retry (2) |
-| eRačun | state, send, retry (3) |
-| Advances | candidates, list, plan settlement, remove settlement (4) |
-| Operations (asynchronous) | list, read, retry (3) |
-| Reports | sales, VAT, receivables (3) |
+No operation is planned in this revision. Webhooks are planned (an `operation.state_changed` notification), but
+they are not part of any contract revision yet: until they are, follow an operation by polling it
+([asynchronous operations](operations.md#webhooks-planned)).
 
 ## Contract facts in brief
 

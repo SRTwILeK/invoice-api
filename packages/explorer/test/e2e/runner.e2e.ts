@@ -24,7 +24,8 @@ describe("Test Runner page in a real browser", { skip }, () => {
     // A key with one business scope, and one endpoint that breaks the contract: a run with passes and a failure.
     mock = await startRunnerMock({ scopes: ["company.read"] });
     mock.override = (_m, p) => (p === "/bank-accounts" ? { status: 200, body: { items: "not-a-list" } } : undefined);
-    mock.delayMs = 700;
+    // A wide window: a slow CI runner must still see the run in progress (700 ms was missed once on macOS).
+    mock.delayMs = 3000;
     mock.delayPath = /^\/company$/;
     ex = await startExplorer({ port: 0, persist: false, credentials: new MockCredentialStore() });
     const call = (method: string, p: string, body: unknown) =>

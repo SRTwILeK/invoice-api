@@ -1,8 +1,7 @@
 # Fiscalization and eRačun
 
-> **Status: planned.** None of the operations on this page is implemented yet. They are designed in the contract and
-> appear in the [preview specification](../../openapi/openapi-preview.yaml); their details may change before they
-> are implemented.
+> **Status: implemented** in the current contract revision (2026-12-17.r19, released). Whether your server offers
+> these operations for your key right now is answered by [`GET /capabilities`](../capabilities.md).
 
 EasyInvoice issues documents under Croatian rules. Two external processes can follow an issue:
 
@@ -57,7 +56,7 @@ X-EasyInvoice-Simulate: fiscalization=timeout,eracun=rejected
 ```
 
 Values: `fiscalization=success|failure|timeout|unknown`, `eracun=accepted|rejected|timeout`. See
-[environments](../environments.md#simulated-external-services-in-demo-planned). PROD refuses the header with
+[environments](../environments.md#simulated-external-services-in-demo). PROD refuses the header with
 `400 simulation_not_allowed`.
 
 ---

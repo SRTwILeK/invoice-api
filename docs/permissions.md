@@ -1,9 +1,9 @@
 # Permissions and scopes
 
 > **Status:** the permission model is **implemented**: deny by default, scopes on keys, access models, the
-> scope-free operations `GET /me` and `GET /capabilities`. The read scopes, the master data and draft write scopes
-> and `external_refs.claim` are **implemented** (in the current, released contract revision); the other business scopes are **planned**: a key can already hold them, and they take effect when
-> their operations arrive. The *Status* column below says which.
+> scope-free operations `GET /me` and `GET /capabilities`. Every scope below is **implemented** in the current,
+> released contract revision (2026-12-17.r19). Whether its operations are usable on your server is answered by
+> [`GET /capabilities`](capabilities.md).
 
 ## Scopes
 
@@ -21,7 +21,7 @@ A key holds an explicit list of scopes. The rules:
 | --- | --- |
 | `GET /me` | implemented |
 | `GET /capabilities` | implemented |
-| `GET /operations`, `GET /operations/{operation_id}` (only the calling integration's own operations) | planned |
+| `GET /operations`, `GET /operations/{operation_id}` (only the calling integration's own operations) | implemented |
 
 ### Business scopes
 
@@ -37,27 +37,33 @@ A key holds an explicit list of scopes. The rules:
 | `invoices.draft.create` | `POST /invoices`, `POST /invoices/validate` | implemented |
 | `invoices.draft.update` | `PUT /invoices/{id}` on a draft | implemented |
 | `invoices.draft.delete` | `DELETE /invoices/{id}` on a draft | implemented |
-| `invoices.issue` | `POST /invoices/{id}/issue`; `POST /invoices/issue` together with `invoices.draft.create`. Includes the fiscalization and eRačun steps that issuing triggers by law | planned |
-| `invoices.storno` | `POST /invoices/{id}/storno` | planned |
-| `invoices.credit_note` | `POST /invoices/{id}/credit-notes`, `POST /invoices/{id}/apply-credit` | planned |
-| `invoices.debit_note` | `POST /invoices/{id}/debit-notes` | planned |
-| `advances.read` | advance candidates, settlement plans | planned |
-| `advances.create` | advance invoices (`kind: advance`) | planned |
-| `advances.settle` | plan and remove settlements on a final draft | planned |
-| `advances.reverse` | storno or credit note of an advance invoice | planned |
+| `invoices.issue` | `POST /invoices/{id}/issue`; `POST /invoices/issue` together with `invoices.draft.create`. Includes the fiscalization and eRačun steps that issuing triggers by law | implemented |
+| `invoices.storno` | `POST /invoices/{id}/storno` | implemented |
+| `invoices.credit_note` | `POST /invoices/{id}/credit-notes`, `POST /invoices/{id}/apply-credit` | implemented |
+| `invoices.debit_note` | `POST /invoices/{id}/debit-notes` | implemented |
+| `advances.read` | advance candidates, settlement plans | implemented |
+| `advances.create` | advance invoices (`kind: advance`) | implemented |
+| `advances.settle` | plan and remove settlements on a final draft | implemented |
+| `advances.reverse` | storno or credit note of an advance invoice | implemented |
 | `documents.pdf.read` | `GET /invoices/{id}/pdf` | implemented |
 | `documents.ubl.read` | `GET /invoices/{id}/ubl` | implemented |
 | `payments.read` | payments, paid status, outstanding amount | implemented |
-| `payments.record` | `POST /invoices/{id}/payments` | planned |
-| `payments.correct` | `DELETE /invoices/{id}/payments/{payment_id}` (payments recorded by users only) | planned |
-| `fiscalization.read` | fiscalization state, JIR, ZKI, QR data | planned |
-| `fiscalization.retry` | `POST /invoices/{id}/fiscalization/retry` | planned |
-| `eracun.read` | eRačun delivery route, submission state, recipient availability | planned |
-| `eracun.send` | `POST /invoices/{id}/eracun/send` | planned |
-| `eracun.retry` | `POST /invoices/{id}/eracun/retry` | planned |
-| `reports.sales.read` | `GET /reports/sales` | planned |
-| `reports.tax.read` | `GET /reports/vat` | planned |
-| `reports.receivables.read` | `GET /reports/receivables` | planned |
+| `payments.record` | `POST /invoices/{id}/payments` | implemented |
+| `payments.correct` | `DELETE /invoices/{id}/payments/{payment_id}` (payments recorded by users only) | implemented |
+| `fiscalization.read` | fiscalization state, JIR, ZKI, QR data | implemented |
+| `fiscalization.retry` | `POST /invoices/{id}/fiscalization/retry` | implemented |
+| `eracun.read` | eRačun delivery route, submission state, recipient availability | implemented |
+| `eracun.send` | `POST /invoices/{id}/eracun/send` | implemented |
+| `eracun.retry` | `POST /invoices/{id}/eracun/retry` | implemented |
+| `reports.sales.read` | `GET /reports/sales` | implemented |
+| `reports.tax.read` | `GET /reports/vat` | implemented |
+| `reports.receivables.read` | `GET /reports/receivables` | implemented |
+| `margin_scheme.read` | a document's margin-scheme record, `GET /reports/margin-scheme` | implemented |
+| `margin_scheme.write` | margin-scheme lines and items, purchase costs on drafts | implemented |
+| `margin_scheme.correct` | `POST /invoices/{id}/margin-scheme/costs` (the cost correction of an issued margin invoice) | implemented |
+| `bank.transactions.read` | `GET /bank/accounts`, `GET /bank/transactions`, `GET /bank/transactions/{id}` (company-model keys) | implemented |
+| `bank.reconcile` | `POST /bank/reconciliations/preview`, `POST /bank/reconciliations`, `POST /bank/allocations/{id}/reverse` (company-model keys) | implemented |
+| `attendance.read` | `GET /attendance/employees`, `/projects`, `/sheets`, `/sheets/{id}` (company-model keys) | implemented |
 | `external_refs.claim` | `POST /{contacts,items,invoices}/{id}/external-refs`, together with the resource's own scope | implemented |
 
 The [capabilities](capabilities.md) reply can also list scopes reserved for future operation families. They have no

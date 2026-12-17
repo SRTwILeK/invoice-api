@@ -217,7 +217,135 @@ candidate** loaded: 99 tests, 97 PASS, 0 FAIL, the 2 permission tests SKIPPED fo
 The live DEMO run must use the candidate file of the revision the server reports in `GET /capabilities`
 `api.contract`.
 
+Later the same day the backend reported two more candidate revisions (IMPLEMENTED / REVIEW, not accepted, not
+uploaded):
+
+- **r13** (`2026-12-17.r13`, from the hotel integration work): the document note is stored and returned
+  (`Invoice.note`, CRLF stored as LF, trimmed, at most 2000 characters); a Night unit; pass-through lines
+  (`vat_category: N`). New test **`issuing.note`** (run only where the contract returns `Invoice.note`). The unit and
+  the pass-through lines are not tested yet.
+- **r14** (`2026-12-17.r14`): retry and send of the external steps, and informational reports. New suite
+  **`recovery`** (17 tests, DEMO writes): fiscalization retry of a simulated failure and of an unknown outcome
+  (`attempt.outcome` `attempted`, a new one-step `fiscalization.retry` operation), the idempotent replay of a
+  retry, a second retry that sends nothing (`already_confirmed`), the refusals without a key (400) and where
+  fiscalization is not required (409 `not_required`); eRačun send once a delivery exists (409 `already_submitted`),
+  the retry of a simulated rejection and of an accepted delivery (`already_delivered`); `POST /operations/{id}/retry`
+  without and with `step` (the original operation then reads the step as completed) and the issue step (409
+  `issue_not_retryable`). A 409 whose detail names the company's set-up or the document's route
+  (`fiscal_not_configured`, `route_…`, `not_sendable`, …) is SKIPPED `not-configured`. New read-only suite
+  **`reports`** (8 tests): sales (default; over all years: period null), VAT (a month; no period = the previous
+  month; a quarter; two periods and more than 366 days refused with 400), receivables at a date; the envelope
+  (`informational: true`, `notice`, decimals as strings). Company-model keys only: the smoke suite now skips an
+  operation whose `x-access-models` exclude the key's model, instead of failing on the 403.
+
+Tests: `business.test.ts` 21 tests (+5: the r14 flow passing, every r14 test SKIPPED `not-available` against the
+preview with nothing written, a server that resends a confirmed fiscalization failing, a company without eRačun
+skipping the eRačun recoveries, an integration-model key skipping the reports). Locally (not committed), the
+business suites plus smoke and reports against the mock with the **r14 candidate** loaded: 146 tests, 126 PASS,
+0 FAIL, 20 SKIPPED (smoke before any data exists, the 2 permission tests), no request invalid against the contract.
+`npm run check` passed.
+
+Answers of the backend (2026-12-17), folded in (+5 tests): an eRačun send of an accepted delivery is `202
+already_delivered`, never 409 (`already_submitted` only when a delivery exists that is not accepted) →
+`eracun-send-delivered`; a first send is not reachable on DEMO (every DEMO issue on a FINA route records its
+delivery) → `eracun-first-send`, always SKIPPED `not-verifiable`; a retry whose simulated outcome fails again is
+`attempted` with `attempt.code` `simulated:failure` / `simulated:rejected`, step and operation `failed`, still
+retryable → `fiscal-fails-again`, `eracun-rejected-again`; the same key with another simulation header is `409
+idempotency_conflict` (the header is part of the fingerprint) → `fiscal-replay-other-simulation`. Against the
+current r14 file: 151 tests, 130 PASS, 0 FAIL, 21 SKIPPED.
+
+Status update from the backend (2026-12-17): the owner **accepted r14 for development** (its contract text did not
+change). Production acceptance is pending: "accepted for development" is not "available in production", which is
+not verified, and nothing of r14 is exported or published here. A new candidate **r15** (`2026-12-17.r15`,
+margin-scheme reads: the margin-scheme record of a document and a margin-scheme report, scope `margin_scheme.read`,
+feature `margin_scheme`) followed; the owner **accepted r15 for development** the same day (production acceptance
+separate). New tests: `issuing.margin-scheme-none` (an ordinary invoice: `applies: false` and nothing else; a
+margin-scheme document cannot be created yet, its lines are still refused) and `reports.margin-scheme` (the previous
+month: envelope and period). A company without the feature: both SKIPPED `not-configured`. `business.test.ts` 22
+tests. Against the r15 file: 155 tests, 133 PASS, 0 FAIL, 22 SKIPPED. The margin-scheme writes came as the next
+revision.
+
+- **r16** (`2026-12-17.r16`, CANDIDATE, not accepted, not uploaded; the backend asked for tests to be prepared):
+  margin-scheme writes. New suite **`margin`** (13 tests, DEMO writes, after `advances`): item `vat_default: TM`;
+  validate (no refusal, check `margin_scheme` passed, preview sale 1000.00 / cost 820.00 / margin 180.00 / VAT
+  36.00 / base 144.00); a margin draft and its record (`preview`, `issue_check` without refusals, `would_issue`
+  null); a draft without a cost (`preview.problem` `margin_cost_missing`; issue refused 422 `margin_scheme_refused`,
+  `margin_cost_missing`); the issue to a foreign (German, synthetic VAT number) business buyer, which is the only
+  DEMO case that issues; the issued record (root, estimated, one ledger row of margin 180.00 / VAT 36.00); the cost
+  correction to 860.00 actual (`vat_delta` −8.00, the ledger advances), the same costs again (`changed: false`),
+  a stale base (409 `margin_stale`), a draft (409 `margin_not_a_unit`); a domestic business margin invoice refused
+  (422, `margin_eracun_*`; SKIPPED `not-configured` if the DEMO company's FINA pipeline accepts it). Supplier
+  allocations (`source` and the like) are refused by the Core's request validation before sending, so their 400
+  `not_available` is not observable here. `business.test.ts` 26 tests. Against the r16 file: 168 tests, 146 PASS,
+  0 FAIL, 22 SKIPPED, no request invalid against the contract. The backend confirmed the suite's assumptions against its code: `vat_delta`
+  "0.00" with `changed: false`; exactly one ledger row (`issue`) after a cost-mode issue; `cost_status` actual
+  once every cost row is actual; the validate check `margin_scheme` (present only with a margin line). The same
+  costs from an old base are a no-op, checked before the base, so the stale test sends different costs.
+- **r17** (`2026-12-17.r17`): the owner accepted r16 in principle; r17 aligns it and is technically accepted,
+  production verification pending, not for publication. One observable change: when a draft request names no
+  `margin_costs`, a margin line made from an item with `vat_default: TM` and a catalogue `cost` gets one cost row
+  (unit cost × quantity rounded to the cent, `estimated`, `source: catalog`); named costs (a list, `[]`, `null`,
+  0.00) always win. Two new tests, gated on the contract revision because no schema marks the rule:
+  `margin.catalog-cost` (33.3333 × 3 = 100.00) and `margin.catalog-cost-named` (`[]` → no cost,
+  `margin_cost_missing`). `business.test.ts` 28 tests. Against the r17 file: 170 tests, 148 PASS, 0 FAIL, 22
+  SKIPPED, no request invalid.
+- **r18** (`2026-12-17.r18`): the owner's final acceptance of the backend's M06 with the margin scheme (r14 to r18
+  accepted for development 2026-12-17; production verification pending, not for publication). One observable
+  change: the margin-scheme report no longer needs the `margin_scheme` feature (`x-feature: public_api`); it reads
+  existing history while the feature is off, as the web report does. New margin lines, items and documents are still
+  refused. `reports.margin-scheme` is gated on the revision: from r18 a 403 `feature_disabled` naming
+  `margin_scheme` FAILS (business assertion) instead of being SKIPPED `not-configured`. The mock gains the r18
+  registry option and `marginReportWhileOff`; `business.test.ts` 29 tests (the new one proves both outcomes). Against
+  the r18 file: 170 tests, 148 PASS, 0 FAIL, 22 SKIPPED with the feature on; 132 PASS, 0 FAIL, 38 SKIPPED with it
+  off (the margin writes `not-configured`, the report PASS); no request invalid.
+- **After r18 (backend answer, 2026-12-17):** r18 is still the current revision. The backend's later work (a request
+  log and a list of operations needing attention on its Settings page) adds web commands only, no public API
+  operation, so the Test Runner and the Explorer have nothing to add. A webhook event for operation state changes is
+  specified by the backend as **planned only**: not available and not in the contract; if documented here, it must
+  be marked planned. The backend's Settings page links to this repository's `docs/` folder and
+  `openapi/openapi.yaml`: keep those paths stable, or tell API-01 before moving them.
+- **Webhook note (agreed with API-01):** `docs/operations.md` and `docs/api-status.md` now say, in our own words and
+  without the event payload, that `operation.state_changed` webhooks are planned and not available; clients poll.
+- **r19** (`2026-12-17.r19`, candidate, implemented / in review, not accepted, not for publication): the bank ledger
+  (accounts, transactions, one transaction with match candidates), the reconciliation of bank credits with outgoing
+  invoices (preview with a token; apply with token and `Idempotency-Key`; reverse an allocation; 422
+  `reconciliation_refused`) and the attendance reads; company-model keys; features `bank` and `attendance`. The
+  backend answered the test questions: an empty DEMO ledger and no attendance data (200, empty lists); an unknown
+  transaction or allocation is 404; a token is bound to the state (no expiry), a different one is 409 `conflict`
+  `stale` with the fresh `preview`; the matching token on a preview that does not hold is 422
+  `reconciliation_refused`; no key is 400 `idempotency_key_required`; preview, apply and reverse need
+  `bank.reconcile`; feature off 403 `feature_disabled` naming the feature; another key model 403 `forbidden`
+  `access_model`; sheets default to the current year, optional month, no paging. New suites: `bank` (5) and
+  `attendance` (6), read-only; `bank-reconcile` (5), DEMO writes that write nothing. No load test in the Test
+  Runner (agreed). The mock gains the r19 operations (a minimal synthetic description) with an empty ledger by
+  default and three defect switches; `business.test.ts` 35 tests. The backend confirmed the order of the apply
+  checks (the token first: 409 `stale`; a matching token that does not hold: 422) and that the legal gate applies
+  to these POSTs (403 `legal_pending`, even for the preview): every `bank-reconcile` test is then SKIPPED
+  `not-configured`. Against the r19 file: 193 tests, 167 PASS,
+  0 FAIL, 26 SKIPPED, no request invalid. The backend also neutralised, in r19, the five texts with internal content
+  that our export flagged.
+- **r19 accepted and published (2026-12-17).** API-01 reported the owner's acceptance of r19 (the backend's API
+  milestones technically complete); the owner instructed the publication here. The export reviewed 23 items: 17
+  changed texts got new public rewrites, 6 texts naming a backend sub-project got rewrites (the scan now catches a
+  project identifier with a suffix letter), and two texts with an owner date or an internal test proof were
+  rewritten; `x-web-rule`, `x-recovery` and `x-automated` are removed. `openapi/` is revision 2026-12-17.r19 (67
+  operations, all implemented). Production status as stated publicly: accepted for development, production
+  verification pending, the bank and attendance operations not yet deployed to production, the API not commercially
+  activated. The tests now start from the published contract. Live DEMO run: after the owner confirms the
+  deployment (`GET /capabilities` → `api.contract` `2026-12-17.r19`).
+- **Publication readiness of r18 (dry run, nothing written):** the export's in-memory run against the r18 source
+  refuses it with 28 problems: 17 texts whose public rewrite must be reviewed again (the source changed), 5 texts
+  with unclassified internal content (milestone IDs, an internal document path, a section sign), and 3 vendor
+  extensions to classify as public or removed (`x-web-rule`, `x-recovery`, `x-automated`). The internal class names
+  that older texts carry are already covered by reviewed public rewrites. This is the review work for the day the
+  owner instructs publication; `openapi/` stays at `2026-12-16` until then.
+
 ### Findings for the owner (for API-01)
+
+- **r14 operation texts name internal implementation details (for publication).** The summaries or descriptions
+  of the three report operations, the `Report` schema and the eRačun send operation named internal functions of
+  the backend. Reported to API-01, which reworded them at the source (still r14). Older texts that name internals
+  are already replaced by the export's public-text entries (the published contract contains none of them).
 
 - **Simulated fiscalization `failure`: two documented outcomes (clarified 2026-12-17).** The DEMO simulation
   table says the fiscalization step becomes `failed`; the step mapping table maps a fiscal record's

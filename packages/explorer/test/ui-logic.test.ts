@@ -42,7 +42,8 @@ describe("endpoint navigation", () => {
   it("separates implemented from planned operations", () => {
     const planned = groupOperations(preview, { query: "", status: "planned" }).flatMap((g) => g.operations);
     const available = groupOperations(preview, { query: "", status: "available" }).flatMap((g) => g.operations);
-    assert.ok(planned.length > 0 && planned.every((o) => o.status === "planned"));
+    assert.ok(planned.every((o) => o.status === "planned"));
+    assert.equal(planned.length + available.length, preview.operations.length);
     assert.ok(available.length > 0 && available.every((o) => o.status === "available"));
     assert.deepEqual(available.map((o) => o.operationId).sort(), release.operations.map((o) => o.operationId).sort());
   });

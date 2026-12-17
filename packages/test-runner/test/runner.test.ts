@@ -58,6 +58,9 @@ describe("suite discovery and selection", () => {
   });
 });
 
+/** Read operations the read mock does not serve (smoke test id prefixes). */
+const NOT_SERVED = ["fiscalization", "eracun", "advance", "operation", "report", "margin", "bankAccountsLedger", "bankTransaction", "attendance"];
+
 describe("a full DEMO run", () => {
   it("passes against a server that offers every read, sends each request once and never writes", async () => {
     const m = await mock();
@@ -66,7 +69,17 @@ describe("a full DEMO run", () => {
     assert.deepEqual(failed.map((r) => `${r.id}: ${r.reason}`), []);
     assert.equal(report.run.outcome, "passed");
     assert.equal(exitCode(report), 0);
-    const skipped = results.filter((r) => r.status === "SKIPPED").map((r) => r.id).sort();
+    // The read mock serves the identity, master-data and document reads only, and its example key holds none of the
+    // scopes of the later families (document steps, advances, operations, reports, margin scheme, bank, attendance):
+    // those reads are SKIPPED (never passed, never failed).
+    const LATER = ["reports", "bank", "attendance"];
+    for (const suite of LATER) {
+      const rows = results.filter((r) => r.suite === suite);
+      assert.ok(rows.length > 0 && rows.every((r) => r.status === "SKIPPED" && r.category === "missing-permission"), suite);
+    }
+    const later = (id: string) => LATER.some((x) => id.startsWith(`${x}.`)) || NOT_SERVED.some((x) => id.startsWith(`smoke.${x}`));
+    assert.ok(results.filter((r) => later(r.id) && r.suite === "smoke").every((r) => r.status === "SKIPPED"));
+    const skipped = results.filter((r) => r.status === "SKIPPED" && !later(r.id)).map((r) => r.id).sort();
     assert.deepEqual(skipped, ["environment.data-isolation", "smoke.invoicePdf", "smoke.invoiceUbl"]);
     assert.ok(m.requests.every((r) => r.method === "GET"), "only reads");
     assert.ok(m.requests.every((r) => r.url.startsWith("/api/v1/demo/")), "only DEMO paths");
@@ -82,7 +95,7 @@ describe("a full DEMO run", () => {
     assert.equal(report.run.outcome, "passed");
     for (const r of results.filter((x) => x.suite === "smoke")) {
       assert.equal(r.status, "SKIPPED", r.id);
-      assert.ok(["not-available", "missing-prerequisite", "not-verifiable"].includes(r.category ?? ""), `${r.id}: ${r.category}`);
+      assert.ok(["not-available", "missing-prerequisite", "not-verifiable", "missing-permission"].includes(r.category ?? ""), `${r.id}: ${r.category}`);
     }
     assert.equal(byId(results, "smoke.companyGet").category, "not-available");
     assert.equal(byId(results, "smoke.contactGet").category, "missing-prerequisite");

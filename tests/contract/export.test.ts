@@ -231,6 +231,11 @@ describe("contract export", () => {
     await assert.rejects(exportFixture({ sourceText: leaked }), (e: unknown) =>
       e instanceof PublicationError && e.problems.some((p) => p.startsWith("/paths/~1widgets/post/summary: unclassified internal content")));
 
+    // A project identifier with a suffix letter (a sub-project) is internal too.
+    const project = fixtureSource().replace("summary: Create a widget", "summary: Create a widget (ABCDE-01G)");
+    await assert.rejects(exportFixture({ sourceText: project }), (e: unknown) =>
+      e instanceof PublicationError && e.problems.some((p) => p.startsWith("/paths/~1widgets/post/summary: unclassified internal content")));
+
     const changed = fixtureSource().replace("summary: List widgets (WidgetStore::list)", "summary: List widgets (WidgetStore::listAll)");
     await assert.rejects(exportFixture({ sourceText: changed }), (e: unknown) =>
       e instanceof PublicationError && e.problems.some((p) => p.includes("source text changed")));

@@ -15,7 +15,7 @@ describe("identity and capabilities parsing", () => {
     assert.equal(me?.key.expiresAt, null);
     assert.equal(me?.company?.publicId, "a1b2c3d4e5");
     assert.equal(me?.integration?.name, "example-webshop");
-    assert.deepEqual(me?.api, { version: "1", contract: "2026-12-16" });
+    assert.deepEqual(me?.api, { version: "1", contract: "2026-12-17.r19" });
   });
 
   it("parses the documented /capabilities example", () => {

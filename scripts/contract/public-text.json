@@ -2,16 +2,16 @@
   "$comment": "Public replacements for contract texts that carry internal content. Keyed by JSON Pointer into the source contract; sourceSha256 is the SHA-256 of the exact source text the replacement was reviewed against, so a changed source text stops the export until it is reviewed again. text null removes the text. See docs/publication.md.",
   "texts": {
     "/info/summary": {
-      "sourceSha256": "dbcc0d76317ef0c704a646d6ef5bdbc75afdfbfd92a3bcad20fa596dc4a9f6e5",
+      "sourceSha256": "e4947b2dd89de06bee780165d9d9d7bee1e144740633a69698d7068a1ce3142e",
       "text": null
     },
     "/info/description": {
-      "sourceSha256": "0ba8a65e91e21e8b893328d8720525ef8ef7a96dd3ae330ec7459b9ebd6bde7c",
-      "text": "The EasyInvoice public REST API.\n\nBase path: `/api/v1/{environment}/`, where `environment` is `demo` or `prod`. Every request names its environment explicitly; the server has no default environment.\n\nAuthentication: `Authorization: Bearer inv_<env>_<company>.<secret>`. A key belongs to one company, one environment and one integration, and works only in its own environment.\n\nEvery reply carries an `X-Request-Id` header. Errors use one JSON envelope (`components.schemas.Error`) with a stable `code`. Writes that claim a document number, record a payment or start an external operation require an `Idempotency-Key` header. Money, quantities and rates are decimal strings; timestamps are RFC 3339 in UTC. Clients must ignore unknown fields in replies.\n\n**Operation status.** `x-status: available` marks an operation implemented in this contract revision. `x-status: planned` marks an operation that is designed but not implemented yet; its shape may still change. Neither value says whether an operation is deployed or enabled on a particular server, for a particular company or key: the server's `GET /capabilities` reply answers that.\n\n**Vendor extensions.** On operations: `x-status` (see above); `x-environments`, the environments the operation exists in; `x-scopes`, the scopes the key must hold, all of them (`[]` means any valid key); `x-conditional-scopes`, scopes the server additionally requires depending on the request or the target document; `x-errors`, operation-specific error codes on top of the common set; `x-feature`, the feature that must be enabled for the company; `x-access-models`, the key access models allowed to call the operation. On response properties: `x-scope`, the scope without which the property is omitted from the reply.\n\n**Common errors.** Every operation can answer `unauthorized`, `forbidden`, `environment_mismatch`, `ip_not_allowed`, `integration_disabled`, `company_state`, `feature_disabled`, `rate_limited`, `not_found`, `method_not_allowed`, `not_acceptable`, `api_disabled`, `maintenance`, `environment_resetting` and `internal`.\n\n**Rate limits** apply per key (60 requests per minute by default) and in aggregate per company; `429 rate_limited` comes with `Retry-After`.\n\n**DEMO** simulates fiscalization and eRačun; it never contacts the tax authority or FINA.\n\nDeveloper documentation: {documentationBaseUrl} (licensed under {documentationLicense}). This specification is licensed under {specificationLicense}."
+      "sourceSha256": "db8f3d1cfeac3d829fba5fa7bf8423457ba36c28353c84c296449c0125417fcc",
+      "text": "The EasyInvoice public REST API.\n\nBase path: `/api/v1/{environment}/`, where `environment` is `demo` or `prod`. Every request names its environment explicitly; the server has no default environment.\n\nAuthentication: `Authorization: Bearer inv_<env>_<company>.<secret>`. A key belongs to one company, one environment and one integration, and works only in its own environment.\n\nEvery reply carries an `X-Request-Id` header. Errors use one JSON envelope (`components.schemas.Error`) with a stable `code`. Writes that claim a document number, record a payment or start an external operation require an `Idempotency-Key` header. Money, quantities and rates are decimal strings; timestamps are RFC 3339 in UTC. Clients must ignore unknown fields in replies.\n\n**Operation status.** `x-status: available` marks an operation implemented in this contract revision. `x-status: planned` marks an operation that is designed but not implemented yet; its shape may still change. Neither value says whether an operation is deployed or enabled on a particular server, for a particular company or key: the server's `GET /capabilities` reply answers that. This specification describes the contract; it is not a promise of availability in production.\n\n**Operations in this revision.** The identity and capability reads (`GET /me`, `GET /capabilities`); the read surface (company, bank accounts, reference data, contacts, items, documents with their related documents and payments, PDF and UBL downloads); contact and item create and update, the VIES check, invoice, quote and proforma drafts (create, replace, delete, validate) and external-reference claims; issuing (issue a draft, create-and-issue), storno, full and partial credit notes, debit notes, apply-credit, payments (record, delete), the fiscalization and eRačun status of a document and the calling integration's operations; advance invoices and their settlement on a final invoice; one manual fiscalization attempt, the eRačun send and retry and the retry of an operation's external step (each `202` with the operation); the informational sales, VAT, receivables and margin-scheme reports; margin-scheme lines, items, purchase costs and the cost correction of an issued margin invoice; the bank ledger (accounts, transactions, one transaction with its outgoing-invoice match candidates) and the reconciliation of bank credits with outgoing invoices (preview, apply with the preview's token, reverse); the attendance records (read only). Reports, the bank ledger and attendance are for company-model keys only. Every other operation is `x-status: planned`. Webhooks are planned and not part of this revision: follow an operation with `GET /operations/{operation_id}`.\n\n**Features.** `x-feature` names the company feature an operation needs: `public_api` for the API itself, `bank` for the bank operations, `attendance` for the attendance reads, `eracun` for the eRačun send and retry (the eRačun reads stay available while it is off). The `margin_scheme` feature gates no route: while it is off, new margin lines, items and documents are refused (`403 feature_disabled`), and a document's margin record, its cost correction and the margin report stay usable. A feature that is off answers `403 feature_disabled` naming it.\n\n**Vendor extensions.** On operations: `x-status` (see above); `x-environments`, the environments the operation exists in; `x-scopes`, the scopes the key must hold, all of them (`[]` means any valid key); `x-conditional-scopes`, scopes the server additionally requires depending on the request or the target document; `x-errors`, operation-specific error codes on top of the common set; `x-feature`, the feature that must be enabled for the company; `x-access-models`, the key access models allowed to call the operation. On response properties: `x-scope`, the scope without which the property is omitted from the reply.\n\n**Common errors.** Every operation can answer `unauthorized`, `forbidden`, `environment_mismatch`, `ip_not_allowed`, `integration_disabled`, `company_state`, `feature_disabled`, `rate_limited`, `not_found`, `method_not_allowed`, `not_acceptable`, `api_disabled`, `maintenance`, `environment_resetting` and `internal`.\n\n**Rate limits** apply per key (60 requests per minute by default), in aggregate per company and per operation class; `429 rate_limited` comes with `Retry-After`.\n\n**DEMO** simulates fiscalization and eRačun; it never contacts the tax authority or FINA.\n\nDeveloper documentation: {documentationBaseUrl} (licensed under {documentationLicense}). This specification is licensed under {specificationLicense}."
     },
     "/paths/~1invoices/post/description": {
-      "sourceSha256": "1c8fabfaa010c644b612eece27e3267221d3fe0fd1bcfc9a2a42e3dd2fd2ddd7",
-      "text": "Creates a draft of the requested kind. Every total is computed by the server; no client total is accepted. Kinds available in this revision: `invoice`, `quote` and `proforma`; `advance`, `credit_note` and `debit_note` answer `422 unsupported_kind`. The draft is checked for shape and amounts when it is created; the issue-time checks (buyer readiness, KPD, seller identity, fiscalization rules, advances) are reported by `POST /invoices/validate` or at issue. With `external_ref`, a repeat with equivalent business intent returns the existing document (200, `X-EasyInvoice-Existing: true`); a materially different one is `409 external_ref_conflict` (see the external references documentation: equivalence); the reference of a deleted draft is `409 external_ref_exists`."
+      "sourceSha256": "66978a5a9bb974df84368b2d0d366ef2519cebc6c8b50014e060bdcdc405ad77",
+      "text": "Creates a draft of the requested kind. Every total is computed by the server; no client total is accepted. Kinds: `invoice`, `advance` (an advance invoice, type 386; needs `advances.create`), `quote` and `proforma`; `credit_note` and `debit_note` answer `422 unsupported_kind`, as they are created from their parent document. `settle_advances[]` (needs `advances.settle`) plans the settlement of issued advances on an ordinary invoice draft (the final invoice) together with the draft: every listed advance is planned, or the request is refused and nothing is created (`advance_exhausted`, `over_settled`, `advance_mismatch`, `currency_mismatch`, or `not_found` for an advance the key cannot see). An omitted `amount` takes the default: as much as the advance and the supply allow. The draft is checked for shape and amounts when it is created; the issue-time checks (buyer readiness, KPD, seller identity, fiscalization rules, advances) are reported by `POST /invoices/validate` or at issue. With `external_ref`, a repeat with equivalent business intent returns the existing document (200, `X-EasyInvoice-Existing: true`); a materially different one is `409 external_ref_conflict` (see the external references documentation: equivalence); the reference of a deleted draft is `409 external_ref_exists`."
     },
     "/paths/~1invoices/post/x-conditional-scopes/description": {
       "sourceSha256": "1843f2127a75d026b512fd65a9019d48d4da731d05dae520d73c53fd5ce3433b",
@@ -34,8 +34,8 @@
       "text": "by the draft's kind and its planned settlements (see the permissions documentation: conditional scopes)"
     },
     "/paths/~1invoices~1{id}~1credit-notes/post/description": {
-      "sourceSha256": "b980d95993b36e59703a8ebe65547f2e904c659a6ef3dec7551e5d04df952415",
-      "text": "`mode: full` creates and issues a credit note for the whole creditable remainder in one step (refused with `already_reversed` when anything was credited already). `mode: partial` creates a draft with the given lines, to be issued with `POST /invoices/{id}/issue`. `settle_parent` records the credit as a payment on the parent document."
+      "sourceSha256": "7172e64c6b724b2a61a20910b41393a0353ddb5d71817b167231025c004c3f21",
+      "text": "`mode: full` creates and issues a credit note for the whole creditable remainder in one step (refused with `already_reversed` when anything was credited already; the limit is enforced when the note is issued). `mode: partial` creates a draft with the given lines, to be issued with `POST /invoices/{id}/issue`. `settle_parent` records the credit as a payment on the parent document. A credit note of an advance invoice (type 386; needs `advances.reverse`) refunds part or all of the advance: what it credits can no longer be settled, and its limit counts settlements being made at the same time."
     },
     "/paths/~1invoices~1{id}~1pdf/get/description": {
       "sourceSha256": "5bcaf0dbe51a87723c3f8437f8cd9d5541a7018577b6ad4f98c488eaa89222d0",
@@ -46,27 +46,27 @@
       "text": "One manual fiscalization delivery attempt for the document (never a second ZKI)"
     },
     "/paths/~1invoices~1{id}~1eracun~1send/post/summary": {
-      "sourceSha256": "e94514cd896ba0e75b599a49e3623a556e8dbf9d16a4dfdc64c2d2392c0af78f",
-      "text": "Send (or report) the document through FINA where its delivery route allows a manual send"
+      "sourceSha256": "0ee1c10d9f10afa08e0746a4e41ce2670d7fc39714d4290768a6899291d91288",
+      "text": "Send (or report) the document through FINA where its delivery route allows it, as the web application does"
     },
     "/paths/~1invoices~1{id}~1eracun~1retry/post/summary": {
       "sourceSha256": "610cbc072014b3a5383f7a89998c2a5c5e5353de74135344caf9788f44072a49",
       "text": "Retry a failed or unknown eRačun submission (the server reconciles first; never a blind resend)"
     },
     "/paths/~1invoices~1{id}~1advances/post/summary": {
-      "sourceSha256": "4517eb23d98c5e0d3cbc1a8cc6d26fdd53f7d81b017a38e1d3b928f38cda9ecf",
-      "text": "Plan the settlement of an advance on a final draft"
+      "sourceSha256": "c59973aef81bdcad6d63e60e48b6bd70cd8f7cc8be702b0d6ac176fe9a5dc68b",
+      "text": "Plan (or change) the settlement of an advance on a final draft"
     },
     "/paths/~1reports~1sales/get/summary": {
-      "sourceSha256": "3257530c467c5cbf9ae4dcf0212fe49dc32f1b3d052edbdd256762c270d2699c",
-      "text": "Sales summary for a year and currency"
+      "sourceSha256": "ed595ca4414a169744ebaf801d63cdcaff0f337bb29d2d42495793961a4638b0",
+      "text": "Sales summary for a year and currency (as on the web application's Statistics page)"
     },
     "/paths/~1reports~1vat/get/summary": {
-      "sourceSha256": "ba94141091612751f3e81bb516b43ef3e6a154124293fdeb572b3df4416a13a9",
-      "text": "The VAT summary of a period"
+      "sourceSha256": "2476297d64208401252612606fb33b65750ed074e4af7ae339a70dce3c82cd3e",
+      "text": "The informational VAT summary of a period"
     },
     "/paths/~1reports~1receivables/get/summary": {
-      "sourceSha256": "41476e0489e397bfbe9681f3eafb613b77e9ff47dc49c40c719b152c058ce85d",
+      "sourceSha256": "96d1e022c944eec16e35e6dcec23dfe814813809438a5116d188cb96272f5805",
       "text": "Aged receivables grouped by contact"
     },
     "/paths/~1contacts~1{id}~1external-refs/post/summary": {
@@ -98,16 +98,16 @@
       "text": "The effective limits for this key. Configuration, not a performance guarantee."
     },
     "/components/schemas/Report/description": {
-      "sourceSha256": "7474a83b758a820ac1f19adf5874f7bfe053008a75e15be07d0ac4d2701d4e81",
-      "text": "A report. Money as decimal strings. A report can contain fields not listed here; clients must ignore unknown fields."
+      "sourceSha256": "c70469c53ab3cb5b7fbf1c05a10a4ea270d0a254dd571835f395e92ef8032347",
+      "text": "One of the application's reports (sales summary, VAT summary, aged receivables, margin-scheme report). Money as decimal strings. A report can contain fields not listed here; clients must ignore unknown fields."
     },
     "/components/schemas/Invoice/properties/payment/description": {
       "sourceSha256": "de2ee07f09b199f25edac68c433a21593332a329ea39aa2835e568e0d2b007de",
       "text": "present only when the key holds payments.read (see the permissions documentation: field visibility); null on a draft"
     },
     "/components/schemas/CreditNoteWrite/properties/lines/description": {
-      "sourceSha256": "266233998784ea86d6f8f8513b160257b2e8297d707611cfc4f126249b4a9041",
-      "text": "partial only; line quantities follow the same sign rules as credit notes created in the EasyInvoice web application"
+      "sourceSha256": "8a576842f519ed3dbef983de5c9a80f1e01f479e663cc648f4388764368839f0",
+      "text": "`partial` only: replaces the lines of the draft, which starts as the parent's lines negated. Each line credits, so quantity × unit_price is negative, as the credit note stores it. Omitted: all of the parent's lines negated, to be edited with `PUT /invoices/{id}`."
     },
     "/components/schemas/Fiscalization/description": {
       "sourceSha256": "3c961b8971d1a5ec3e926ef28c0c96d12a32a5a702bf5b8c07233f0796f7973a",
@@ -130,12 +130,12 @@
       "text": "No request body. Checks the contact's VAT number in VIES now (one number per request, with its own rate limit) and stores the result as evidence in the environment. When there is nothing to check, the error details say `vat_required` or `private_buyer`. DEMO uses the real public VIES lookup; its evidence stays in DEMO."
     },
     "/paths/~1invoices~1validate/post/summary": {
-      "sourceSha256": "011bad458ddb686a451e78b2b2dbf78babb71e652d6a2451158d31c21493402b",
-      "text": "Dry-run the issue-time checks available in this revision on a document body, without creating anything"
+      "sourceSha256": "5003dcd563558ae9b334b03e814284c765b8cc050a0badd1f7bcd3869c6ecaff",
+      "text": "Dry-run the issue-time checks on a document body without creating anything"
     },
     "/paths/~1invoices~1validate/post/description": {
-      "sourceSha256": "4071822518b4891fd159278eda0b323a778a5116feccc94be1ba5c08c8c03a4a",
-      "text": "Non-persistent: the body is evaluated as a draft inside a transaction that is rolled back, so nothing is created or sent: no draft, contact, item, number, revision, financial operation, fiscalization, eRačun or external request. Evaluated now: the total's sign, seller identity, working hours, the VAT status rule, the buyer gate (from stored VIES evidence only) and the KPD gate. Reported as `not_evaluated` in `checks[]`: the fiscalization plan, the delivery route, advances and numbering, which need the full issue preflight of a later revision. `would_issue` is therefore `null` in this revision, and never `true` on a partial check."
+      "sourceSha256": "7f3ced87e869fe8a74dc109f18ad1399102a6389f2f726da635fea7f28f4f61f",
+      "text": "Non-persistent: the body is evaluated as a draft inside a transaction that is rolled back, so nothing is created or sent: no draft, contact, item, number, revision, financial operation, fiscalization, eRačun or external request. Evaluated now: the total's sign, seller identity, working hours, the VAT status rule, the buyer gate (from stored VIES evidence only), the KPD gate and the advances: the requested `settle_advances[]` planned on the rolled-back draft and the issue's advance checks (amounts, a fully reversed or exhausted advance, BT-23). Reported as `not_evaluated` in `checks[]`: the fiscalization plan, the delivery route and numbering. `would_issue` is therefore `null`, and never `true` on a partial check."
     },
     "/components/schemas/Contact/description": {
       "sourceSha256": "dc77e29cd07c9231afa7337a0fd53cbdf08f83219e4c2f7272a3ab149415f59a",
@@ -150,8 +150,8 @@
       "text": "An item as stored (the read shape; `ItemWrite` is the shape that create and update accept). A bundle's rate is its derived total, as the items page shows it."
     },
     "/components/schemas/InvoiceWrite/properties/settle_advances/description": {
-      "sourceSha256": "877ff1eac2243cc6131e6a480466fb4295a2ebdeba88f2eb2568d0de9afc6df8",
-      "text": "Advances to settle on this final invoice (planned before issue; the same as `POST /invoices/{id}/advances`). Not available in this revision: a non-empty list is refused (`validation_failed`, `not_available`)."
+      "sourceSha256": "6234f3306618de9e4dc9c499ac84263a5181f1fcafbc15a50c279a677b04c2a9",
+      "text": "Needs `advances.settle`: issued advances to settle on this final invoice (kind `invoice` only), planned together with the draft by the same rule as `POST /invoices/{id}/advances`; each advance once; an omitted amount takes as much as the advance and the supply allow. Accepted by `POST /invoices`, `POST /invoices/issue` and `POST /invoices/validate`; refused by `PUT` (`validation_failed`, `not_available`). With `external_ref`, part of the equivalence: the same advances (and stated amounts) as the stored plan."
     },
     "/components/schemas/Invoice/properties/version/description": {
       "sourceSha256": "5ab0d2d0d097c74a573ed30fb5bd36942ff9b9ce53858beee1709d650d25fb17",
@@ -170,16 +170,48 @@
       "text": "A recorded payment (the read shape; recording payments through the API is planned). CN / ADV rows are written by the application (a credit note's settlement, an advance settled on a final invoice); PRE marks an advance received without an advance invoice."
     },
     "/paths/~1invoices~1{id}/put/description": {
-      "sourceSha256": "6dd32a593e2a0977e7fe8a8457fc368e04ec39ce5e24865bcdd1b4239287a354",
-      "text": "A full replacement of the draft's content. `If-Match` is required (`400 validation_failed` without it) and is checked under the update's write lock; a stale value answers `409 version_conflict`. An issued document answers `409 not_a_draft`, an imported one `409 conflict` (details code `imported`); a draft of a kind that is not available in this revision (`advance`, `credit_note`, `debit_note`) answers `422 unsupported_kind`."
+      "sourceSha256": "bf0291d235b93de26949923053e50060095909ec0909a5ac2c505fb9bf08acba",
+      "text": "A full replacement of the draft's content. `If-Match` is required (`400 validation_failed` without it) and is checked under the update's write lock; a stale value answers `409 version_conflict`. An issued document answers `409 not_a_draft`, an imported one `409 conflict` (details code `imported`). An advance draft needs `advances.create`. `settle_advances` is refused here (`validation_failed`, `not_available`): a draft's settlements are changed with `POST` and `DELETE /invoices/{id}/advances`, and `PUT` keeps them. A credit or debit note draft (created from its parent document) is replaced like any draft: the body restates its kind, which never changes, and the parent link, exchange rate and buyer snapshot follow the application's rules. The document `note` follows the full replacement: a value given is stored; `null`, an empty or whitespace-only string, or an omitted `note` removes the stored note."
     },
     "/paths/~1invoices~1{id}/put/x-conditional-scopes/description": {
-      "sourceSha256": "9563a1d1ab5aea93d36122f61c7fc353f49755244bd9b0d843c54307ee3913be",
-      "text": "by the draft's kind (in this revision a kind that is not available is refused with `422 unsupported_kind` first)"
+      "sourceSha256": "bd1f90eb5130ec199d2968b909bffcae09844a50af907920338fd0890302ef25",
+      "text": "by the draft's kind, and by `margin_costs` or a margin-scheme line in the body"
     },
     "/paths/~1invoices~1{id}/delete/x-conditional-scopes/description": {
-      "sourceSha256": "9563a1d1ab5aea93d36122f61c7fc353f49755244bd9b0d843c54307ee3913be",
-      "text": "by the draft's kind (in this revision a kind that is not available is refused with `422 unsupported_kind` first)"
+      "sourceSha256": "d954bf88543364cb9e4e777b6ccb73c81e87f9c9c61995924e17e24065502391",
+      "text": "by the draft's kind"
+    },
+    "/components/schemas/LineVatCategory/description": {
+      "sourceSha256": "2236f09396ea0f3f1f33c5d7748546bd993649fdfa2c5e4f12a805d2c85b67fc",
+      "text": "A line's category: the document's categories (VatCategory) plus `N`, a pass-through amount outside the scope of VAT (for example the tourist tax): `vat_rate` must be 0 and there is no `discount_percent`; it is part of the total to pay, outside the VAT base, and never reduced by a document discount. A line only: `N` on the document answers `400 line_only`. An item whose default treatment is pass-through makes an `N` line. An ordinary document with `N` lines is issued normally. Issue refuses `N` lines on an advance invoice, on a final invoice settling advances, beside margin-scheme (`TM`) lines, and on a document of `N` lines only (`409 conflict`, details code `issue_refused`; no number is claimed, nothing is issued and the draft stays, also after create-and-issue). Consumer (B2C) fiscalization of a document with `N` lines is refused in production before a number is claimed (`422 fiscal_refused`, details code `fiscal_pass_through_not_enabled`) until the tax authority's message field for it is confirmed. These refusals are temporary; only a later contract revision lifts them."
+    },
+    "/components/schemas/LineWrite/properties/unit/description": {
+      "sourceSha256": "bd70c95782b63815c10d9ebef9756da4fa28bca5ff17a1a624f7d40a658063e3",
+      "text": "A unit label in any language, matched case-insensitively against the company's unit catalogue (`GET /reference-data/units`), for example \"night\", \"noćenje\", \"éjszaka\", \"Nacht\" or \"notte\" (the Night unit, e-invoice unitCode E48), and stored with all its catalogue labels; an unmatched label is stored as given (unitCode C62)."
+    },
+    "/components/schemas/InvoiceWrite/properties/note/description": {
+      "sourceSha256": "a5bc0b22a0d786f409dfe3b012449bae0804cdc04e5cb304db610f373d28d1dc",
+      "text": "The document note: plain text printed once on the PDF after the legal notes (with a label in the PDF's language; the text itself is never translated or expanded) and appended to the e-invoice's document note (BT-22) after the statutory notes. Line breaks are kept (CRLF and CR are stored as LF); the text is trimmed and NFC-normalised; empty or whitespace-only means no note. At most 2000 characters after that normalisation: longer is `400 validation_failed` (details code `too_long`), never shortened; control characters other than LF and tab are `400` (`invalid`). `POST`: omitted or `null` means no note. `PUT` (a full replacement): omitted, `null` or empty removes the stored note. With `external_ref`, a request that names `note` (`null` included) is compared with the stored note (a different note is `409 external_ref_conflict`); one that omits it is not compared. Not part of the consumer-fiscalization message. Not inherited by a storno, credit or debit note; a converted quote or proforma keeps it."
+    },
+    "/components/schemas/Invoice/properties/note/description": {
+      "sourceSha256": "9249317df9172ad5e0cedc64df82925c90b05f897a8a7a89511ebbb9e007e6b6",
+      "text": "The document note as stored (LF line breaks), `null` when there is none; for an issued document, as frozen in its current revision."
+    },
+    "/components/schemas/Invoice/properties/totals/properties/pass_through/description": {
+      "sourceSha256": "e987752ff2a3aedea52eb79d4c1252878361d7d4f68a016efb21b361e162523a",
+      "text": "Present only when the document has pass-through (`N`) lines: the part of `net` and of `gross` outside the VAT base. `net` keeps its meaning (every line's net)."
+    },
+    "/components/schemas/Invoice/properties/totals/properties/taxable_base/description": {
+      "sourceSha256": "6a74bcfec0fae625edbd0134aaa070b5131f4d856befabb9ed889663ad5936bc",
+      "text": "Present only with `pass_through`: `net` − `pass_through`, the VAT base."
+    },
+    "/paths/~1reports~1margin-scheme/get/description": {
+      "sourceSha256": "c27863c4bed544a715532dc8ba3c6a6e5ef4610c6f4858d579e156e744d20a8c",
+      "text": "The application's margin-scheme report (the same report as the web application's accountant page), with its own keys: `totals` (sale, cost, margin, tax base, margin VAT, unit and event counts, open estimates, loss units, later corrections, the non-deductible purchase VAT), `months`, `units` (each margin invoice with its period and to-date figures and its basis at the period's end), `events` (every margin ledger event dated in the period, on its own date), `purchases` (the supplier-side effects dated in the period), `missing_fx` (documents left out because their exchange rate is missing; never counted as zero), `available` and `basis`, in the base currency. Readable while the `margin_scheme` feature is off, as the web report is: existing history is returned, nothing new is calculated or stored. One period as for `/reports/vat` (`month`, `quarter`, `year`, or `from` and `to`, at most 366 days; none = the previous month); `basis` = `estimated` or `actual` filters the margin invoices by their basis at the period's end. Sums of the margin ledger only: no tax is computed and nothing is filed. Informational, never an official accounting record, statement or tax return (`notice`). Company-wide figures, so company-model keys only (`403 forbidden`, `reason: access_model`); DEMO keys read DEMO records only. Decimal numbers are strings."
+    },
+    "/components/schemas/Capability/properties/activation_proof/description": {
+      "sourceSha256": "13917ad4c91ed7eef673785bdcd0fc960f99f8440741033b547cc667a6cb8537",
+      "text": "Whether the tax authority's test environment has accepted this server version for the capability."
     }
   }
 }

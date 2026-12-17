@@ -3,7 +3,8 @@
 > **Status: implemented** for the writes of the current contract revision (released): contact and item
 > create and update, the VIES check, draft create, replace and delete, and the external reference claims accept an
 > optional `Idempotency-Key`. `POST /invoices/validate` creates nothing and takes no key. The writes that
-> **require** a key (issuing, payments, external steps) are **planned**.
+> **require** a key (issuing, reversals, payments, external steps, the bank reconciliation and its reversal) are
+> **implemented** as well (2026-12-17.r19).
 
 A network can lose a reply. If your integration sent "issue this invoice" and the connection dropped, it does not
 know whether the invoice was issued. Idempotency lets it ask again **without issuing a second invoice**.

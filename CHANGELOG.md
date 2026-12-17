@@ -9,6 +9,14 @@ Changes of the EasyInvoice API itself are recorded in the [API changelog](docs/a
 
 ### Added (API-DEV-M04, in review)
 
+- **Published contract revision 2026-12-17.r19** (accepted by the owner for development on 2026-12-17; production
+  verification pending, not commercially activated): `openapi/` exported from the accepted source; 67 operations,
+  all implemented. New public text rewrites for the changed and new descriptions; the backend-internal extensions
+  `x-web-rule`, `x-recovery` and `x-automated` are removed on export. The export's internal-content scan now also
+  catches a project identifier with a suffix letter. Docs updated: API status, API changelog, the status of every
+  concept and workflow page, permissions (margin-scheme, bank and attendance scopes), errors (margin-scheme and
+  bank codes), the endpoint reference.
+
 - **API Test Runner** (`packages/test-runner`): one engine for the CLI and the Explorer, built on the Shared API
   Core. Six read-only suites: connection and identity, authentication (valid, missing, invalid, other-environment
   key; DEMO only), capabilities and permissions, environment isolation (local and remote checks marked), endpoint
@@ -36,7 +44,7 @@ Changes of the EasyInvoice API itself are recorded in the [API changelog](docs/a
   automatic repeat of a write. Run-tagged synthetic data for repeated runs; business assertions with expected and
   actual (`business-assertion`); created resources in the report (`created`) and the Explorer.
 - `--candidate-spec <file>` (CLI and Explorer start option): test against a local, unpublished candidate
-  specification, reported as `contract.source: "candidate"`. The backend's candidates (r10, r11, r12) are used this way
+  specification, reported as `contract.source: "candidate"`. The backend's candidates (r10 to r14) are used this way
   and are **not** committed, published or marked accepted.
 - **Advances and settlement** (`advances` suite, 17 tests; backend candidate r11): an advance invoice (386) and
   its payment; a final invoice with `settle_advances[]`; the advance candidates; plan, change and remove a
@@ -47,11 +55,53 @@ Changes of the EasyInvoice API itself are recorded in the [API changelog](docs/a
 - `reversals` (backend candidate r12): a fully stornoed original and its storno are `reversed` with nothing
   outstanding, and a credit note's rollup is `credit`. Checked only where the loaded contract has
   `paid_status: reversed`; otherwise SKIPPED `not-available`.
+- **Retry and send of the external steps** (`recovery` suite, 17 tests, DEMO writes; backend revision r14, accepted for
+  development 2026-12-17, production availability not verified):
+  fiscalization retry of a simulated failure and unknown outcome and one that fails again, its idempotent replay
+  (and the same key with another simulation header refused), a retry that sends nothing (`already_confirmed`), the
+  refusals without a key and where fiscalization is not required; eRačun send refused once a rejected delivery
+  exists (`already_submitted`) and answered `already_delivered` for an accepted one, retry of a simulated rejection,
+  one rejected again and of an accepted delivery (`already_delivered`); a first send is not reachable on DEMO
+  (SKIPPED); `POST /operations/{id}/retry` with and without `step`, and the issue step refused. Each
+  test checks the new one-step operation and `attempt.outcome`.
+- **Informational reports** (`reports` suite, 8 tests, read-only; backend revision r14): sales, VAT and
+  receivables with documented parameters; the report envelope (`informational`, `notice`, decimals as strings) and
+  the VAT period rules. Company-model keys only; the smoke suite now skips an operation whose `x-access-models`
+  exclude the key's access model.
+- Margin-scheme reads (backend revision r15, accepted for development 2026-12-17, production availability not
+  verified): `issuing.margin-scheme-none` (an ordinary invoice's margin-scheme record is `applies: false` and
+  nothing else) and `reports.margin-scheme` (the report of the previous month, envelope and period). A company
+  without the margin scheme: SKIPPED `not-configured`.
+- **Margin-scheme documents** (`margin` suite, 15 tests, DEMO writes; backend revisions r16 and r17, accepted
+  for development 2026-12-17, production verification pending, not published):
+  an item with the margin treatment; a margin line with its purchase cost validated, drafted and previewed; a
+  draft without a cost refused at issue (`margin_cost_missing`); the margin invoice issued to a foreign business
+  buyer and its record and ledger; a cost correction with its VAT effect, the same costs again, a stale base and a
+  draft refused; a domestic business margin invoice refused by design; from r17, the catalogue cost row of a margin
+  line made from a costed item, and named costs winning over it.
+- **Bank and attendance** (backend candidate revision r19, implemented and in review, not accepted, not
+  published): read suites `bank` (accounts; a page of transactions with consistent paging; credits oldest first; one
+  transaction with its match candidates; an unknown transaction) and `attendance` (employees, projects, the sheets of
+  the current year and of January, one sheet, an unknown sheet); DEMO write suite `bank-reconcile` (the preview of an
+  allocation to a transaction that does not exist, and the refusals of an apply: the preview not holding, a stale
+  token with the fresh preview, no `Idempotency-Key`; the reversal of an unknown allocation). Nothing is written. A
+  company without the feature or with legal documents pending: SKIPPED `not-configured`; another key model: SKIPPED `missing-permission`.
+- `reports.margin-scheme` (backend revision r18, accepted for development, production verification pending, not
+  published): from r18 the margin-scheme report is readable while the `margin_scheme` feature is off; a 403
+  `feature_disabled` naming that feature now FAILS instead of being SKIPPED `not-configured`.
+- `issuing.note` (backend candidate r13): a draft's document note is stored with LF line breaks and trimmed.
 - `npm run api:test -- --connection "<name>"`: run with a connection saved in the Explorer and its remembered key
   from the OS credential store.
 - Report fields `run.tag`, `target.allowDemoWrites`, `contract.source`, `created`.
 
 ### Changed (API-DEV-M04, in review)
+
+- Explorer Overview: contract revisions of the form `YYYY-MM-DD.rN` are ordered (date, then revision number), so a
+  newer or older server is recognised instead of "Different revision".
+- The tests follow the published r19: the business mock's registry starts from it and reduces it to an older
+  revision on request; tests that needed a planned operation handle a revision without one.
+- Explorer browser test: a wider in-progress window for the Test Runner page (a macOS CI runner missed the 700 ms
+  window once).
 
 - Test Runner smoke suite: prefers issued resources for sub-resource reads, takes an `operation_id` from a list
   item's `id`, and reports a draft's documented `409 conflict` as a missing prerequisite instead of a failure.
@@ -61,6 +111,8 @@ Changes of the EasyInvoice API itself are recorded in the [API changelog](docs/a
 
 - Explorer README: the live acceptance step for a key of the other environment now states the documented
   rejection (`401 unauthorized` or `403 environment_mismatch`).
+- Docs: [asynchronous operations](docs/operations.md#webhooks-planned) and the API status page state that webhooks
+  (`operation.state_changed`) are planned and not available in any contract revision; clients poll the operation.
 
 ### Changed
 

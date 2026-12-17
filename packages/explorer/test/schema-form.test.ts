@@ -77,7 +77,7 @@ describe("classification", () => {
   it("marks only fields the contract documents as not available", () => {
     const m = classify(schemaOf("invoiceCreate"));
     const unavailable = m.properties.filter((p) => p.unavailable).map((p) => p.name).sort();
-    assert.deepEqual(unavailable, ["metadata", "note", "reference", "settle_advances"]);
+    assert.deepEqual(unavailable, ["metadata", "reference", "settle_advances"]);
     const buyer = prop(m, "buyer")?.model as FieldModel;
     assert.deepEqual(buyer.properties.filter((p) => p.unavailable).map((p) => p.name), ["email"]);
     assert.equal(unavailableNote({ type: "string", "x-status": "planned" }), "Not available in this contract revision.");

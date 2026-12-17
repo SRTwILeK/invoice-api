@@ -82,6 +82,10 @@ function smokeCase(op: OperationInfo): TestCase {
       const { identity, capabilities } = await ctx.requireReady();
       const held = identity.key.scopes;
       checkUsable(op, { scopes: held, caps: capabilities });
+      const model = identity.key.accessModel ?? capabilities.key.accessModel;
+      if (op.accessModels?.length && model !== undefined && !op.accessModels.includes(model)) {
+        throw new Skip("missing-permission", `${op.operationId} is for ${op.accessModels.join(" or ")}-model keys only; this key's access model is ${model}. A key does not need every operation; this is not a failure.`);
+      }
       const pageSizeMax = capabilities.limits.pageSizeMax;
 
       const pathParams: Record<string, string> = {};

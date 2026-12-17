@@ -1,13 +1,12 @@
 # EasyInvoice API Test Runner
 
 > **Status: implemented** (API-DEV-M04, in review). Read-only suites: connection, authentication, capabilities,
-> environment isolation, endpoint smoke tests, contract validation. **Business workflow suites** (the acceptance
+> environment isolation, endpoint smoke tests, informational reports, contract validation. **Business workflow suites** (the acceptance
 > suite for the document workflows: contacts, items, drafts, issuing, idempotency, external references, payments, storno, credit
-> and debit notes, advances and their settlement, fiscalization and eRačun simulation, operations, permissions,
-> write isolation): implemented, **DEMO only, opt-in**. They need a contract that implements the document
-> operations: today that is an unpublished candidate (`--candidate-spec`; the suites follow the backend's latest
-> candidate revision, see [Contract revisions](#contract-revisions)); the published contract does not include them
-> yet, and a test run passing against a candidate does not make that contract accepted or released.
+> and debit notes, advances and their settlement, margin-scheme documents, fiscalization and eRačun simulation, operations, retry and send
+> of fiscalization and eRačun, permissions, write isolation): implemented, **DEMO only, opt-in**. They run against the published contract
+> (revision 2026-12-17.r19, see [Contract revisions](#contract-revisions)); a later candidate revision can be loaded
+> with `--candidate-spec`, and a run passing against a candidate does not make that contract accepted or released.
 
 Automated tests of an EasyInvoice API server, for integrators and for the API's own acceptance and regression
 testing: read-only by default; the business workflow suites write to DEMO only, never by default and never to
@@ -36,7 +35,7 @@ npm run api:test -- --base-url https://… --suite connection
 npm run api:test -- --base-url https://… --suite authentication
 npm run api:test -- --base-url https://… --suite smoke,contract --report reports/demo.json
 npm run api:test -- --base-url https://… --suite all
-npm run api:test -- --connection "My DEMO" --suite business --allow-demo-writes --candidate-spec <file> --report reports/m04.json
+npm run api:test -- --connection "My DEMO" --suite business --allow-demo-writes --report reports/m04.json
 ```
 
 | Option | Meaning |
@@ -85,7 +84,10 @@ Run order is fixed (shared prerequisites first, contract validation last). `--li
 | `authentication` | the configured key is accepted; a missing key, an invalid key and a key of the other environment are rejected | 3 negative (DEMO only), `/me` reused |
 | `capabilities` | scopes agree between `/me` and `/capabilities`; access model; environment (no DEMO block on PROD); availability and runtime blockers; rate-limit metadata; how the contract's operations stand for this key | none (reuses) |
 | `environment` | key prefix (local); every request of the run addressed `/api/v1/{env}/` (local); the other environment's path is refused by the Core before sending (local); a key of the other environment is rejected (remote, reused from `authentication`); business-data isolation (always **SKIPPED**: not verifiable with one connection) | 0–1 |
-| `smoke` | every implemented `GET` operation of the selected specification (except `/me`, `/capabilities`): HTTP 200 matching its response schema | one per usable operation |
+| `smoke` | every implemented `GET` operation of the selected specification (except `/me`, `/capabilities`): HTTP 200 matching its response schema. An operation for other access models than the key's (the reports: company-model keys only) is SKIPPED | one per usable operation |
+| `reports` | where the contract has them (r14 and later): the sales report (default and over all years), the VAT report (a month, the default = the previous month, a quarter; two periods and more than 366 days refused with 400 `validation_failed`) and the receivables at a date; where the contract has it (r15 and later), the margin-scheme report of the previous month. Checks the shared envelope (`informational: true`, a `notice`, decimals as strings, `truncated`) and the period, not the company's figures. Company-model keys only (another key: SKIPPED); a company without the margin scheme: that test SKIPPED `not-configured` | up to 9, of the `reports` rate class |
+| `bank` | where the contract has them (r19 and later; company-model keys, `bank.transactions.read`): the accounts of the imported statements; a page of transactions with consistent paging (`page`, `limit`, `total`, `has_more`); credits only, oldest first; one transaction with its outgoing-invoice match candidates; an unknown transaction (404). A DEMO ledger is usually empty (statements are imported in the web application only): the single-transaction read is then SKIPPED | up to 5 |
+| `attendance` | where the contract has them (r19 and later; company-model keys, `attendance.read`): employees; projects; the saved sheets of the current year (no year given) and of January; one sheet with its days; an unknown sheet (404). Without saved sheets the single-sheet read is SKIPPED | up to 6 |
 | `master-data` … `write-isolation` | the business workflow suites: see [Business workflow suites](#business-workflow-suites). DEMO only, `--allow-demo-writes`, never in `all` | writes on DEMO |
 | `contract` | every response of the run: documented status, success schemas, required fields, error envelopes, content type, `X-Request-Id`; every request against its request schema | none (reuses); alone: `/me`, `/capabilities`, one error sample |
 
@@ -157,21 +159,24 @@ path) is accepted as well.
 
 ## Business workflow suites
 
-Eleven suites that create, issue, pay, correct, reverse and settle documents on **DEMO** and check the business rules of
+Fourteen suites that create, issue, pay, correct, reverse and settle documents on **DEMO** and check the business rules of
 each answer, not only its status and schema. Select them with `--suite business` (or single suites) and confirm
 with `--allow-demo-writes`; in the Explorer, *Business* and the DEMO write opt-in checkbox.
 
 | Suite | What it checks |
 | --- | --- |
 | `master-data` | a business and a private contact and an item are created; a repeated external reference returns the same contact (200); by-reference and by-SKU lookups; a contact update; a duplicate SKU is refused |
-| `issuing` | a draft is created, validated and replaced with `If-Match` (totals recomputed, new version); a stale version is refused (409 `version_conflict`); a draft has no PDF (409); the draft is issued (number, operation, `simulated: true`); a second issue is refused; create-and-issue in one request; the issued document with its operation; PDF (`%PDF-`) and UBL (Invoice root with the number; skipped where no UBL applies); a draft is deleted and gone |
+| `issuing` | a draft is created, validated and replaced with `If-Match` (totals recomputed, new version); a stale version is refused (409 `version_conflict`); a draft has no PDF (409); the draft is issued (number, operation, `simulated: true`); a second issue is refused; create-and-issue in one request; the issued document with its operation; PDF (`%PDF-`) and UBL (Invoice root with the number; skipped where no UBL applies); where the contract returns `Invoice.note` (r13 and later), a draft's note is stored with LF line breaks and trimmed; where the contract has `GET /invoices/{id}/margin-scheme` (r15 and later), an ordinary invoice's record says `applies: false` and nothing else; a draft is deleted and gone |
 | `idempotency` | a missing required `Idempotency-Key` is refused; the same key and body return the stored reply (same document and number, `Idempotent-Replayed: true`); the same key with another body is refused (409 `idempotency_conflict`); an optional key on a draft create replays too |
 | `external-refs` | by-reference lookup with the operation (the recovery path after a lost reply); repeating create-and-issue with the same reference returns the document without a new number (200); different content under that reference is refused; a reference is claimed for an existing document; a deleted draft's reference stays reserved (409 `external_ref_exists`) |
 | `payments` | a partial and a full payment with the rollup after each; a payment repeated by its external reference (200, same payment); the payment list; correction (delete, record again); a payment on a draft is refused |
 | `reversals` | storno (type 384, gross negated; a second is refused; listed as related); full credit note with settlement (381, `settled: true`; a second is refused; its CN payment row cannot be deleted, 422 `system_payment`); partial credit note (draft, issue, apply-credit → parent partly paid); a credit above the remainder is refused (409 `over_credit`); a debit note drafted and issued (383). Where the contract has `paid_status: reversed`: a stornoed original and its storno are `reversed` (outstanding 0.00) and a credit note's rollup is `credit`; against a contract without that value these two tests are SKIPPED `not-available` |
 | `advances` | an advance invoice (kind `advance`, 386; its lines carry a KPD code) is issued and paid in full; a final invoice draft with `settle_advances[]` (the default amount: as much as the advance and the final allow); its settlement plan (`planned`, `room` = gross − settled); the advance candidates of a final draft; plan, change and remove a settlement; more than the advance holds is refused (409 `advance_exhausted`); issuing the final issues the settlement storno (381, gross = −settled) first, lists it in `settlement_stornos[]`, marks the settlement `settled` (room null) and pays the final by the settled amount; create-and-issue with `settle_advances[]` in one request; a fully settled and a stornoed advance (384, `advances.reverse`) hold nothing (409 `advance_exhausted`); a debit note on an advance (422 `unsupported_kind`, `not_debitable`) and the plan of a non-final (422 `unsupported_kind`) are refused. Needs the `advances.*` scopes and `reference_data.read` (for the KPD code) |
+| `margin` | where the contract has the margin-scheme writes (r16 and later): an item with the margin treatment (`vat_default: TM`); a margin line (`vat_category: TM`) with its purchase cost (`margin_costs[]`) validated (no refusal, the `margin_scheme` check passed, the preview: sale 1000.00, cost 820.00, margin 180.00, VAT 36.00), drafted and previewed (`GET /invoices/{id}/margin-scheme`: the cost row, `preview`, `issue_check` without refusals, `would_issue` null); a draft without a cost (`preview.problem` `margin_cost_missing`, and its issue refused: 422 `margin_scheme_refused`); the margin invoice issued to a **foreign** business buyer, its record (the unit's root, estimated costs, one ledger row); a cost correction (`POST …/margin-scheme/costs`: `vat_delta` −8.00, costs actual), the same costs again (`changed: false`), a stale base (409 `margin_stale`) and a draft (409 `margin_not_a_unit`) refused; a domestic business margin invoice refused at issue (`margin_eracun_*`; SKIPPED where the DEMO company's FINA pipeline accepts it). From r17: a margin line from an item with a catalogue cost and no `margin_costs` gets one estimated cost row (`source: catalog`; unit cost 33.3333 × 3 = 100.00), and a named `margin_costs: []` leaves the draft without a cost. Needs `margin_scheme.write`, `.read`, `.correct` and a KPD code; a company without the margin scheme: SKIPPED `not-configured` |
 | `simulation` | `X-EasyInvoice-Simulate`: fiscalization `success` / `failure` / `timeout` / `unknown` on a consumer invoice, eRačun `accepted` / `rejected` / `timeout` on a domestic business invoice; the operation and step states; the fiscal record (confirmed, JIR `DEMO-…`, `simulated: true`) and the eRačun record; an unknown value is refused and creates nothing |
 | `operations` | `GET /operations/{id}` and the list filtered by resource; an unknown id is 404; the simulated timeouts are **polled** after `poll_after_seconds` (about 20 s on a server) until they complete; an unknown fiscal outcome ends in `external_unknown` and stays there; the attention list |
+| `recovery` | where the contract has them (r14 and later), on documents issued with a simulated outcome: a fiscalization retry of a simulated `failure` (202, a new `fiscalization.retry` operation of one step, `attempt.outcome` `attempted`, step completed) and of an `unknown` outcome; a retry whose simulated outcome fails again (`attempted`, `attempt.code` `simulated:failure`, step and operation `failed`); its replay with the same `Idempotency-Key` (the same operation, `Idempotent-Replayed`) and the same key with another simulation header (409 `idempotency_conflict`); a second retry that sends nothing (`already_confirmed`); a retry without a key (400) and where fiscalization is not required (409 `not_required`); an eRačun send once a rejected delivery exists (409 `already_submitted`) and of an accepted one (202 `already_delivered`, never 409), the retry of a simulated rejection (`eracun.retry`, attempted), one rejected again (`simulated:rejected`, failed) and of an accepted delivery (`already_delivered`); a first send is not reachable on DEMO (SKIPPED `not-verifiable`); `POST /operations/{id}/retry` without and with `step` (the original operation then shows the step completed) and of the issue step (409 `issue_not_retryable`). The retry's own `X-EasyInvoice-Simulate` chooses its outcome; Porezna and FINA are never reached. A channel the DEMO company does not require is SKIPPED `not-configured` |
+| `bank-reconcile` | where the contract has it (r19 and later; company-model keys, `bank.reconcile`): the preview of an allocation to a transaction that does not exist (200, `ok: false`, `entry_not_found`, a 64-hex token); applying it with that token (422 `reconciliation_refused` with its `details`); with another state's token (409 `conflict`, `stale`, the fresh `preview`); without an `Idempotency-Key` (400 `idempotency_key_required`); reversing an unknown allocation (404). Nothing is written: no allocation can hold. A reconciliation that succeeds needs an imported statement and is verified in the web application |
 | `permissions` | a write whose scope the key lacks is refused (403 `forbidden` naming it in `required_scopes`); an `include=` whose scope the key lacks is refused. Needs a **restricted DEMO key**: with a key holding every scope both are SKIPPED |
 | `write-isolation` | a write addressed to `/prod/` is refused by the Core before sending; a write with a key of the other environment or without a key is rejected and creates nothing (by-reference lookup: 404); every DEMO issue reply of the run says `simulated: true`; every write of the run went to `/api/v1/demo/` |
 
@@ -210,8 +215,17 @@ when the loaded contract has it, and is otherwise SKIPPED `not-available`, never
 | `2026-12-17` (r10) | the document workflows: issue, create-and-issue, storno, credit and debit notes, payments, operations, DEMO simulation | all business suites except `advances` |
 | `2026-12-17.r11` | advance invoices and their settlement (candidates, plan, issue of the final with settlement stornos); `kind: advance`, `settle_advances[]` | `advances`, `permissions` (`advances.create`) |
 | `2026-12-17.r12` | `paid_status: reversed` (a fully stornoed original and its storno); a credit note's rollup is `credit` | `reversals.storno-reversed`, `reversals.credit-note-status` |
+| `2026-12-17.r13` | the document note is stored (`Invoice.note`); the Night unit; pass-through lines (`vat_category: N`) | `issuing.note` (the unit and pass-through lines are not tested yet) |
+| `2026-12-17.r14` | retry and send of the external steps (fiscalization retry, eRačun send and retry, operation retry; `Operation.attempt`; scopes `fiscalization.retry`, `eracun.send`, `eracun.retry`); informational reports (sales, VAT, receivables; `reports.*.read`, company-model keys) | `recovery`, `reports`, `smoke` (the reports' access model) |
+| `2026-12-17.r15` | margin-scheme reads: a document's margin-scheme record and the margin-scheme report (scope `margin_scheme.read`, feature `margin_scheme`; the report for company-model keys). Writes (margin-scheme lines and costs) are not in this revision | `issuing.margin-scheme-none`, `reports.margin-scheme` |
+| `2026-12-17.r16` | margin-scheme writes: TM lines and items, `margin_costs[]`, the draft's `preview` and `issue_check`, the validate preview, the cost correction (`margin_scheme.write`, `margin_scheme.correct`), the error `margin_scheme_refused`; the record readable while the feature is off; report availability as in the web application | `margin` |
+| `2026-12-17.r17` | catalogue costs: a margin line from a catalogue-costed TM item gets an estimated cost row when the request names no `margin_costs`; named costs (a list, `[]`, `null`) always win | `margin.catalog-cost`, `margin.catalog-cost-named` (gated on the contract revision, as there is no schema change) |
+| `2026-12-17.r18` | the margin-scheme report is readable while the `margin_scheme` feature is off (no route is gated by that feature any more; new margin lines, items and documents are still refused, 403 `feature_disabled`) | `reports.margin-scheme`: from r18 a 403 `feature_disabled` naming `margin_scheme` FAILS instead of being SKIPPED `not-configured` (gated on the contract revision) |
+| `2026-12-17.r19` | the bank ledger (accounts, transactions, one transaction with match candidates), the reconciliation of bank credits with outgoing invoices (preview with a token, apply with token and `Idempotency-Key`, reverse an allocation; error `reconciliation_refused`) and the attendance reads (employees, projects, sheets); company-model keys, features `bank` and `attendance` | `bank`, `attendance`, `bank-reconcile` |
 
-All three are **candidates**, not accepted or published. Use the latest one the deployed DEMO server reports:
+Revision r19 (which includes r10 to r18) is the **published** contract in [`openapi/`](../../openapi/) since
+2026-12-17: the owner accepted it for development. Production verification is pending and nothing here says an
+operation is available in production; only a server's `GET /capabilities` shows that. Use the latest revision the deployed DEMO server reports:
 `GET /capabilities` names it in `api.contract`. Against an older server, a test of a newer revision fails or is
 SKIPPED `not-available`, depending on whether the loaded contract has the operation.
 
@@ -303,12 +317,12 @@ sends reads only (and three negative `GET /me` requests); it writes nothing.
 8. `npm run api:test -- --base-url https://… --env prod` → refused with exit 2 and nothing sent (no PROD request
    is needed for this check).
 
-**Acceptance of the document workflows (business suites, DEMO writes).** After the backend is deployed. The
-candidate file is the owner's local copy of the backend's candidate specification of the revision the server
-reports in `GET /capabilities` `api.contract` (never committed here):
+**Acceptance of the document workflows (business suites, DEMO writes).** After the backend is deployed, when the
+DEMO server's `GET /capabilities` reports `api.contract` `2026-12-17.r19` (the published contract; no candidate file
+is needed; for a later revision, add `--candidate-spec <file>` with the owner's local copy, never committed here):
 
 9. Save the DEMO connection's key in the Explorer (*Remember API key on this device*), then
-   `npm run api:test -- --connection "<name>" --suite business --allow-demo-writes --candidate-spec <candidate file> --report reports/m04-demo.json`.
+   `npm run api:test -- --connection "<name>" --suite business --allow-demo-writes --report reports/m04-demo.json`.
    The run takes one to two minutes (two simulated timeouts are polled after about 20 s). Review every FAIL (expected,
    actual, the rule) and every SKIPPED (the reason: company set-up, a scope, a channel the company does not
    require). The console and `created` list what was made on DEMO.
@@ -316,7 +330,7 @@ reports in `GET /capabilities` `api.contract` (never committed here):
 11. Permission enforcement: create a restricted DEMO key without, for example, `payments.correct` and
     `fiscalization.read` (in the web application, by the owner) and run `--suite permissions,payments`: the two
     permission tests PASS and the payment correction is SKIPPED for the missing scope.
-12. In the Explorer, start with `npm start -- --candidate-spec <candidate file>`, choose *Candidate*, **Business**, confirm
+12. In the Explorer (`npm start`), choose **Business**, confirm
     the DEMO write opt-in and run: the same results as the CLI; *Created on DEMO* lists the resources.
 
 ## Development
@@ -331,14 +345,22 @@ request rules, shared prerequisites, gates), `src/pacer.ts` (rate-limit pacing),
 `common.ts` holds the shared response judgement; `business/` the business workflow suites and their shared
 support), `src/report.ts` (results and report), `src/cli.ts`. Tests: `test/mock-api.ts` is a configurable mock API
 (documented check order, synthetic data, failure injection); `test/business-mock.ts` a stateful mock of the
-document workflows and advances (with defect switches), tested against the published preview specification with
-the document and advance operations marked available (and, for the later `reversed` status, that one enum value).
+document workflows, advances, the retry and send of the external steps and the reports (with defect switches),
+tested against the published preview specification with those operations marked available (and, for the later
+revisions, the few additions they need: the `reversed` status, the retry's simulation header and body,
+`Operation.attempt`, the report envelope, `Invoice.note`).
 
 ## Limitations
 
-- The business suites need a contract with the document operations; until one is published, a local candidate
-  file. Permission enforcement needs a restricted DEMO key. The `advances` suite needs a KPD code from the
-  catalogue (`reference_data.read`).
+- Permission enforcement needs a restricted DEMO key. The `advances` suite needs a KPD code from the
+  catalogue (`reference_data.read`). The `reports` suite needs a company-model key; it sends up to nine requests of the
+  `reports` rate class (10 per minute on the server), so running it twice within a minute can leave tests SKIPPED
+  `rate-limited`. A first eRačun send cannot be tested on DEMO: every DEMO issue on a FINA route records its
+  delivery at issue (confirmed by the API team), so `recovery.eracun-first-send` is always SKIPPED.
+- A successful bank reconciliation and its reversal cannot be tested through the API on DEMO: statements are
+  imported in the web application only, so a DEMO bank ledger is empty. `bank-reconcile` checks the preview and the
+  refusals; `bank.transaction` and `attendance.sheet` are SKIPPED without data. No load test: the Test Runner is a
+  functional suite that respects `429` and never repeats a write.
 - Proof of business-data isolation between environments needs two connections; it is reported as not verified.
 - Smoke tests read only the first page of a list, and only resources that already exist.
 - Document downloads (PDF, XML) are not part of the smoke suite; the `issuing` suite downloads the PDF and UBL of
