@@ -80,7 +80,7 @@ CLI command and every new Explorer session.
 | Manual read | allowed | allowed |
 | Manual write | allowed | allowed only after an explicit warning and confirmation, per request |
 | Automated read (Test Runner) | allowed | only with an explicit opt-in for that run |
-| Automated write (Test Runner) | allowed | **never** |
+| Automated write (Test Runner) | business workflow suites only, selected explicitly and with the DEMO write opt-in for that run | **never** |
 | Negative test suite | allowed | refused by default |
 | Automated DEMO reset | **never** (the tools have no reset function) | n/a |
 | Load testing | not part of this project | not part of this project |
@@ -166,11 +166,28 @@ An operation in the source code or in the release specification is **not** there
 
 ## Test Runner reporting
 
+Status: **implemented** (API-DEV-M04, in review); details in
+[packages/test-runner/README.md](../packages/test-runner/README.md).
+
+- One engine (`runTests`) serves the CLI and the Explorer; the Explorer's local server runs it, so the key stays on
+  the server side. Requests go through the Core's `ApiClient` in `automated` mode; the runner only adds
+  restrictions (no modifying request outside the business workflow suites on DEMO with the opt-in, no negative test
+  or write on PROD, pacing below the key's rate limit and the `document_issue` class, no retry of any request).
+- Business workflow suites (`packages/test-runner/src/suites/business/`): run-tagged synthetic data, shared
+  prerequisites created once per run, business assertions (`business-assertion` failures), the created resources
+  in the report (`created`), no reset and no clean-up. A local candidate specification can be given
+  (`--candidate-spec`; Explorer start option) and is reported as `contract.source: "candidate"`.
+- The CLI's `--connection` reads a connection saved by the Explorer through the Explorer's own session and
+  credential store (`packages/explorer/src/server/api-test.ts`, the `npm run api:test` entry); the runner package
+  itself does not depend on the Explorer.
+- Every result states its verification: `remote` (the API answered), `local` (the Core decided before sending; for
+  example the refusal of the other environment's path) or `none`.
 - Results: `PASS`, `FAIL`, `SKIPPED`. Every result carries expected vs actual, response time, request id and the
   relevant API error code.
 - An operation that is not implemented, not released, not available on the server, or not verifiable (missing
   scope, PROD restriction) is `SKIPPED` with the reason. It is **never** reported as `PASS`.
-- Machine-readable JSON export (schema versioned with the tool); JUnit XML optionally later.
+- Machine-readable JSON export (`reportSchemaVersion` 1): metadata only, never response bodies, values of existing
+  resources, keys or `Authorization` headers. JUnit XML optionally later.
 - Exit code: non-zero when any test fails; a strict mode also fails on skipped tests.
 
 ## Supported contract structure
@@ -199,7 +216,7 @@ invoice-api/
 ├── packages/
 │   ├── core/                         (M02)
 │   ├── explorer/  src/server/  src/ui/  test/   (M03)
-│   └── test-runner/                  (M04)
+│   └── test-runner/  src/suites/  test/       (M04)
 ├── examples/  curl/  php/  python/  javascript/     (M01: synthetic only)
 ├── tests/  unit/  contract/  fixtures/  suites/
 ├── scripts/                          (M01: contract export)

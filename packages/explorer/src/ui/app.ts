@@ -27,7 +27,7 @@ const VIEWS: Record<Route["view"], { title: string; icon: string; mount: Mount }
   runner: { title: "Test Runner", icon: "runner", mount: mountRunner },
 };
 
-const NAV: Array<Route["view"]> = ["overview", "explorer", "history", "docs", "settings"];
+const NAV: Array<Route["view"]> = ["overview", "explorer", "runner", "history", "docs", "settings"];
 
 const root = document.getElementById("app") as HTMLElement;
 const view = h("main", { class: "view", id: "view", tabindex: "-1" });
@@ -64,12 +64,6 @@ function shell(): void {
       navLinks.set(v, a);
       return a;
     }),
-    h("div", { class: "nav-sep" }),
-    (() => {
-      const a = h("a", { href: "#/runner", class: "nav-link soon", "data-view": "runner" }, icon("runner", 18), h("span", null, "Test Runner"), h("span", { class: "soon-badge" }, "M04"));
-      navLinks.set("runner", a);
-      return a;
-    })(),
   );
   const contract = h("div", { class: "sidebar-foot" });
   const renderFoot = () => {

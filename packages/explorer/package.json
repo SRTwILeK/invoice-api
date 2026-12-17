@@ -12,7 +12,8 @@
     "easyinvoice-explorer": "./src/server/main.ts"
   },
   "dependencies": {
-    "@easyinvoice/api-core": "0.0.0"
+    "@easyinvoice/api-core": "0.0.0",
+    "@easyinvoice/api-test-runner": "0.0.0"
   },
   "optionalDependencies": {
     "@napi-rs/keyring": "2.1.3"

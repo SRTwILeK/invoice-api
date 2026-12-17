@@ -21,6 +21,9 @@ Options:
   --data-dir <dir>  Where connection profiles are saved (default: your user settings folder)
   --no-persist      Keep connection profiles in memory only (implies --no-keychain)
   --no-keychain     Never save API keys; every key is used for the current session only
+  --candidate-spec <file>
+                    Offer a local, unpublished candidate specification (YAML or JSON) to the Test Runner
+                    (or EASYINVOICE_CANDIDATE_SPEC); it is reported as a candidate, never as the contract
   -h, --help        Show this help
 
 The Explorer listens on your computer only. An API key is kept in memory for the session, or, when you choose
@@ -44,6 +47,7 @@ try {
       "data-dir": { type: "string" },
       "no-persist": { type: "boolean", default: false },
       "no-keychain": { type: "boolean", default: false },
+      "candidate-spec": { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
     strict: true,
@@ -64,11 +68,12 @@ const dataDir = args["data-dir"] ?? process.env.EASYINVOICE_EXPLORER_DATA_DIR ??
 const host = args.ipv6 ? "::1" : "127.0.0.1";
 // Without saved profiles a saved key could never be found again, so --no-persist also turns saving keys off.
 const keychain = persist && !args["no-keychain"];
+const candidateSpec = args["candidate-spec"] ?? (process.env.EASYINVOICE_CANDIDATE_SPEC?.trim() || undefined);
 const credentials = keychain ? systemCredentialStore() : unavailableCredentialStore(persist ? "Saving keys is turned off (--no-keychain)." : "Saving keys is turned off (--no-persist).");
 
 let explorer: ExplorerServer;
 try {
-  explorer = await startExplorer({ port, host, persist, dataDir, credentials, log: (line) => process.stderr.write(`[explorer] ${line}\n`) });
+  explorer = await startExplorer({ port, host, persist, dataDir, credentials, ...(candidateSpec ? { candidateSpec } : {}), log: (line) => process.stderr.write(`[explorer] ${line}\n`) });
 } catch (e) {
   const err = e as NodeJS.ErrnoException;
   if (err.code === "EADDRINUSE") {

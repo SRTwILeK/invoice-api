@@ -398,12 +398,37 @@ export class Session {
     return { ...this.#keyStatus(id), warning };
   }
 
-  #client(id: string, spec: SpecificationType): ApiClient {
+  #client(id: string, spec: SpecificationType, override?: OperationRegistry): ApiClient {
     const p = this.#profile(id);
-    const registry = this.#specs[spec];
+    const registry = override ?? this.#specs[spec];
     if (!registry) throw new SessionError("unknown_specification", "Unknown specification.");
     const connection = createConnection({ name: p.name, baseUrl: p.baseUrl, environment: p.environment, timeoutMs: p.timeoutMs }, this.#keys.get(id));
     return new ApiClient(connection, { registry });
+  }
+
+  /**
+   * A client for an automated test run: the connection's key (loaded from the credential store when saved) and the
+   * chosen specification. The Test Runner decides the execution context; the Core's policy still decides last.
+   */
+  async automatedClient(id: string, spec: SpecificationType, registry?: OperationRegistry): Promise<{ client: ApiClient; connection: ConnectionView }> {
+    await this.#ensureKey(id);
+    return { client: this.#client(id, spec, registry), connection: this.#view(id) };
+  }
+
+  /**
+   * A saved connection by name (case-insensitive) or id, with its key loaded through the same path as the
+   * Explorer's own (the OS credential store, bound to this profile, server and environment). For the command-line
+   * Test Runner: the key stays an opaque `ApiKey` and is never returned as text.
+   */
+  async savedConnection(nameOrId: string): Promise<{ profile: StoredProfile; apiKey: ApiKey | undefined }> {
+    const wanted = nameOrId.trim().toLowerCase();
+    const p = this.#profiles.find((x) => x.id === nameOrId || x.name.toLowerCase() === wanted);
+    if (!p) {
+      const names = this.#profiles.map((x) => `"${x.name}"`).join(", ");
+      throw new SessionError("unknown_connection", `No saved Explorer connection named "${nameOrId}"${names ? ` (saved: ${names})` : " (none is saved)"}.`, 404);
+    }
+    await this.#ensureKey(p.id);
+    return { profile: p, apiKey: this.#keys.get(p.id) };
   }
 
   #forgetPrepared(connectionId: string): void {

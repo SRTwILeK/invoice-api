@@ -1,6 +1,7 @@
 # EasyInvoice API Explorer
 
-Status: **implemented (API-DEV-M03, accepted)**. Version `0.1.0-dev`, not released.
+Status: **implemented (API-DEV-M03, accepted)**; the Test Runner page is **implemented (API-DEV-M04, in review)**.
+Version `0.1.0-dev`, not released.
 
 A local graphical tool for exploring and manually testing the EasyInvoice public REST API. It runs on your own
 computer and opens in your own browser; it is not a hosted service and sends nothing anywhere except to the
@@ -27,6 +28,7 @@ Ctrl+C.
 | `--data-dir <dir>` | `EASYINVOICE_EXPLORER_DATA_DIR` | Where connection profiles are saved |
 | `--no-persist` |  | Keep connection profiles in memory only (implies `--no-keychain`) |
 | `--no-keychain` |  | Never save API keys; every key is used for the current session only |
+| `--candidate-spec <file>` | `EASYINVOICE_CANDIDATE_SPEC` | Offer a local, unpublished candidate specification to the Test Runner (*Candidate* in its contract list). Only its revision reaches the page; runs against it are reported as a candidate |
 
 Options go after `--`: `npm start -- --port 0 --no-open`. When the port is taken, the Explorer says so and suggests
 another one; it does not pick a different port silently.
@@ -39,8 +41,8 @@ another one; it does not pick a different port silently.
 | **Explorer** | Endpoint navigation, Request Builder and Response Inspector in three resizable panels |
 | **History** | The requests of this session, in memory: inspect, load into the Request Builder (without sending), clear |
 | **Documentation** | The developer documentation of this repository, rendered locally, with the contract revision |
+| **Test Runner** | Automated test suites against the active connection (read-only by default; business workflows write to DEMO only, with an opt-in), with live progress, results by suite and a JSON report ([below](#test-runner)) |
 | **Settings** | Connections (several; rename, delete, switch), API keys, theme |
-| **Test Runner** | Placeholder; the Test Runner arrives with API-DEV-M04 |
 
 ### Explorer
 
@@ -132,6 +134,38 @@ another one; it does not pick a different port silently.
 - Binary responses (for example a PDF) are never shown inline or put into reports; they can be downloaded
   explicitly.
 
+### Test Runner
+
+The graphical front of the [API Test Runner](../test-runner/README.md): the same engine, suites, rules and report
+as `npm run api:test`.
+
+- **Configuration** (left): the active connection, its server, environment and key status (hint only), the
+  specification (release, preview, or the candidate file given at start) and its contract revision; the suites with
+  descriptions and test counts, individually selectable, *Read-only* (the default selection) / *Business* / *None*;
+  for a PROD connection, the explicit opt-in to automated reads. The **business workflow** suites (marked *writes,
+  DEMO only*) are disabled on a PROD connection; selecting one shows what they create and requires the **DEMO write
+  opt-in** checkbox for that run. Nothing runs until **Run selected tests** is pressed. Switching connection in the
+  header switches the target.
+- **Execution**: running test (*n of m*), the current suite and test, a progress bar, elapsed time, live
+  PASS/FAIL/SKIPPED counts, the pacing wait when the rate limit is near, and **Cancel** (aborts the active request,
+  skips the rest; the run is marked cancelled and incomplete). One run at a time. A business run shows its data tag
+  and, when it ends, **Created on DEMO**: every resource it created (type, id, number, status, reference).
+- **Results**: grouped by suite, failures first in each suite, filter *All / Failed / Passed / Skipped* with counts.
+  A row shows status, title and, for FAIL and SKIPPED, the category and reason; expanding it shows expected and
+  actual behaviour, verification (by the API, locally, or not verified), the sanitized request, status, content
+  type, size, duration, request id, API error code and message, schema result and issues, and what was checked.
+  **Open in Request Builder** loads that request (with its real path values, and the body and headers of a write)
+  for manual investigation; it is never sent until you press Send (not offered for a candidate run: the Request
+  Builder works with the published specifications). **Export JSON report** downloads the run's report (no credentials, no response
+  bodies). The last five runs of the session can be reopened and cleared; nothing is saved to disk.
+
+The server runs the tests (the browser only starts, polls and cancels them), so the API key never reaches the
+page. On PROD only known, implemented reads are sent and only with the opt-in; negative tests and business
+workflows never run there (the local server refuses them before the engine, the engine and the Core again).
+
+From the command line, `npm run api:test -- --connection "<name>"` uses a connection saved here, with the key you
+chose to remember on this device (the OS credential store, the same binding to profile, server and environment).
+
 ## Live DEMO acceptance checklist
 
 For the owner, with a real DEMO key; automated tests use only the local mock server.
@@ -144,7 +178,8 @@ For the owner, with a real DEMO key; automated tests use only the local mock ser
    unavailable capabilities with reasons, rate limits and the time of the check are shown.
 4. **Explorer → GET /me → Send**: 200, a request id, contract validation "valid". Repeat for `GET /capabilities`.
 5. Negative tests on DEMO: "Missing API key" and "Invalid API key" give 401 `unauthorized`; "Key of the other
-   environment" gives 401 `environment_mismatch`.
+   environment" (a synthetic placeholder, not a valid key) is rejected as the contract documents: 401
+   `unauthorized`, or 403 `environment_mismatch`.
 6. **Generate code** for `GET /me`; run the cURL or another sample with `EASYINVOICE_API_KEY` set in your shell.
 7. **History**: the requests are listed with status and request id; load one into the builder (nothing is sent);
    clear the history.
@@ -157,14 +192,15 @@ For the owner, with a real DEMO key; automated tests use only the local mock ser
    key on this device" was checked in step 2); **Test connection** works without entering the key again. Then
    **Remove saved key**, restart, and confirm that the key is gone. (A key entered with the box unchecked is gone
    after a restart.)
-11. Optional, only with a PROD key and without a write: add a PROD connection, check the red banner, and test the
+11. **Test Runner**: see the [Test Runner acceptance steps](../test-runner/README.md#live-demo-acceptance).
+12. Optional, only with a PROD key and without a write: add a PROD connection, check the red banner, and test the
     connection (reads only). Do not confirm a PROD write unless it is intended.
 
 ## Development
 
 ```bash
-npm run test:explorer   # server, session, saved keys (mock credential store), code generation, documentation, UI logic, theme
-npm run test:e2e        # real-browser smoke test (headless Chrome, Chromium or Edge)
+npm run test:explorer   # server, session, saved keys (mock credential store), code generation, documentation, test runs, UI logic, theme
+npm run test:e2e        # real-browser tests: Explorer smoke test and Test Runner page (headless Chrome, Chromium or Edge)
 ```
 
 The end-to-end test looks for an installed Chrome, Chromium or Edge; set `EXPLORER_E2E_BROWSER` to the browser's
@@ -179,12 +215,12 @@ or CI and removes every entry it creates.
 and synthetic keys, for trying the Explorer without a real server.
 
 Layout: `src/server` (loopback HTTP server, session, profiles, specification views, documentation renderer, code
-generation), `src/ui` (HTML, CSS and TypeScript modules without a framework; the server strips the type annotations
+generation, test runs), `src/ui` (HTML, CSS and TypeScript modules without a framework; the server strips the type annotations
 when it serves them), `test`.
 
 ## Limitations
 
-- History lasts for one run of the Explorer and is not saved (by design); so do session-only keys.
+- History and test results last for one run of the Explorer and are not saved (by design); so do session-only keys.
 - A saved key whose connection was removed while the credential store was unavailable may stay in the store; the
   Explorer never uses it again, and it can be deleted there (`EasyInvoice API Explorer`).
 - XML and PDF responses can be downloaded but not previewed.

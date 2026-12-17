@@ -10,6 +10,7 @@
   },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning packages/explorer/src/server/main.ts",
+    "api:test": "node --disable-warning=ExperimentalWarning packages/explorer/src/server/api-test.ts",
     "export:contract": "node scripts/contract/export.ts",
     "verify:contract": "node scripts/contract/verify.ts",
     "check:content": "node scripts/check-content.ts",
@@ -19,6 +20,7 @@
     "test": "node --test \"tests/**/*.test.ts\" \"packages/*/test/**/*.test.ts\"",
     "test:core": "node --test \"packages/core/test/**/*.test.ts\"",
     "test:explorer": "node --test \"packages/explorer/test/**/*.test.ts\"",
+    "test:runner": "node --test \"packages/test-runner/test/**/*.test.ts\"",
     "test:e2e": "node --test \"packages/explorer/test/e2e/*.e2e.ts\"",
     "check": "npm run typecheck && npm test && npm run verify:contract && npm run check:content && npm run check:links && npm run docs:reference -- --check"
   },

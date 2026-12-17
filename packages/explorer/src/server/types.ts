@@ -1,6 +1,7 @@
 // The JSON interface between the Explorer UI and its local server. Type-only: shared by both sides, nothing here
 // runs in the browser.
 
+import type { Counts, CreatedResource, RunOutcome, SuiteId, TestCaseResult } from "@easyinvoice/api-test-runner";
 import type {
   CapabilitiesSummary,
   ContractInfo,
@@ -68,6 +69,8 @@ export interface AppState {
   readonly persistence: { readonly enabled: boolean; readonly location: string | undefined };
   readonly credentialStorage: CredentialStorageView;
   readonly contracts: Readonly<Record<SpecificationType, ContractInfo>>;
+  /** A local candidate specification for the Test Runner (its revision only, never its path), if one was given. */
+  readonly candidate: ContractInfo | undefined;
   readonly historySize: number;
 }
 
@@ -247,4 +250,59 @@ export interface DocPage extends DocEntry {
 export interface DocsCatalog {
   readonly contractRevision: string | undefined;
   readonly groups: ReadonlyArray<{ readonly name: string; readonly entries: readonly DocEntry[] }>;
+}
+
+// --- Test Runner -----------------------------------------------------------------------------------------------
+
+export type { Counts, ResultCategory, RunOutcome, SuiteId, SuiteInfo, TestCaseResult, TestReport } from "@easyinvoice/api-test-runner";
+
+/** A test result as the Explorer shows it: the report's result plus the request to reopen (memory only). */
+export interface TestRunResult extends TestCaseResult {
+  /** The request behind the result, for "Open in Request Builder" (never sent automatically, never exported). */
+  readonly builder: BuilderInput | undefined;
+}
+
+/** The Test Runner's specification: a published one, or the local candidate file the Explorer was started with. */
+export type TestRunSpec = SpecificationType | "candidate";
+
+export interface TestRunStart {
+  readonly connectionId: string;
+  readonly spec: TestRunSpec;
+  readonly suites: readonly SuiteId[];
+  readonly allowProdReads: boolean;
+  /** Required for the business suites (DEMO writes); refused on PROD. */
+  readonly allowDemoWrites?: boolean;
+}
+
+export interface TestRunSummary {
+  readonly id: string;
+  readonly status: "running" | "finished" | "cancelled" | "error";
+  readonly startedAt: string;
+  readonly connectionName: string;
+  readonly environment: Environment;
+  readonly counts: Counts;
+  readonly outcome: RunOutcome | undefined;
+}
+
+export interface TestRunView extends TestRunSummary {
+  readonly connectionId: string;
+  readonly baseUrl: string;
+  readonly spec: TestRunSpec;
+  readonly contractRevision: string | undefined;
+  readonly suites: ReadonlyArray<{ readonly id: SuiteId; readonly title: string; readonly total: number }>;
+  readonly allowProdReads: boolean;
+  readonly allowDemoWrites: boolean;
+  /** The run's test-data tag (business suites only). */
+  readonly tag: string | undefined;
+  /** What the business suites created on DEMO (filled when the run ends). */
+  readonly created: readonly CreatedResource[];
+  readonly keyHint: string | undefined;
+  readonly finishedAt: string | undefined;
+  readonly elapsedMs: number;
+  readonly total: number;
+  readonly current: { readonly suite: SuiteId; readonly suiteTitle: string; readonly testId: string; readonly title: string; readonly index: number } | undefined;
+  /** Set while the runner waits for the rate limit. */
+  readonly waiting: string | undefined;
+  readonly error: string | undefined;
+  readonly results: readonly TestRunResult[];
 }

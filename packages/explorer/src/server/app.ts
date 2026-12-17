@@ -16,12 +16,13 @@ import { stripTypeScriptTypes } from "node:module";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { redactText } from "@easyinvoice/api-core";
+import { loadSpecification, redactText } from "@easyinvoice/api-core";
 import type { CredentialStore } from "./credentials.ts";
 import { Docs } from "./docs.ts";
 import { fileStore, memoryStore, type ProfileStore } from "./profiles.ts";
 import { Session, SessionError } from "./session.ts";
 import { loadPublishedSpecs, specView } from "./specs.ts";
+import { TestRuns } from "./test-runs.ts";
 import type { AppState, SpecView } from "./types.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -45,6 +46,11 @@ export interface ExplorerOptions {
    * (the command-line start passes the operating system's credential store unless `--no-keychain` is given).
    */
   readonly credentials?: CredentialStore;
+  /**
+   * A local, unpublished candidate specification (YAML or JSON) offered to the Test Runner only, for testing a
+   * server ahead of the published contract. Its path never reaches the browser or a report.
+   */
+  readonly candidateSpec?: string;
   /** Repository root holding `openapi/`, `docs/` and `examples/`. */
   readonly repositoryRoot?: string;
   /** Logger for server-side errors (already redacted). */
@@ -56,6 +62,7 @@ export interface ExplorerServer {
   readonly url: string;
   readonly port: number;
   readonly session: Session;
+  readonly testRuns: TestRuns;
   /** The per-start session token (embedded in the served page; tests use it directly). */
   readonly token: string;
   close(): Promise<void>;
@@ -112,6 +119,8 @@ export async function startExplorer(options: ExplorerOptions = {}): Promise<Expl
   const credentialStatus = await session.initCredentials();
   if (options.credentials && !credentialStatus.available) log(`saved keys unavailable: ${credentialStatus.reason ?? "unknown reason"}`);
   const repositoryUrl = typeof specs.manifest.documentationBaseUrl === "string" ? specs.manifest.documentationBaseUrl : "https://github.com/SRTwILeK/invoice-api";
+  const candidate = options.candidateSpec ? loadSpecification(readFileSync(options.candidateSpec, "utf8"), { type: "preview" }) : undefined;
+  const testRuns = new TestRuns(session, { release: specs.release, preview: specs.preview }, candidate);
   const docs = new Docs(root, repositoryUrl, specs.release.contract.revision);
   const specViews: Record<string, SpecView> = { release: specView("release", specs.release), preview: specView("preview", specs.preview) };
   const token = randomBytes(32).toString("base64url");
@@ -214,6 +223,7 @@ export async function startExplorer(options: ExplorerOptions = {}): Promise<Expl
       persistence: { enabled: session.persistenceLocation !== undefined, location: session.persistenceLocation },
       credentialStorage: session.credentialStatus,
       contracts: { release: specs.release.contract, preview: specs.preview.contract },
+      candidate: candidate?.contract,
       historySize: session.historySize,
     };
   }
@@ -295,6 +305,31 @@ export async function startExplorer(options: ExplorerOptions = {}): Promise<Expl
         }
         case "GET /docs":
           return sendJson(res, 200, docs.catalog());
+        // --- Test Runner: the shared engine, started only by an explicit request of the UI.
+        case "GET /test-suites/:id":
+          return sendJson(res, 200, { suites: testRuns.suites(id, url.searchParams.get("environment") ?? "demo") });
+        case "GET /test-runs":
+          return sendJson(res, 200, { runs: testRuns.list() });
+        case "POST /test-runs":
+          return sendJson(res, 201, await testRuns.start((await readJson(req)) as never));
+        case "DELETE /test-runs":
+          testRuns.clear();
+          return sendJson(res, 200, { runs: testRuns.list() });
+        case "GET /test-runs/:id":
+          return sendJson(res, 200, testRuns.get(id));
+        case "POST /test-runs/:id/cancel":
+          return sendJson(res, 200, testRuns.cancel(id));
+        case "GET /test-runs/:id/report": {
+          const text = testRuns.report(id);
+          res.writeHead(200, {
+            ...BASE_HEADERS,
+            "Content-Type": "application/json; charset=utf-8",
+            "Content-Disposition": `attachment; filename="easyinvoice-test-report-${id.slice(0, 8)}.json"`,
+            "Cache-Control": "no-store",
+          });
+          res.end(text);
+          return;
+        }
         default:
           if (method === "GET" && parts[0] === "docs" && parts.length === 2) {
             const page = docs.page(id);
@@ -328,6 +363,7 @@ export async function startExplorer(options: ExplorerOptions = {}): Promise<Expl
     url: `${origin}/`,
     port,
     session,
+    testRuns,
     token,
     close: () =>
       new Promise<void>((resolve) => {

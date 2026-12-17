@@ -1,0 +1,21 @@
+{
+  "name": "@easyinvoice/api-test-runner",
+  "version": "0.0.0",
+  "private": true,
+  "description": "EasyInvoice API Test Runner: automated read-only suites (connection, authentication, capabilities, environment, smoke, contract) and DEMO-only business workflow suites for the EasyInvoice public REST API, shared by the CLI and the API Explorer.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./cli": "./src/cli.ts"
+  },
+  "bin": {
+    "easyinvoice-api-test": "./src/cli.ts"
+  },
+  "dependencies": {
+    "@easyinvoice/api-core": "0.0.0"
+  }
+}

@@ -12,7 +12,7 @@ the next one does not start automatically.
 | API-DEV-M01 | Public documentation and contract | **DONE** (accepted 2026-12-16) | [M01](../tasks/API-DEV-M01-documentation-and-contract.md) |
 | API-DEV-M02 | Shared API Core | **DONE** (accepted 2026-12-16) | [M02](../tasks/API-DEV-M02-api-core.md) |
 | API-DEV-M03 | API Explorer V1 | **DONE / ACCEPTED** (2026-12-16; with contextual help, Overview dashboard, persistent API key storage (D13), schema-driven request body form, content scan of tooling, contract r8 synced and released) | [M03](../tasks/API-DEV-M03-explorer.md) |
-| API-DEV-M04 | Test Runner V1 | not started | [M04](../tasks/API-DEV-M04-test-runner.md) |
+| API-DEV-M04 | Test Runner V1 | **REVIEW** (2026-12-16; engine, CLI `npm run api:test`, six read-only suites, JSON report, Explorer Test Runner page. 2026-12-17, owner instruction: the acceptance suite for the backend's document workflows, ten business workflow suites, DEMO only and opt-in, against the unpublished candidate r10 (not accepted); kept in step with the backend's candidate revisions: r11 (advances and settlement) and r12 (`paid_status: reversed`), also not accepted. Awaiting the owner's inspection of the graphical Test Runner and the live DEMO run after the backend deployment) | [M04](../tasks/API-DEV-M04-test-runner.md) |
 | API-DEV-M05 | Public v0.1.0 release | not started | [M05](../tasks/API-DEV-M05-release-0.1.0.md) |
 | API-DEV-M06 | Business test suites | not started (incremental, follows API-01) | [M06](../tasks/API-DEV-M06-business-test-suites.md) |
 | API-DEV-M07 | Automated contract synchronization | not started | [M07](../tasks/API-DEV-M07-contract-sync.md) |
@@ -27,7 +27,9 @@ M01 ─────────────────────────�
 ```
 
 M03 and M04 both build on M02 and can proceed in parallel. M04's Explorer integration needs M03's UI. M06 advances
-with the backend: a business suite is written when its operations are implemented in the contract. M07 can start
+with the backend: a business suite is written when its operations are implemented in the contract. The suites for
+the backend's document workflow operations (issuing, reversals, payments, operations) were written within M04 on the owner's instruction (2026-12-17); M06 continues
+with later backend milestones (for example advances and settlement). M07 can start
 any time after M01.
 
 ## Milestones in brief
@@ -49,7 +51,8 @@ request history, example code (cURL, PHP, Python, JavaScript). Added during revi
 documentation from the specification, and a redesigned Overview dashboard.
 
 **M04: Test Runner V1.** CLI, shared execution engine, connection / authentication / capabilities / environment
-isolation / contract validation suites, PASS/FAIL/SKIPPED reports, JSON export, Explorer integration.
+isolation / endpoint smoke / contract validation suites (read-only), PASS/FAIL/SKIPPED reports, JSON export,
+Explorer integration; extended with the acceptance suite for the document workflows (business workflows on DEMO only, opt-in).
 
 **M05: Public v0.1.0.** Documentation website, interactive API reference, installation instructions,
 cross-platform start, release packaging, public release.

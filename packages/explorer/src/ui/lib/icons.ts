@@ -45,6 +45,8 @@ const PATHS: Record<string, string[]> = {
   gauge: ["M12 14l4-4", "M3.3 19a10 10 0 1 1 17.4 0z"],
   logout: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "M16 17l5-5-5-5", "M21 12H9"],
   filter: ["M3 5h18l-7 8v6l-4 2v-8z"],
+  play: ["M7 4l13 8-13 8z"],
+  skip: ["M5 5l9 7-9 7z", "M18 5v14"],
   power: ["M18.4 6.6a9 9 0 1 1-12.8 0", "M12 2v10"],
 };
 

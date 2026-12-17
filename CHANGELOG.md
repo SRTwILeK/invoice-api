@@ -7,6 +7,61 @@ Changes of the EasyInvoice API itself are recorded in the [API changelog](docs/a
 
 ## [Unreleased]
 
+### Added (API-DEV-M04, in review)
+
+- **API Test Runner** (`packages/test-runner`): one engine for the CLI and the Explorer, built on the Shared API
+  Core. Six read-only suites: connection and identity, authentication (valid, missing, invalid, other-environment
+  key; DEMO only), capabilities and permissions, environment isolation (local and remote checks marked), endpoint
+  smoke tests (documented `GET` operations of the published contract, scope- and capability-aware, existing data
+  only, no document downloads), contract validation. PASS/FAIL/SKIPPED with category, reason, expected and actual,
+  request id and validation findings; a run without any PASS is *not verified*. Sequential execution, shared
+  prerequisites (each request sent once per run), pacing below the key's rate limit, no retry, cancellation.
+- CLI `npm run api:test` (`--help`, `--list-suites`, `--suite`, `--env`, `--allow-prod-reads`, `--report`,
+  `--strict`): key from `EASYINVOICE_API_KEY` or a hidden prompt, a key-shaped argument refused; exit codes 0, 1,
+  2, 130 (cancelled, partial report written).
+- JSON report `easyinvoice-api-test-report` (schema version 1): metadata only, no keys, `Authorization` headers,
+  response bodies or values of existing resources. CLI and Explorer produce the same report.
+- Explorer **Test Runner** page (replaces the placeholder): suite selection, PROD read opt-in, live progress and
+  counts, Cancel, results by suite with failures first, filters, details, open a request in the Request Builder
+  without sending it, JSON export, recent runs of the session.
+
+- **Acceptance suite for the document workflows** (owner instruction 2026-12-17): ten business workflow suites (eleven with `advances`, below) in the Test Runner
+  (`master-data`, `issuing`, `idempotency`, `external-refs`, `payments`, `reversals`, `simulation`, `operations`,
+  `permissions`, `write-isolation`; 80 tests) covering contacts and items, drafts and issuing, create-and-issue,
+  PDF and UBL downloads, idempotent replay, external references, partial and full payments and their correction,
+  storno, full and partial credit notes, debit notes, fiscalization and eRačun simulation, operation status and
+  polling, permission enforcement and environment isolation. **DEMO only**: never in the default selection; needs
+  `--suite business` (or single suites) and `--allow-demo-writes` (Explorer: the DEMO write opt-in); refused on
+  PROD by the CLI, the Explorer, the engine, the run context and the Core. No DEMO reset, no clean-up, no
+  automatic repeat of a write. Run-tagged synthetic data for repeated runs; business assertions with expected and
+  actual (`business-assertion`); created resources in the report (`created`) and the Explorer.
+- `--candidate-spec <file>` (CLI and Explorer start option): test against a local, unpublished candidate
+  specification, reported as `contract.source: "candidate"`. The backend's candidates (r10, r11, r12) are used this way
+  and are **not** committed, published or marked accepted.
+- **Advances and settlement** (`advances` suite, 17 tests; backend candidate r11): an advance invoice (386) and
+  its payment; a final invoice with `settle_advances[]`; the advance candidates; plan, change and remove a
+  settlement; issuing the final (settlement storno 381 in `settlement_stornos[]`, the settlement `settled`, the
+  final paid by the settled amount); create-and-issue with settlement; exhausted and stornoed advances refused
+  (409 `advance_exhausted`); a debit note on an advance (422 `unsupported_kind`, `not_debitable`) and the plan of a
+  non-final refused. `permissions` also checks `advances.create`.
+- `reversals` (backend candidate r12): a fully stornoed original and its storno are `reversed` with nothing
+  outstanding, and a credit note's rollup is `credit`. Checked only where the loaded contract has
+  `paid_status: reversed`; otherwise SKIPPED `not-available`.
+- `npm run api:test -- --connection "<name>"`: run with a connection saved in the Explorer and its remembered key
+  from the OS credential store.
+- Report fields `run.tag`, `target.allowDemoWrites`, `contract.source`, `created`.
+
+### Changed (API-DEV-M04, in review)
+
+- Test Runner smoke suite: prefers issued resources for sub-resource reads, takes an `operation_id` from a list
+  item's `id`, and reports a draft's documented `409 conflict` as a missing prerequisite instead of a failure.
+- Explorer Test Runner: suite groups (*Read-only* is the default selection, *Business*), the DEMO write opt-in,
+  business suites disabled on PROD connections, *Created on DEMO* with the run tag; a write reopens in the Request
+  Builder with its body and headers.
+
+- Explorer README: the live acceptance step for a key of the other environment now states the documented
+  rejection (`401 unauthorized` or `403 environment_mismatch`).
+
 ### Changed
 
 - Contract export updated to the current backend source (still revision `2026-12-16`; new source checksum): the
