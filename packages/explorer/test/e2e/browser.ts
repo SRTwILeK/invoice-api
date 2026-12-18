@@ -56,7 +56,17 @@ export class Browser {
     });
   }
 
-  static async launch(executable: string): Promise<Browser> {
+  /** Starts the browser. A start that fails (a busy CI runner) is tried once more; no process is left behind. */
+  static async launch(executable: string, startTimeoutMs = 30_000): Promise<Browser> {
+    try {
+      return await Browser.#start(executable, startTimeoutMs);
+    } catch (e) {
+      console.error(`Starting the browser again: ${(e as Error).message}`);
+      return Browser.#start(executable, startTimeoutMs);
+    }
+  }
+
+  static async #start(executable: string, startTimeoutMs: number): Promise<Browser> {
     const profile = mkdtempSync(path.join(os.tmpdir(), "explorer-e2e-"));
     const proc = spawn(executable, [
       "--headless=new",
@@ -73,28 +83,44 @@ export class Browser {
       "--window-size=1440,900",
       "about:blank",
     ], { stdio: ["ignore", "ignore", "pipe"] });
-    const wsUrl = await new Promise<string>((resolve, reject) => {
-      let buf = "";
-      const timer = setTimeout(() => reject(new Error(`The browser did not start: ${buf.slice(-400)}`)), 30_000);
-      proc.stderr?.on("data", (d: Buffer) => {
-        buf += d.toString();
-        const m = /DevTools listening on (ws:\/\/\S+)/.exec(buf);
-        if (m?.[1]) {
+    try {
+      const wsUrl = await new Promise<string>((resolve, reject) => {
+        let buf = "";
+        const timer = setTimeout(() => reject(new Error(`The browser did not start: ${buf.slice(-400)}`)), startTimeoutMs);
+        proc.stderr?.on("data", (d: Buffer) => {
+          buf += d.toString();
+          const m = /DevTools listening on (ws:\/\/\S+)/.exec(buf);
+          if (m?.[1]) {
+            clearTimeout(timer);
+            resolve(m[1]);
+          }
+        });
+        proc.on("error", (e) => {
           clearTimeout(timer);
-          resolve(m[1]);
-        }
+          reject(new Error(`The browser did not start: ${e.message}`));
+        });
+        proc.on("exit", (code) => {
+          clearTimeout(timer);
+          reject(new Error(`The browser exited (${code}): ${buf.slice(-400)}`));
+        });
       });
-      proc.on("exit", (code) => {
-        clearTimeout(timer);
-        reject(new Error(`The browser exited (${code}): ${buf.slice(-400)}`));
+      const ws = new WebSocket(wsUrl);
+      await new Promise<void>((resolve, reject) => {
+        ws.addEventListener("open", () => resolve(), { once: true });
+        ws.addEventListener("error", () => reject(new Error("Cannot connect to the browser.")), { once: true });
       });
-    });
-    const ws = new WebSocket(wsUrl);
-    await new Promise<void>((resolve, reject) => {
-      ws.addEventListener("open", () => resolve(), { once: true });
-      ws.addEventListener("error", () => reject(new Error("Cannot connect to the browser.")), { once: true });
-    });
-    return new Browser(proc, ws, profile);
+      return new Browser(proc, ws, profile);
+    } catch (e) {
+      // A browser left running would keep the test process alive through its stderr pipe.
+      proc.kill("SIGKILL");
+      proc.stderr?.destroy();
+      try {
+        rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      } catch {
+        // the folder is in the temp directory
+      }
+      throw e;
+    }
   }
 
   send<T = Record<string, unknown>>(method: string, params: Record<string, unknown> = {}, sessionId?: string): Promise<T> {

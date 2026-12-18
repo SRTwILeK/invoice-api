@@ -100,6 +100,8 @@ Changes of the EasyInvoice API itself are recorded in the [API changelog](docs/a
   newer or older server is recognised instead of "Different revision".
 - The tests follow the published r19: the business mock's registry starts from it and reduces it to an older
   revision on request; tests that needed a planned operation handle a revision without one.
+- Browser test harness: a browser that does not start is stopped and started once more; before, it stayed running
+  and kept a CI job alive for hours. CI jobs now have a time limit of 15 minutes.
 - Explorer browser test: a wider in-progress window for the Test Runner page (a macOS CI runner missed the 700 ms
   window once).
 
