@@ -3,6 +3,17 @@
 Changes of the EasyInvoice public API contract, newest first. Changes of the developer tools in this repository are
 in [CHANGELOG.md](../CHANGELOG.md). How versions work: [API versioning](versioning.md).
 
+## Contract revision 2026-12-18.r21
+
+Accepted by the owner on 2026-12-19; the release specification is **released**. It has the same 67 operations as r20,
+unchanged: an integration has nothing to adapt. Production verification is pending, and the public API is not commercially
+activated for any company yet.
+
+- **Planned: webhooks.** The preview specification has a `webhooks` section with nine business events and `webhook.test`,
+  all `x-status: planned`: signed requests, and a required acknowledgement with the agreed codes. No server sends them
+  yet, and they stay switched off until they are activated. Prepare a receiver with the [guide](webhooks.md), the
+  [event list](webhook-events.md) and the [examples](../examples/webhooks/README.md).
+
 ## Contract revision 2026-12-18.r20 (released 2026-12-19)
 
 The owner accepted this revision on 2026-12-18; the release specification is **released**. It adds fields and one

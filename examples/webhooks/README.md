@@ -1,6 +1,6 @@
 # Webhook receiver examples
 
-> **Status: planned.** EasyInvoice does not send webhooks yet. These examples follow the accepted webhook format
+> **Status: planned.** EasyInvoice does not send webhooks yet. These examples follow the planned webhook format
 > (contract revision 2026-12-18.r21) and are tested with this repository's [webhook tester](../../packages/test-runner/README.md#webhook-tester).
 > Guide: [Webhooks](../../docs/webhooks.md).
 

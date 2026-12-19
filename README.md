@@ -30,12 +30,12 @@ Official, free and open-source developer resources for the **EasyInvoice public 
 | File | Contents |
 | --- | --- |
 | [openapi/openapi.yaml](openapi/openapi.yaml) · [.json](openapi/openapi.json) | **release**: the implemented operations only |
-| [openapi/openapi-preview.yaml](openapi/openapi-preview.yaml) · [.json](openapi/openapi-preview.json) | **preview**: implemented and planned operations, marked by `x-status` |
+| [openapi/openapi-preview.yaml](openapi/openapi-preview.yaml) · [.json](openapi/openapi-preview.json) | **preview**: implemented and planned operations and the planned webhooks, marked by `x-status` |
 | [openapi/manifest.json](openapi/manifest.json) | contract revision, release status, operation lists, checksums |
 
 The files are generated from the authoritative API contract by one export run and are never edited by hand
-([publication rules](docs/publication.md)). Current release status: **released** (contract revision 2026-12-18.r20, 67 operations, accepted by the owner on
-2026-12-18). Released means published as the public contract, not deployed or enabled on a server:
+([publication rules](docs/publication.md)). Current release status: **released** (contract revision 2026-12-18.r21, 67 operations, accepted by the owner on
+2026-12-19). Released means published as the public contract, not deployed or enabled on a server:
 production verification is pending, a production server may lack the newest operations, and
 the API is not commercially activated for any company yet. See
 [versioning](docs/versioning.md#planned-implemented-released-available).

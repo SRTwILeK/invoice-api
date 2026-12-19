@@ -1,7 +1,7 @@
 // The signed delivery format of EasyInvoice webhooks, and synthetic sample events.
 //
-// PLANNED: the format is accepted (contract revision 2026-12-18.r21), but the published contract has no webhooks and no
-// server sends them yet. Nothing here calls an EasyInvoice server.
+// PLANNED: no server sends webhooks yet. The format is in the preview specification (contract revision 2026-12-18.r21).
+// Nothing here calls an EasyInvoice server.
 
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { AckCodes, VerifyInput, VerifyResult, VerifyStep, WebhookEventType, WebhookSample } from "./types.ts";

@@ -1,7 +1,8 @@
 # Webhooks
 
-> **Status: planned, not available on any server yet.** The format described here is accepted (contract revision
-> 2026-12-18.r21), so you can build and test a receiver now. The published contract is 2026-12-18.r20, without webhooks.
+> **Status: planned, not available on any server yet.** The format is part of contract revision 2026-12-18.r21, so you
+> can build and test a receiver now. The [preview specification](../openapi/openapi-preview.yaml) describes it in its
+> `webhooks` section, marked planned; the release specification has no webhooks.
 > After the server release, webhooks stay switched off until they are activated. Until then, follow an operation by
 > [polling it](operations.md#following-an-operation).
 

@@ -5,7 +5,7 @@
 > suite for the document workflows: contacts, items, drafts, issuing, idempotency, external references, payments, storno, credit
 > and debit notes, advances and their settlement, margin-scheme documents, fiscalization and eRačun simulation, operations, retry and send
 > of fiscalization and eRačun, permissions, write isolation): implemented, **DEMO only, opt-in**. They run against the published contract
-> (revision 2026-12-18.r20, see [Contract revisions](#contract-revisions)); a later candidate revision can be loaded
+> (revision 2026-12-18.r21, see [Contract revisions](#contract-revisions)); a later candidate revision can be loaded
 > with `--candidate-spec`, and a run passing against a candidate does not make that contract accepted or released.
 
 Automated tests of an EasyInvoice API server, for integrators and for the API's own acceptance and regression
@@ -223,9 +223,9 @@ when the loaded contract has it, and is otherwise SKIPPED `not-available`, never
 | `2026-12-17.r18` | the margin-scheme report is readable while the `margin_scheme` feature is off (no route is gated by that feature any more; new margin lines, items and documents are still refused, 403 `feature_disabled`) | `reports.margin-scheme`: from r18 a 403 `feature_disabled` naming `margin_scheme` FAILS instead of being SKIPPED `not-configured` (gated on the contract revision) |
 | `2026-12-17.r19` | the bank ledger (accounts, transactions, one transaction with match candidates), the reconciliation of bank credits with outgoing invoices (preview with a token, apply with token and `Idempotency-Key`, reverse an allocation; error `reconciliation_refused`) and the attendance reads (employees, projects, sheets); company-model keys, features `bank` and `attendance` | `bank`, `attendance`, `bank-reconcile` |
 | `2026-12-18.r20` | the price basis of a document (`Invoice.price_basis`, `InvoiceLine.unit_price_gross`) and the error `price_basis_unsupported` | `issuing.price-basis` (an API draft is `net`). The refusals are not tested: only the web application makes a `gross` document |
+| `2026-12-18.r21` | planned webhooks, in the preview specification only; no operation changed | no server test: no server sends webhooks yet. The [webhook tester](#webhook-tester) checks your receiver |
 
-Revision r20 (which includes r10 to r19) is the **published** contract in [`openapi/`](../../openapi/) since
-2026-12-19: the owner accepted it on 2026-12-18. Production verification is pending and nothing here says an
+Revision r21 (which includes r10 to r20) is the **published** contract in [`openapi/`](../../openapi/): the owner accepted it on 2026-12-19. Production verification is pending and nothing here says an
 operation is available in production; only a server's `GET /capabilities` shows that. Use the latest revision the deployed DEMO server reports:
 `GET /capabilities` names it in `api.contract`. Against an older server, a test of a newer revision fails or is
 SKIPPED `not-available`, depending on whether the loaded contract has the operation.
@@ -319,7 +319,7 @@ sends reads only (and three negative `GET /me` requests); it writes nothing.
    is needed for this check).
 
 **Acceptance of the document workflows (business suites, DEMO writes).** After the backend is deployed, when the
-DEMO server's `GET /capabilities` reports `api.contract` `2026-12-18.r20` (the published contract; no candidate file
+DEMO server's `GET /capabilities` reports `api.contract` `2026-12-18.r21` (the published contract; no candidate file
 is needed; for a later revision, add `--candidate-spec <file>` with the owner's local copy, never committed here):
 
 9. Save the DEMO connection's key in the Explorer (*Remember API key on this device*), then
@@ -336,8 +336,8 @@ is needed; for a later revision, add `--candidate-spec <file>` with the owner's 
 
 ## Webhook tester
 
-> **Status: planned feature.** No server sends webhooks yet, and the published contract does not contain them. The
-> tester follows the accepted format (contract revision 2026-12-18.r21). Guide: [Webhooks](../../docs/webhooks.md);
+> **Status: planned feature.** No server sends webhooks yet; only the preview specification describes them. The
+> tester follows that format (contract revision 2026-12-18.r21). Guide: [Webhooks](../../docs/webhooks.md);
 > ready receivers: [PHP and Node.js](../../examples/webhooks/README.md).
 
 Tests **your receiver**, without an EasyInvoice server: it sends signed sample events and judges the replies. In the

@@ -1,7 +1,7 @@
 # Webhook events
 
-> **Status: planned, not available on any server yet.** The events of the accepted contract revision 2026-12-18.r21.
-> How to receive them: [Webhooks](webhooks.md).
+> **Status: planned, not available on any server yet.** The events of contract revision 2026-12-18.r21; their
+> schemas are in the `webhooks` section of the [preview specification](../openapi/openapi-preview.yaml). How to receive them: [Webhooks](webhooks.md).
 
 ## Overview
 

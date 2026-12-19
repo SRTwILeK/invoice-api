@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: EasyInvoice public REST API
-  version: 2026-12-18.r20
+  version: 2026-12-18.r21
   summary: "Preview specification: implemented and planned operations; planned operations are not usable yet and may change."
   description: |-
     The EasyInvoice public REST API.
@@ -69,6 +69,8 @@ tags:
     description: the bank ledger imported in the web application and its reconciliation with outgoing invoices; x-feature bank
   - name: attendance
     description: attendance records (read only); x-feature attendance
+  - name: webhooks
+    description: "outbound webhooks: the events EasyInvoice sends to a receiver the company configured (top-level `webhooks`); x-feature outbound_webhooks"
 paths:
   /me:
     get:
@@ -3123,6 +3125,275 @@ paths:
                 $ref: "#/components/schemas/Invoice"
         default:
           $ref: "#/components/responses/Error"
+webhooks:
+  operation.state_changed:
+    post:
+      operationId: webhookOperationStateChanged
+      tags:
+        - webhooks
+      summary: An operation of the receiving integration changed its state
+      description: Sent when the computed state of an operation (GET /operations/{operation_id}) differs from the state last sent for it. Only to the integration that owns the operation. Changes inside a state (another attempt, a new next_attempt_at) send nothing. The operation snapshot is a convenience; GET /operations/{operation_id} stays the authority.
+      x-status: planned
+      x-environments:
+        - demo
+        - prod
+      x-scopes: []
+      x-feature: outbound_webhooks
+      parameters:
+        - $ref: "#/components/parameters/webhookEventId"
+        - $ref: "#/components/parameters/webhookTimestamp"
+        - $ref: "#/components/parameters/webhookSignature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookOperationStateChanged"
+      responses:
+        "200":
+          $ref: "#/components/responses/WebhookAcknowledged"
+  invoice.issued:
+    post:
+      operationId: webhookInvoiceIssued
+      tags:
+        - webhooks
+      summary: A document was issued
+      description: "Sent once when a draft becomes an issued document (invoice, advance, credit note, debit note, storno; quotes and proformas too), from every channel: the web application, this API, a recurring run. Documents imported from another system send nothing. Read the document with GET /invoices/{invoice_id}."
+      x-status: planned
+      x-environments:
+        - demo
+        - prod
+      x-scopes:
+        - invoices.read
+      x-feature: outbound_webhooks
+      parameters:
+        - $ref: "#/components/parameters/webhookEventId"
+        - $ref: "#/components/parameters/webhookTimestamp"
+        - $ref: "#/components/parameters/webhookSignature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookInvoiceIssued"
+      responses:
+        "200":
+          $ref: "#/components/responses/WebhookAcknowledged"
+  invoice.revised:
+    post:
+      operationId: webhookInvoiceRevised
+      tags:
+        - webhooks
+      summary: An issued document was revised
+      description: Sent when an issued document is revised in the web application (a new revision number). The API has no revise operation. Read the document with GET /invoices/{invoice_id}.
+      x-status: planned
+      x-environments:
+        - demo
+        - prod
+      x-scopes:
+        - invoices.read
+      x-feature: outbound_webhooks
+      parameters:
+        - $ref: "#/components/parameters/webhookEventId"
+        - $ref: "#/components/parameters/webhookTimestamp"
+        - $ref: "#/components/parameters/webhookSignature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookInvoiceRevised"
+      responses:
+        "200":
+          $ref: "#/components/responses/WebhookAcknowledged"
+  payment.recorded:
+    post:
+      operationId: webhookPaymentRecorded
+      tags:
+        - webhooks
+      summary: A payment was recorded on a document
+      description: Sent for every new payment row of an issued document, from every channel (web, this API, the bank reconciliation, a credit note applied, an advance settled on a final invoice, marking documents paid in bulk). Payments that come with an imported document send nothing. Read the payments with GET /invoices/{invoice_id}/payments.
+      x-status: planned
+      x-environments:
+        - demo
+        - prod
+      x-scopes:
+        - payments.read
+      x-feature: outbound_webhooks
+      parameters:
+        - $ref: "#/components/parameters/webhookEventId"
+        - $ref: "#/components/parameters/webhookTimestamp"
+        - $ref: "#/components/parameters/webhookSignature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookPaymentRecorded"
+      responses:
+        "200":
+          $ref: "#/components/responses/WebhookAcknowledged"
+  payment.updated:
+    post:
+      operationId: webhookPaymentUpdated
+      tags:
+        - webhooks
+      summary: A recorded payment was changed
+      description: Sent when a payment row is edited in the web application (the API has no payment update). The data carries the payment's values after the change. Read the payments with GET /invoices/{invoice_id}/payments.
+      x-status: planned
+      x-environments:
+        - demo
+        - prod
+      x-scopes:
+        - payments.read
+      x-feature: outbound_webhooks
+      parameters:
+        - $ref: "#/components/parameters/webhookEventId"
+        - $ref: "#/components/parameters/webhookTimestamp"
+        - $ref: "#/components/parameters/webhookSignature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookPaymentUpdated"
+      responses:
+        "200":
+          $ref: "#/components/responses/WebhookAcknowledged"
+  payment.deleted:
+    post:
+      operationId: webhookPaymentDeleted
+      tags:
+        - webhooks
+      summary: A recorded payment was deleted
+      description: Sent when a payment row is deleted (web application or DELETE /invoices/{id}/payments/{payment_id}). The payment no longer exists; the data names it and its document.
+      x-status: planned
+      x-environments:
+        - demo
+        - prod
+      x-scopes:
+        - payments.read
+      x-feature: outbound_webhooks
+      parameters:
+        - $ref: "#/components/parameters/webhookEventId"
+        - $ref: "#/components/parameters/webhookTimestamp"
+        - $ref: "#/components/parameters/webhookSignature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookPaymentDeleted"
+      responses:
+        "200":
+          $ref: "#/components/responses/WebhookAcknowledged"
+  invoice.payment_status_changed:
+    post:
+      operationId: webhookInvoicePaymentStatusChanged
+      tags:
+        - webhooks
+      summary: The paid status of a document changed
+      description: "Sent when a payment write, a revision or a storno / credit / debit note moves the document's paid status (the same value as the document's paid_status in this API). `overdue` and `unpaid` count as the same status here: a due date passing sends nothing. Read the document with GET /invoices/{invoice_id}."
+      x-status: planned
+      x-environments:
+        - demo
+        - prod
+      x-scopes:
+        - payments.read
+      x-feature: outbound_webhooks
+      parameters:
+        - $ref: "#/components/parameters/webhookEventId"
+        - $ref: "#/components/parameters/webhookTimestamp"
+        - $ref: "#/components/parameters/webhookSignature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookInvoicePaymentStatusChanged"
+      responses:
+        "200":
+          $ref: "#/components/responses/WebhookAcknowledged"
+  fiscalization.status_changed:
+    post:
+      operationId: webhookFiscalizationStatusChanged
+      tags:
+        - webhooks
+      summary: The consumer fiscalization status of a document changed
+      description: Sent when the status GET /invoices/{invoice_id}/fiscalization reports differs from the status last sent for the document (previous_status null for the first one). Observed when an attempt or an external record is written and by a periodic check, so it can arrive some minutes after the change. A document without fiscalization sends nothing.
+      x-status: planned
+      x-environments:
+        - demo
+        - prod
+      x-scopes:
+        - fiscalization.read
+      x-feature: outbound_webhooks
+      parameters:
+        - $ref: "#/components/parameters/webhookEventId"
+        - $ref: "#/components/parameters/webhookTimestamp"
+        - $ref: "#/components/parameters/webhookSignature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookFiscalizationStatusChanged"
+      responses:
+        "200":
+          $ref: "#/components/responses/WebhookAcknowledged"
+  eracun.status_changed:
+    post:
+      operationId: webhookEracunStatusChanged
+      tags:
+        - webhooks
+      summary: The eRačun delivery state of a document changed
+      description: Sent when the eRačun step state of a document (the eracun step of operations, the same values) differs from the state last sent for it (previous_status null for the first one). Observed when the delivery queue writes and by a periodic check. Also needs the company's eRačun feature to be on. A document with no eRačun route sends nothing. Read the details with GET /invoices/{invoice_id}/eracun.
+      x-status: planned
+      x-environments:
+        - demo
+        - prod
+      x-scopes:
+        - eracun.read
+      x-feature: outbound_webhooks
+      parameters:
+        - $ref: "#/components/parameters/webhookEventId"
+        - $ref: "#/components/parameters/webhookTimestamp"
+        - $ref: "#/components/parameters/webhookSignature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookEracunStatusChanged"
+      responses:
+        "200":
+          $ref: "#/components/responses/WebhookAcknowledged"
+  webhook.test:
+    post:
+      operationId: webhookTest
+      tags:
+        - webhooks
+      summary: A synthetic test event (endpoint verification)
+      description: Sent when the company's administrator verifies an endpoint or sends a test event. It carries no business data, is never subscribed to, goes only to the one endpoint and is never retried automatically. A valid acknowledgement of it verifies the endpoint.
+      x-status: planned
+      x-environments:
+        - demo
+        - prod
+      x-scopes: []
+      x-feature: outbound_webhooks
+      parameters:
+        - $ref: "#/components/parameters/webhookEventId"
+        - $ref: "#/components/parameters/webhookTimestamp"
+        - $ref: "#/components/parameters/webhookSignature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookTest"
+      responses:
+        "200":
+          $ref: "#/components/responses/WebhookAcknowledged"
 components:
   securitySchemes:
     bearerKey:
@@ -3183,7 +3454,36 @@ components:
       description: "DEMO only (see the environments guide, simulated external services). `fiscalization=success|failure|timeout|unknown`, `eracun=accepted|rejected|timeout`, comma separated, each channel at most once; defaults success / accepted. A simulated step exists only where the document's own business records require the channel (the fiscal policy said REQUIRED; the delivery route is FINA_EINVOICE / FINA_EIZVJESTAVANJE). `timeout` resolves to confirmed / accepted on the first read at least 20 s later; `unknown` stays external_unknown, and `failure` / `rejected` failed, until a manual retry: on a retry or send the header chooses THAT attempt's outcome (default success / accepted). An unknown value is 400 validation_failed; any value on /prod/ is 400 simulation_not_allowed. Part of the idempotency fingerprint."
       schema:
         type: string
+    webhookEventId:
+      name: X-EasyInvoice-Event-Id
+      in: header
+      required: true
+      description: "webhooks: the event's id, the same as the body's `id`; stable across every attempt and every redelivery"
+      schema:
+        $ref: "#/components/schemas/WebhookEventId"
+    webhookTimestamp:
+      name: X-EasyInvoice-Timestamp
+      in: header
+      required: true
+      description: "webhooks: Unix time in seconds (decimal digits) of THIS attempt; new on every attempt and part of the signed input"
+      schema:
+        type: string
+        pattern: ^[0-9]{1,12}$
+    webhookSignature:
+      name: X-EasyInvoice-Signature
+      in: header
+      required: true
+      description: "webhooks: `v1=<hex>`, or two values separated by `, ` during a signing-secret rotation (the current secret first, then the previous one). <hex> = lower-case hexadecimal HMAC-SHA256 with the signing secret (its full text, `whsec_…`, as UTF-8 bytes) as the key, over the bytes of `<event id>.<timestamp>.<raw request body>`. Verify against the raw body exactly as received, never a re-encoded JSON; accept the request when any one value matches."
+      schema:
+        type: string
+        pattern: ^v1=[0-9a-f]{64}(, v1=[0-9a-f]{64})*$
   responses:
+    WebhookAcknowledged:
+      description: "webhooks: the receiver's acknowledgement. Any 2xx status with this JSON body (at most 4096 bytes) marks the delivery as delivered. A 2xx without it (an empty 204, a plain 200, other JSON) is a protocol failure that suspends the endpoint, as is a redirect or a 4xx other than 408 / 429; 408, 429, 5xx, a network error and a timeout are retried."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/WebhookAcknowledgement"
     Error:
       description: "Error: the JSON error envelope with a stable `code` (see the error handling documentation)"
       headers:
@@ -6739,6 +7039,412 @@ components:
           $ref: "#/components/schemas/Timestamp"
         updated_at:
           $ref: "#/components/schemas/Timestamp"
+    WebhookEventId:
+      type: string
+      pattern: ^evt_[0-9A-HJKMNP-TV-Z]{26}$
+      description: "`evt_` and 26 Crockford base32 characters; unique per event; the receiver's deduplication key"
+    WebhookCode:
+      type: string
+      minLength: 8
+      maxLength: 128
+      pattern: ^[\x21-\x7E]([\x20-\x7E]*[\x21-\x7E])?$
+      description: "a SEND or RECV code: 8–128 printable ASCII characters (space allowed inside, not at either end); configured by the company's administrator; compared exactly, never trimmed. The field name is ack_hash but the value is a plain configured string, not a hash"
+    WebhookEnvelope:
+      type: object
+      description: "The stored business event as recorded once, when the change was committed (the same bytes for every endpoint and every attempt). The request body a receiver gets is this object with `ack_hash` added as its FIRST member (WebhookRequest). Unknown members must be ignored: later revisions may add some."
+      required:
+        - id
+        - type
+        - created_at
+        - contract
+        - environment
+        - integration_id
+        - data
+      properties:
+        id:
+          $ref: "#/components/schemas/WebhookEventId"
+        type:
+          type: string
+          enum:
+            - operation.state_changed
+            - invoice.issued
+            - invoice.revised
+            - payment.recorded
+            - payment.updated
+            - payment.deleted
+            - invoice.payment_status_changed
+            - fiscalization.status_changed
+            - eracun.status_changed
+            - webhook.test
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        contract:
+          type: string
+          description: the API contract revision of the server when the event was recorded (the schemas of that revision apply)
+        environment:
+          type: string
+          enum:
+            - demo
+            - prod
+          description: the environment of the data; a DEMO event goes only to DEMO endpoints, a PROD event only to PROD endpoints
+        integration_id:
+          type:
+            - integer
+            - "null"
+          description: "the integration the event belongs to: the owner of the operation (operation.state_changed) or of the endpoint (webhook.test); null for the company-wide business events"
+        data:
+          type: object
+    WebhookRequest:
+      description: "The transmitted request body: the stored event (WebhookEnvelope) with `ack_hash` = the endpoint's SEND code as its first member. The signature covers exactly these bytes."
+      allOf:
+        - $ref: "#/components/schemas/WebhookEnvelope"
+        - type: object
+          required:
+            - ack_hash
+          properties:
+            ack_hash:
+              $ref: "#/components/schemas/WebhookCode"
+    WebhookAcknowledgement:
+      type: object
+      description: "What the receiver answers (HTTP 2xx, Content-Type application/json, at most 4096 bytes). Other members are ignored. The same answer for a repeated event (the same id): deduplicate the processing, never the acknowledgement."
+      required:
+        - acknowledged
+        - event_id
+        - ack_hash
+      properties:
+        acknowledged:
+          type: boolean
+          enum:
+            - true
+          description: the JSON boolean true (not the string "true", not 1)
+        event_id:
+          $ref: "#/components/schemas/WebhookEventId"
+        ack_hash:
+          $ref: "#/components/schemas/WebhookCode"
+    WebhookPaidStatus:
+      type: string
+      enum:
+        - unpaid
+        - overdue
+        - partial
+        - paid
+        - credit
+        - reversed
+      description: the document's paid_status as this API reports it
+    WebhookFiscalizationStatus:
+      type: string
+      enum:
+        - prepared
+        - pending
+        - confirmed
+        - action_required
+        - technically_expired
+        - not_required
+        - review
+        - not_configured
+        - external_unverified
+        - external_recorded
+      description: Fiscalization.status
+    WebhookOperationStateChanged:
+      allOf:
+        - $ref: "#/components/schemas/WebhookRequest"
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - operation.state_changed
+            integration_id:
+              type: integer
+            data:
+              type: object
+              required:
+                - operation_id
+                - previous_state
+                - state
+                - operation
+              properties:
+                operation_id:
+                  type: string
+                  pattern: ^op_[0-9A-Za-z]{10,32}$
+                previous_state:
+                  anyOf:
+                    - $ref: "#/components/schemas/OperationState"
+                    - type: "null"
+                  description: the state last sent for this operation; null in its first event
+                state:
+                  $ref: "#/components/schemas/OperationState"
+                operation:
+                  anyOf:
+                    - $ref: "#/components/schemas/Operation"
+                    - type: "null"
+                  description: the Operation as GET /operations/{operation_id} returned it when the change was seen; null only when it would make the event larger than 64 KiB
+    WebhookInvoiceIssued:
+      allOf:
+        - $ref: "#/components/schemas/WebhookRequest"
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - invoice.issued
+            integration_id:
+              type: "null"
+            data:
+              type: object
+              required:
+                - invoice_id
+                - kind
+                - type_code
+                - number
+                - date_issued
+                - issued_at
+                - currency
+                - parent_id
+              properties:
+                invoice_id:
+                  type: integer
+                kind:
+                  $ref: "#/components/schemas/DocumentKind"
+                type_code:
+                  $ref: "#/components/schemas/DocumentTypeCode"
+                number:
+                  type: string
+                  description: the document number as issued
+                date_issued:
+                  type:
+                    - string
+                    - "null"
+                  format: date
+                issued_at:
+                  type:
+                    - string
+                    - "null"
+                  format: date-time
+                currency:
+                  type: string
+                  pattern: ^[A-Z]{3}$
+                  description: the document's currency (not always EUR)
+                parent_id:
+                  type:
+                    - integer
+                    - "null"
+                  description: the document a storno, credit note or debit note refers to; null otherwise
+    WebhookInvoiceRevised:
+      allOf:
+        - $ref: "#/components/schemas/WebhookRequest"
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - invoice.revised
+            integration_id:
+              type: "null"
+            data:
+              type: object
+              required:
+                - invoice_id
+                - revision
+                - revised_at
+              properties:
+                invoice_id:
+                  type: integer
+                revision:
+                  type: integer
+                  description: the document's revision number after the change
+                revised_at:
+                  type:
+                    - string
+                    - "null"
+                  format: date-time
+    WebhookPaymentData:
+      type: object
+      required:
+        - invoice_id
+        - payment_id
+        - amount
+        - currency
+        - paid_on
+        - method
+        - system_kind
+      properties:
+        invoice_id:
+          type: integer
+        payment_id:
+          type: integer
+        amount:
+          $ref: "#/components/schemas/Decimal"
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          description: the payment's currency (the document's when the payment has none of its own)
+        paid_on:
+          type:
+            - string
+            - "null"
+          format: date
+        method:
+          $ref: "#/components/schemas/PaymentRowMethod"
+        system_kind:
+          type:
+            - string
+            - "null"
+          enum:
+            - CN
+            - ADV
+            - PRE
+            - null
+          description: "Payment.system_kind: CN a credit note's settlement, ADV an advance settled on a final invoice, PRE an advance received without an advance invoice; null for an ordinary payment"
+    WebhookPaymentRecorded:
+      allOf:
+        - $ref: "#/components/schemas/WebhookRequest"
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - payment.recorded
+            integration_id:
+              type: "null"
+            data:
+              $ref: "#/components/schemas/WebhookPaymentData"
+    WebhookPaymentUpdated:
+      allOf:
+        - $ref: "#/components/schemas/WebhookRequest"
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - payment.updated
+            integration_id:
+              type: "null"
+            data:
+              $ref: "#/components/schemas/WebhookPaymentData"
+    WebhookPaymentDeleted:
+      allOf:
+        - $ref: "#/components/schemas/WebhookRequest"
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - payment.deleted
+            integration_id:
+              type: "null"
+            data:
+              type: object
+              required:
+                - invoice_id
+                - payment_id
+              properties:
+                invoice_id:
+                  type: integer
+                payment_id:
+                  type: integer
+    WebhookInvoicePaymentStatusChanged:
+      allOf:
+        - $ref: "#/components/schemas/WebhookRequest"
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - invoice.payment_status_changed
+            integration_id:
+              type: "null"
+            data:
+              type: object
+              required:
+                - invoice_id
+                - previous_status
+                - status
+              properties:
+                invoice_id:
+                  type: integer
+                previous_status:
+                  $ref: "#/components/schemas/WebhookPaidStatus"
+                status:
+                  $ref: "#/components/schemas/WebhookPaidStatus"
+    WebhookFiscalizationStatusChanged:
+      allOf:
+        - $ref: "#/components/schemas/WebhookRequest"
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - fiscalization.status_changed
+            integration_id:
+              type: "null"
+            data:
+              type: object
+              required:
+                - invoice_id
+                - previous_status
+                - status
+              properties:
+                invoice_id:
+                  type: integer
+                previous_status:
+                  anyOf:
+                    - $ref: "#/components/schemas/WebhookFiscalizationStatus"
+                    - type: "null"
+                status:
+                  $ref: "#/components/schemas/WebhookFiscalizationStatus"
+    WebhookEracunStatusChanged:
+      allOf:
+        - $ref: "#/components/schemas/WebhookRequest"
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - eracun.status_changed
+            integration_id:
+              type: "null"
+            data:
+              type: object
+              required:
+                - invoice_id
+                - previous_status
+                - status
+              properties:
+                invoice_id:
+                  type: integer
+                previous_status:
+                  anyOf:
+                    - $ref: "#/components/schemas/OperationStepState"
+                    - type: "null"
+                status:
+                  $ref: "#/components/schemas/OperationStepState"
+    WebhookTest:
+      allOf:
+        - $ref: "#/components/schemas/WebhookRequest"
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - webhook.test
+            integration_id:
+              type: integer
+            data:
+              type: object
+              required:
+                - endpoint_id
+                - test
+                - note
+              properties:
+                endpoint_id:
+                  type: integer
+                test:
+                  type: boolean
+                  enum:
+                    - true
+                note:
+                  type: string
 externalDocs:
   description: EasyInvoice API developer documentation (CC BY 4.0)
   url: https://github.com/SRTwILeK/invoice-api

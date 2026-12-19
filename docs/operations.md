@@ -1,6 +1,6 @@
 # Asynchronous operations
 
-> **Status: implemented** in the current contract revision (2026-12-18.r20, released), except webhooks, which are
+> **Status: implemented** in the current contract revision (2026-12-18.r21, released), except webhooks, which are
 > planned (see the end of this page).
 
 Issuing an invoice is local and immediate: the number is claimed and the document becomes final. What follows may
@@ -78,7 +78,7 @@ complete.
 
 ## Webhooks (planned)
 
-> **Status: planned, not available.** The published contract has no webhooks. Follow an operation by polling
+> **Status: planned, not available.** No server sends webhooks yet. Follow an operation by polling
 > `GET /operations/{operation_id}` as described above.
 
 A later release is planned to notify your integration when one of its operations changes state, with the event

@@ -335,9 +335,9 @@ revision.
 - **Webhook guide and receivers (2026-12-19, owner instruction).** `docs/webhooks.md`, `docs/webhook-events.md` and
   `examples/webhooks/` (PHP and Node.js, minimal and production), all marked planned. `tests/examples/webhooks.test.ts`
   runs every receiver against the webhook tester and checks the guide's signature example. External references are
-  never in an event. `openapi/` stays at r20; a trial export of r21 changes only the version in the release
-  specification and adds the planned webhooks to the preview. Remaining for the publication: the server release, the
-  owner's instruction, the r21 export with the current-revision mentions, and a live delivery.
+  never in an event. The r21 export changes only the version in the release specification
+  and adds the planned webhooks to the preview. It is prepared as a separate commit on the local branch `webhooks-r21`;
+  `main` stays at r20 until the server release and the owner's instruction to publish. Open: a live delivery.
 - **r19 accepted and published (2026-12-17).** API-01 reported the owner's acceptance of r19 (the backend's API
   milestones technically complete); the owner instructed the publication here. The export reviewed 23 items: 17
   changed texts got new public rewrites, 6 texts naming a backend sub-project got rewrites (the scan now catches a

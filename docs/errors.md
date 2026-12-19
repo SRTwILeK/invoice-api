@@ -1,7 +1,7 @@
 # Error handling
 
 > **Status:** the error envelope, `X-Request-Id`, the authentication, environment, switch, rate limit and routing
-> errors, and the codes of every operation of the current contract revision (2026-12-18.r20, released) are
+> errors, and the codes of every operation of the current contract revision (2026-12-18.r21, released) are
 > **implemented**.
 
 ## The error envelope

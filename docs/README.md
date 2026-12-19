@@ -2,7 +2,7 @@
 
 Documentation for developers and AI agents who integrate with the **EasyInvoice public REST API**.
 
-> **What the contract covers.** The API contract (revision 2026-12-18.r20, released) implements 67 operations:
+> **What the contract covers.** The API contract (revision 2026-12-18.r21, released) implements 67 operations:
 > identity and capabilities, company and reference data, contacts and items, drafts, issuing, reversals, payments,
 > advances, fiscalization and eRačun steps, asynchronous operations, informational reports, margin-scheme documents,
 > the bank ledger and its reconciliation with outgoing invoices, and attendance records (see
@@ -46,7 +46,7 @@ Documentation for developers and AI agents who integrate with the **EasyInvoice 
 
 - [Endpoint reference](reference.md): every operation of the contract with its status and scopes
 - OpenAPI specifications: [release](../openapi/openapi.yaml) (implemented operations only) and
-  [preview](../openapi/openapi-preview.yaml) (implemented and planned; in this revision the same operations), also as JSON, with a
+  [preview](../openapi/openapi-preview.yaml) (implemented and planned; in this revision the same operations, and the planned webhooks), also as JSON, with a
   [manifest](../openapi/manifest.json)
 - [API changelog](api-changelog.md): changes of the API contract
 - [Integration examples](../examples/README.md): cURL, PHP, Python, JavaScript; webhook receivers in PHP and Node.js (planned feature)

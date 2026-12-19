@@ -3,8 +3,8 @@
   "title": "EasyInvoice public REST API",
   "api": {
     "version": "v1",
-    "contractRevision": "2026-12-18.r20",
-    "sourceSha256": "e0fd6f16315588bd46ba34ae97330cb749a2bc1de9046879f164d532d7256901"
+    "contractRevision": "2026-12-18.r21",
+    "sourceSha256": "33e2ff1eacb392b983324c496dc2c8caad517ae174fabed4d7c6aa30621c0c16"
   },
   "release": {
     "status": "released",
@@ -31,11 +31,11 @@
       "files": {
         "yaml": {
           "path": "openapi.yaml",
-          "sha256": "b2a71ca80536f60ab56f89efdbf08a24886a1a0ec90720c548a0b25663dc8b5a"
+          "sha256": "d7a2b07914815b967d88bb9488ed4c5c4748ce4a738caa7e3a032166c1783e3e"
         },
         "json": {
           "path": "openapi.json",
-          "sha256": "6ec99d525df3f190f933d4b257d791d8dc4ce3267e436d235b150656ad4de073"
+          "sha256": "faeab4725c608aabf620ee13f27345ccf674ddcb01104ccc2be5de570be1fb60"
         }
       },
       "openapi": "3.1.0",
@@ -56,11 +56,11 @@
       "files": {
         "yaml": {
           "path": "openapi-preview.yaml",
-          "sha256": "0b7cc5038075c3a524d7b42cd925b2bb659223112420e2075ab2c959f9364188"
+          "sha256": "1c90a97d6b8feda5fce685fdb11e41c53f81b868fd336c8222455b69808a5d02"
         },
         "json": {
           "path": "openapi-preview.json",
-          "sha256": "350d1e58018849f8e0d4e20e7b688419289a73d8d2fc11655072701695012b78"
+          "sha256": "42fe023ea16e30e772fd183eed7f827e34e30fb3b1e2ef970f5edf213bb7a060"
         }
       },
       "openapi": "3.1.0",
@@ -68,11 +68,11 @@
       "operationCount": 67,
       "availableOperationCount": 67,
       "plannedOperationCount": 0,
-      "schemaCount": 81,
+      "schemaCount": 99,
       "componentCounts": {
-        "schemas": 81,
-        "parameters": 8,
-        "responses": 4,
+        "schemas": 99,
+        "parameters": 11,
+        "responses": 5,
         "securitySchemes": 1
       }
     }

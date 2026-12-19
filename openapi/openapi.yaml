@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: EasyInvoice public REST API
-  version: 2026-12-18.r20
+  version: 2026-12-18.r21
   summary: "Release specification: only the operations implemented in this contract revision."
   description: |-
     The EasyInvoice public REST API.

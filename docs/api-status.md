@@ -4,8 +4,8 @@ The state of the EasyInvoice public REST API as published in this repository. It
 export. **It is not a statement about any particular server**: what a server can do for your key right now is what
 its [`GET /capabilities`](capabilities.md) reply says.
 
-Contract revision: **2026-12-18.r20** (OpenAPI 3.1.0, API `v1`), exported on 2026-12-19. Release status of the
-release specification: **released** (the owner accepted this revision on 2026-12-18). Released
+Contract revision: **2026-12-18.r21** (OpenAPI 3.1.0, API `v1`), exported on 2026-12-19. Release status of the
+release specification: **released** (the owner accepted this revision on 2026-12-19). Released
 means published as the public contract. It says nothing about deployment or activation on any server: only a
 server's `GET /capabilities` does.
 
@@ -24,7 +24,7 @@ company, on the owner's authorisation. Do not assume an operation is usable in p
 | Operations in the contract | 67 |
 | Implemented (`x-status: available`) | **67** |
 | Planned (`x-status: planned`) | 0 |
-| Schemas: release specification / preview specification | 80 / 81 |
+| Schemas: release specification / preview specification | 80 / 99 |
 
 ## Implemented operations
 
@@ -63,7 +63,7 @@ available in production on the basis of the contract alone. See [versioning](ver
 ## Planned
 
 No operation is planned in this revision. [Webhooks](webhooks.md) are planned: their format
-is accepted, but they are not in the published contract and no server sends them yet. Until then, follow an operation by
+is in the `webhooks` section of the [preview specification](../openapi/openapi-preview.yaml), but no server sends them yet. Until then, follow an operation by
 polling it ([asynchronous operations](operations.md#following-an-operation)).
 
 ## Contract facts in brief

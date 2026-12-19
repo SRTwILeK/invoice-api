@@ -8,6 +8,7 @@ import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
+import { Ajv2020 } from "ajv/dist/2020.js";
 import { checkReceiver, newTestSecret, sampleEvent, sendDelivery, signatureHeader, WEBHOOK_EVENT_TYPES } from "../../packages/test-runner/src/webhooks/index.ts";
 import { ROOT } from "../contract/helpers.ts";
 
@@ -165,4 +166,22 @@ test("the event catalogue names every event type and every data field of the sam
     if (type === "payment.updated") continue; // the same fields as payment.recorded
     for (const field of Object.keys(data)) assert.ok(section.includes(`\`${field}\``), `${type}: ${field}`);
   }
+});
+
+test("the sample events, and the events in the guide, are valid against the published preview specification", () => {
+  interface Entry { post: { requestBody: { content: Record<string, { schema: { $ref: string } }> } } }
+  const spec = JSON.parse(readFileSync(path.join(ROOT, "openapi", "openapi-preview.json"), "utf8")) as { webhooks: Record<string, Entry> };
+  const ajv = new Ajv2020({ strict: false, validateFormats: false, allErrors: true });
+  ajv.addSchema(spec, "preview");
+  const check = (pointer: string, value: unknown): void => {
+    const validate = ajv.getSchema(`preview${pointer}`) ?? assert.fail(`schema ${pointer} not found`);
+    assert.ok(validate(value), `${pointer}: ${JSON.stringify(validate.errors)}`);
+  };
+  const schemaOf = (type: string): string => Object.values(spec.webhooks[type]!.post.requestBody.content)[0]!.schema.$ref;
+  assert.deepEqual(Object.keys(spec.webhooks).sort(), [...WEBHOOK_EVENT_TYPES].sort());
+  for (const type of WEBHOOK_EVENT_TYPES) check(schemaOf(type), { ack_hash: ack.send, ...sampleEvent(type, "2026-12-18.r21").body });
+  const guide = readFileSync(path.join(ROOT, "docs", "webhooks.md"), "utf8");
+  const [sent, answer] = [...guide.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(m[1]!) as { type?: string });
+  check(schemaOf("invoice.issued"), sent);
+  check("#/components/schemas/WebhookAcknowledgement", answer);
 });
