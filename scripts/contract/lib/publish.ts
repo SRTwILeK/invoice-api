@@ -183,6 +183,14 @@ function pruneRelease(release: JsonObject, report: PublishResult["report"]): voi
     }
   }
 
+  // Webhooks (OpenAPI 3.1, requests the server makes): only available ones, like the operations.
+  const webhooks = isObject(release.webhooks) ? release.webhooks : {};
+  for (const [name, item] of Object.entries(webhooks)) {
+    if (isObject(item)) for (const method of HTTP_METHODS) if (isObject(item[method]) && (item[method] as JsonObject)["x-status"] !== "available") delete item[method];
+    if (!isObject(item) || !HTTP_METHODS.some((m) => isObject(item[m]))) delete webhooks[name];
+  }
+  if (Object.keys(webhooks).length === 0) delete release.webhooks;
+
   // Reachability: everything outside `components`, then transitively through components.
   const components = isObject(release.components) ? release.components : {};
   const reached = new Set<string>();
@@ -233,7 +241,7 @@ function pruneRelease(release: JsonObject, report: PublishResult["report"]): voi
   // Tags no remaining operation uses.
   if (Array.isArray(release.tags)) {
     const used = new Set<string>();
-    for (const item of Object.values(paths)) {
+    for (const item of [...Object.values(paths), ...Object.values(webhooks)]) {
       if (!isObject(item)) continue;
       for (const method of HTTP_METHODS) {
         const tags = isObject(item[method]) ? (item[method] as JsonObject).tags : undefined;

@@ -1,11 +1,11 @@
-// Hash routing: #/overview, #/explorer[/operationId], #/history[/id], #/docs[/slug[/anchor]], #/settings, #/runner.
+// Hash routing: #/overview, #/explorer[/operationId], #/history[/id], #/docs[/slug[/anchor]], #/settings, #/runner, #/webhooks.
 
 export interface Route {
-  readonly view: "overview" | "explorer" | "history" | "docs" | "settings" | "runner";
+  readonly view: "overview" | "explorer" | "history" | "docs" | "settings" | "runner" | "webhooks";
   readonly params: readonly string[];
 }
 
-const VIEWS = new Set(["overview", "explorer", "history", "docs", "settings", "runner"]);
+const VIEWS = new Set(["overview", "explorer", "history", "docs", "settings", "runner", "webhooks"]);
 
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter((p) => p !== "").map((p) => {

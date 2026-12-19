@@ -10,7 +10,9 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./cli": "./src/cli.ts"
+    "./cli": "./src/cli.ts",
+    "./webhooks": "./src/webhooks/index.ts",
+    "./webhook-types": "./src/webhooks/types.ts"
   },
   "bin": {
     "easyinvoice-api-test": "./src/cli.ts"

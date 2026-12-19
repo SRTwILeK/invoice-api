@@ -22,9 +22,9 @@ export function anchorsOf(markdown: string): Set<string> {
     if (!m?.[1]) continue;
     const base = m[1]
       .toLowerCase()
-      .replace(/[`*_~]/g, "")
+      .replace(/[`*~]|(?<!\w)_|_(?!\w)/g, "") // an underscore inside a word stays, as on GitHub
       .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-      .replace(/[^\p{L}\p{N}\s-]/gu, "")
+      .replace(/[^\p{L}\p{N}\s_-]/gu, "")
       .trim()
       .replace(/\s/g, "-");
     const n = counts.get(base) ?? 0;

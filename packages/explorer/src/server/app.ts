@@ -24,6 +24,7 @@ import { Session, SessionError } from "./session.ts";
 import { loadPublishedSpecs, specView } from "./specs.ts";
 import { TestRuns } from "./test-runs.ts";
 import type { AppState, SpecView } from "./types.ts";
+import { WebhookInputError, WebhookTools } from "./webhooks.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const UI_DIR = path.resolve(here, "..", "ui");
@@ -121,6 +122,7 @@ export async function startExplorer(options: ExplorerOptions = {}): Promise<Expl
   const repositoryUrl = typeof specs.manifest.documentationBaseUrl === "string" ? specs.manifest.documentationBaseUrl : "https://github.com/SRTwILeK/invoice-api";
   const candidate = options.candidateSpec ? loadSpecification(readFileSync(options.candidateSpec, "utf8"), { type: "preview" }) : undefined;
   const testRuns = new TestRuns(session, { release: specs.release, preview: specs.preview }, candidate);
+  const webhooks = new WebhookTools(specs.release.contract.revision ?? "unknown");
   const docs = new Docs(root, repositoryUrl, specs.release.contract.revision);
   const specViews: Record<string, SpecView> = { release: specView("release", specs.release), preview: specView("preview", specs.preview) };
   const token = randomBytes(32).toString("base64url");
@@ -330,6 +332,24 @@ export async function startExplorer(options: ExplorerOptions = {}): Promise<Expl
           res.end(text);
           return;
         }
+        // --- Webhook tester: signed sample events to the developer's own receiver; no EasyInvoice server is called.
+        case "GET /webhook-samples":
+          return sendJson(res, 200, { samples: webhooks.samples() });
+        case "POST /webhook-send":
+          return sendJson(res, 200, await webhooks.send(await readJson(req)));
+        case "POST /webhook-checks":
+          return sendJson(res, 200, { checks: await webhooks.check(await readJson(req)) });
+        case "POST /webhook-verify":
+          return sendJson(res, 200, webhooks.verify(await readJson(req)));
+        case "GET /webhook-receiver":
+          return sendJson(res, 200, webhooks.receiver());
+        case "POST /webhook-receiver":
+          return sendJson(res, 201, await webhooks.startReceiver(await readJson(req)));
+        case "PUT /webhook-receiver":
+          return sendJson(res, 200, webhooks.setReply(await readJson(req)));
+        case "DELETE /webhook-receiver":
+          await webhooks.stopReceiver();
+          return sendJson(res, 200, webhooks.receiver());
         default:
           if (method === "GET" && parts[0] === "docs" && parts.length === 2) {
             const page = docs.page(id);
@@ -338,6 +358,7 @@ export async function startExplorer(options: ExplorerOptions = {}): Promise<Expl
           return sendJson(res, 404, { error: { code: "not_found", message: "Unknown Explorer endpoint." } });
       }
     } catch (e) {
+      if (e instanceof WebhookInputError) return sendJson(res, 400, { error: { code: "invalid_webhook_input", message: redactText(e.message) } });
       if (e instanceof SessionError || e instanceof HttpError) return sendJson(res, e.status, { error: { code: e.code, message: redactText(e.message) } });
       throw e;
     }
@@ -365,11 +386,13 @@ export async function startExplorer(options: ExplorerOptions = {}): Promise<Expl
     session,
     testRuns,
     token,
-    close: () =>
-      new Promise<void>((resolve) => {
+    close: async () => {
+      await webhooks.stopReceiver();
+      await new Promise<void>((resolve) => {
         server.closeAllConnections();
         server.close(() => resolve());
-      }),
+      });
+    },
   };
 }
 

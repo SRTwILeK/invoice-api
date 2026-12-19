@@ -6,7 +6,7 @@ Documentation for developers and AI agents who integrate with the **EasyInvoice 
 > identity and capabilities, company and reference data, contacts and items, drafts, issuing, reversals, payments,
 > advances, fiscalization and eRačun steps, asynchronous operations, informational reports, margin-scheme documents,
 > the bank ledger and its reconciliation with outgoing invoices, and attendance records (see
-> [API status](api-status.md)). Webhooks are planned. **The contract is not a promise of production availability:**
+> [API status](api-status.md)). [Webhooks](webhooks.md) are planned. **The contract is not a promise of production availability:**
 > production verification is pending, a production server may lack the newest operations, and the API is switched
 > on company by company. Whether an operation is usable on your server, for your key, right now, is
 > answered by that server's [`GET /capabilities`](capabilities.md).
@@ -33,7 +33,8 @@ Documentation for developers and AI agents who integrate with the **EasyInvoice 
 | Pagination and filtering | [pagination.md](pagination.md) | implemented |
 | Idempotency | [idempotency.md](idempotency.md) | implemented |
 | External references | [external-references.md](external-references.md) | implemented |
-| Asynchronous operations | [operations.md](operations.md) | implemented (webhooks planned) |
+| Asynchronous operations | [operations.md](operations.md) | implemented |
+| Webhooks | [webhooks.md](webhooks.md), [events](webhook-events.md) | planned; build and test a receiver now |
 | API versioning | [versioning.md](versioning.md) | implemented |
 
 ## Workflows
@@ -48,7 +49,7 @@ Documentation for developers and AI agents who integrate with the **EasyInvoice 
   [preview](../openapi/openapi-preview.yaml) (implemented and planned; in this revision the same operations), also as JSON, with a
   [manifest](../openapi/manifest.json)
 - [API changelog](api-changelog.md): changes of the API contract
-- [Integration examples](../examples/README.md): cURL, PHP, Python, JavaScript
+- [Integration examples](../examples/README.md): cURL, PHP, Python, JavaScript; webhook receivers in PHP and Node.js (planned feature)
 - [API status](api-status.md): the current state of the API in numbers
 
 ## Project documents

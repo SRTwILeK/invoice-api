@@ -141,6 +141,25 @@ describe("contract export", () => {
     assert.ok(release.components.schemas.Timestamp);
   });
 
+  test("3c. a planned webhook is in the preview only, an available one also in the release", async () => {
+    const hook = (id: string, status: string, schema: string) => `  ${id}:
+    post:
+      operationId: ${id}
+      tags: [hooks]
+      x-status: ${status}
+      requestBody: {content: {application/json: {schema: {$ref: "#/components/schemas/${schema}"}}}}
+      responses: {"200": {description: OK}}
+`;
+    const source = fixtureSource();
+    const planned = await exportFixture({ sourceText: `${source}\nwebhooks:\n${hook("widgetMade", "planned", "Widget")}` });
+    const release = json(planned.files, "openapi.json") as any;
+    assert.equal(release.webhooks, undefined);
+    assert.equal(release.components.schemas.Widget, undefined);
+    assert.deepEqual(Object.keys((json(planned.files, "openapi-preview.json") as any).webhooks), ["widgetMade"]);
+    const both = await exportFixture({ sourceText: `${source}\nwebhooks:\n${hook("widgetMade", "planned", "Widget")}${hook("ponged", "available", "Pong")}` });
+    assert.deepEqual(Object.keys((json(both.files, "openapi.json") as any).webhooks), ["ponged"]);
+  });
+
   test("4. the preview specification keeps the planned operations", async () => {
     const { files } = await exportFixture();
     const ops = listOperations(json(files, "openapi-preview.json"));

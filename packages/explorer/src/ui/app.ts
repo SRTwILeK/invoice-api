@@ -15,6 +15,7 @@ import { mountHistory } from "./views/history.ts";
 import { mountOverview } from "./views/overview.ts";
 import { mountRunner } from "./views/runner.ts";
 import { mountSettings } from "./views/settings.ts";
+import { mountWebhooks } from "./views/webhooks.ts";
 
 type Mount = (host: HTMLElement, route: Route) => void | (() => void);
 
@@ -25,9 +26,10 @@ const VIEWS: Record<Route["view"], { title: string; icon: string; mount: Mount }
   docs: { title: "Documentation", icon: "docs", mount: mountDocs },
   settings: { title: "Settings", icon: "settings", mount: mountSettings },
   runner: { title: "Test Runner", icon: "runner", mount: mountRunner },
+  webhooks: { title: "Webhooks", icon: "plug", mount: mountWebhooks },
 };
 
-const NAV: Array<Route["view"]> = ["overview", "explorer", "runner", "history", "docs", "settings"];
+const NAV: Array<Route["view"]> = ["overview", "explorer", "runner", "webhooks", "history", "docs", "settings"];
 
 const root = document.getElementById("app") as HTMLElement;
 const view = h("main", { class: "view", id: "view", tabindex: "-1" });

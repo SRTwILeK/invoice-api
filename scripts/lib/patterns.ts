@@ -21,6 +21,12 @@ export const CREDENTIAL_PATTERNS: readonly ContentPattern[] = [
     regex: /\binv_(?:demo|prod)_[a-z0-9]{4,}\.[A-Za-z0-9_-]{16,}/g,
   },
   {
+    id: "webhook-secret",
+    category: "credential",
+    description: "a webhook signing secret of the real length",
+    regex: /\bwhsec_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g,
+  },
+  {
     id: "private-key",
     category: "credential",
     description: "a PEM private key block",

@@ -14,6 +14,21 @@ Changes of the EasyInvoice API itself are recorded in the [API changelog](docs/a
   `price_basis_unsupported`; 67 operations as before. Docs updated: API status, API changelog, invoice workflows,
   errors, the endpoint reference. New Test Runner test `issuing.price-basis`.
 
+- **Webhook tester** (a planned API feature; not part of the published contract): the Explorer's *Webhooks* page and
+  `npm run webhook:test`. It sends signed sample events, with every value open to change, to the developer's receiver;
+  checks that the receiver accepts correct events and refuses forged, changed and replayed ones; verifies a received
+  delivery; and runs a local test receiver, which can also answer wrongly on purpose (missing or wrong
+  acknowledgement, `503`, timeout). A failed delivery shows EasyInvoice's result code. Webhook secrets are redacted, and the public content scan finds them.
+
+- **Webhook guide and example receivers** (a planned API feature): [Webhooks](docs/webhooks.md),
+  [Webhook events](docs/webhook-events.md), and receivers in PHP and Node.js, each minimal and recommended for
+  production ([examples/webhooks](examples/webhooks/README.md)), tested with the webhook tester.
+
+- **Link check:** an underscore inside a heading word stays in its anchor, as on GitHub.
+
+- **Contract export:** planned webhooks (the OpenAPI `webhooks` section) stay out of the release specification; the
+  preview specification keeps them.
+
 - **Published contract revision 2026-12-17.r19** (accepted by the owner for development on 2026-12-17; production
   verification pending, not commercially activated): `openapi/` exported from the accepted source; 67 operations,
   all implemented. New public text rewrites for the changed and new descriptions; the backend-internal extensions

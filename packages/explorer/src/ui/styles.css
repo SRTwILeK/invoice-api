@@ -975,3 +975,28 @@ h4.with-help { display: flex; align-items: center; gap: 4px; }
   .rr-detail .kv dd { margin-bottom: 6px; }
 }
 .rx-title .spinner { width: 16px; height: 16px; border-width: 2px; }
+
+/* Webhooks page */
+.wh-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.wh-side { display: grid; gap: 16px; min-width: 0; }
+.wh-panel { padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.wh-panel input[type="text"], .wh-panel input[type="password"], .wh-panel textarea, .wh-panel select { width: 100%; }
+.wh-panel .callout { margin: 0; }
+.wh-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.wh-tabs { padding: 0; }
+.wh-body { font-size: 12.5px; line-height: 1.5; resize: vertical; }
+.wh-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wh-advanced { padding-top: 12px; }
+.wh-form p { margin: 0; }
+.wh-form summary, .wh-check summary { cursor: pointer; }
+.wh-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wh-check { border: 1px solid var(--border-subtle); border-radius: 10px; padding: 8px 12px; min-width: 0; }
+.wh-check summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wh-check[open] summary { margin-bottom: 10px; }
+.wh-exchange { min-width: 0; }
+.wh-exchange h4 { margin: 12px 0 6px; }
+.wh-pre { margin: 0; max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.wh-steps { display: grid; gap: 8px; margin-bottom: 10px; }
+.wh-step { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
+.wh-step .pill { flex: none; }
+@media (max-width: 1000px) { .wh-layout { grid-template-columns: minmax(0, 1fr); } }

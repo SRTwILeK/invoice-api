@@ -334,6 +334,65 @@ is needed; for a later revision, add `--candidate-spec <file>` with the owner's 
 12. In the Explorer (`npm start`), choose **Business**, confirm
     the DEMO write opt-in and run: the same results as the CLI; *Created on DEMO* lists the resources.
 
+## Webhook tester
+
+> **Status: planned feature.** No server sends webhooks yet, and the published contract does not contain them. The
+> tester follows the accepted format (contract revision 2026-12-18.r21). Guide: [Webhooks](../../docs/webhooks.md);
+> ready receivers: [PHP and Node.js](../../examples/webhooks/README.md).
+
+Tests **your receiver**, without an EasyInvoice server: it sends signed sample events and judges the replies. In the
+Explorer open **Webhooks**; on the command line:
+
+```sh
+export EASYINVOICE_WEBHOOK_SECRET=<the secret your receiver uses>
+npm run webhook:test -- check --url http://127.0.0.1:4000/webhooks     # all checks
+npm run webhook:test -- send --url http://127.0.0.1:4000/webhooks --event payment.recorded --set data.amount=12.50
+npm run webhook:test -- sample --event invoice.issued                 # print an event; change it, then --data <file>
+npm run webhook:test -- listen --port 4000                            # a correct local receiver to compare with
+npm run webhook:test -- listen --port 4000 --reply wrong-recv         # a faulty one, on purpose
+```
+
+Every event is filled with synthetic data. Overwrite any part: the whole event (the editor in the Explorer,
+`--data`), single fields (`--set`), and in the Explorer also the event id, timestamp and signature.
+
+| Check | A correct receiver |
+| --- | --- |
+| correct event; the same event again; two signatures (secret rotation) | accepts (`2xx` with the acknowledgement) |
+| signature of another secret; no signature; body changed after signing | refuses (`4xx`) |
+| signed 10 minutes ago; dated 10 minutes ahead | refuses (`4xx`) |
+
+When the correct event is not accepted, the other checks are *not verified*: refusing everything proves nothing. The
+tester cannot see whether a repeated event was processed twice; check that in your system.
+
+**The local receiver's answers.** It answers genuine events correctly unless you choose a fault (`--reply`, or
+*Answer to genuine events* in the Explorer): `missing-ack`, `wrong-recv`, `wrong-event-id`, `503` or `timeout`. It marks
+a repeated event, shows the raw body, always refuses a forged event, and keeps the last 50 deliveries in memory only.
+
+**Result code.** For a reply that is no valid acknowledgement the tester shows the code EasyInvoice's delivery history
+would show: `ack_missing` (empty reply), `ack_invalid_json`, `ack_missing_fields`, `ack_not_acknowledged`,
+`ack_event_mismatch`, `ack_hash_mismatch`, `ack_too_large`, `redirect_refused`, `http_<status>`, or a connection code
+such as `timeout` or `connect_failed`.
+
+**How a receiver verifies a delivery**
+
+1. Read the **raw body bytes**, before any JSON parsing.
+2. Compute the lower-case hex HMAC-SHA256 of `<event id>.<timestamp>.<raw body>` with the whole secret text
+   (`whsec_…`) as the key. Event id and timestamp come from `X-EasyInvoice-Event-Id` and `X-EasyInvoice-Timestamp`.
+3. Compare it in constant time with every `v1=` value of `X-EasyInvoice-Signature`; one match is enough.
+4. Refuse a timestamp more than 5 minutes from your clock, in either direction.
+5. Process each event id once; answer a repeat with success again.
+6. Check that the event's `ack_hash` is your SEND code, and answer `2xx` with the JSON object
+   `{"acknowledged": true, "event_id": "<id>", "ack_hash": "<RECV code>"}`, also for a repeat. The two codes are
+   agreed per endpoint: 8 to 128 ASCII characters, different from each other, compared exactly.
+
+A plain `200` is not enough: without the valid acknowledgement, and after a redirect or a refusal (`4xx` except `408`
+and `429`), EasyInvoice suspends the endpoint. It tries again later after `408`, `429`, `5xx`, a network error or a
+timeout (3 s to connect, 10 s in total), and suspends the endpoint after three such failures in a row.
+
+Secrets come from the environment or the page's memory; they are never saved or logged. The tester sends to https
+addresses, or http on this machine, verifies TLS and follows no redirect. EasyInvoice itself delivers to public https
+addresses on port 443 only, so a local receiver gets real deliveries only through your own tunnel.
+
 ## Development
 
 ```sh

@@ -6,6 +6,9 @@ export const REDACTED = "[REDACTED]";
 /** Any EasyInvoice API key, also keys the Core was never given (for example echoed by a server or a test). */
 const API_KEY_PATTERN = /\binv_(demo|prod)_([a-z0-9]{1,64})\.[A-Za-z0-9_-]{4,}/g;
 
+/** Any webhook signing secret. */
+const WEBHOOK_SECRET_PATTERN = /\bwhsec_[A-Za-z0-9_-]{16,}/g;
+
 /** Header names whose values are always hidden. */
 const SECRET_HEADERS = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key"]);
 
@@ -27,7 +30,7 @@ export function redactText(text: string, secrets: readonly string[] = []): strin
   for (const secret of secrets) {
     if (secret.length >= 8) out = out.split(secret).join(maskApiKey(secret));
   }
-  return out.replace(API_KEY_PATTERN, (_m, env: string, company: string) => `inv_${env}_${company}.${REDACTED}`);
+  return out.replace(API_KEY_PATTERN, (_m, env: string, company: string) => `inv_${env}_${company}.${REDACTED}`).replace(WEBHOOK_SECRET_PATTERN, REDACTED);
 }
 
 /** Header values for display: secret headers masked, other values redacted as text. */

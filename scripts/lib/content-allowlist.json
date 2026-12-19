@@ -14,6 +14,12 @@
     { "file": "tests/contract/export.test.ts", "pattern": "class-member", "match": "WidgetStore::listAll", "reason": "changes the synthetic fixture text to prove stale rules stop the export" },
     { "file": "tests/examples/examples.test.ts", "pattern": "source-file", "match": "easyinvoice.php", "reason": "the public PHP example in examples/php" },
     { "file": "packages/explorer/test/codegen.test.ts", "pattern": "source-file", "match": "check.php", "reason": "a temporary file for the PHP syntax check of generated code" },
-    { "file": "packages/explorer/test/codegen.test.ts", "pattern": "source-file", "match": "code.php", "reason": "the generated PHP code (a property of the generated code object)" }
+    { "file": "packages/explorer/test/codegen.test.ts", "pattern": "source-file", "match": "code.php", "reason": "the generated PHP code (a property of the generated code object)" },
+    { "file": "examples/webhooks/php/production.php", "pattern": "class-member", "match": "PDO::ATTR_ERRMODE", "reason": "a constant of PHP's own PDO class" },
+    { "file": "examples/webhooks/php/production.php", "pattern": "class-member", "match": "PDO::ERRMODE_EXCEPTION", "reason": "a constant of PHP's own PDO class" },
+    { "file": "examples/webhooks/php/production.php", "pattern": "class-member", "match": "PDO::ATTR_TIMEOUT", "reason": "a constant of PHP's own PDO class" },
+    { "file": "tests/examples/webhooks.test.ts", "pattern": "class-member", "match": "PDO::FETCH_NUM", "reason": "a constant of PHP's own PDO class" },
+    { "file": "tests/examples/webhooks.test.ts", "pattern": "source-file", "match": "production.php", "reason": "the public PHP example in examples/webhooks/php" },
+    { "file": "tests/examples/webhooks.test.ts", "pattern": "source-file", "match": "minimal.php", "reason": "the public PHP example in examples/webhooks/php" }
   ]
 }

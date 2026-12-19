@@ -324,6 +324,20 @@ revision.
   `not-configured`. Against the r19 file: 193 tests, 167 PASS,
   0 FAIL, 26 SKIPPED, no request invalid. The backend also neutralised, in r19, the five texts with internal content
   that our export flagged.
+- **Webhook tester (2026-12-18, owner instruction: "into the test tool add webhook test option too").** Explorer page
+  *Webhooks* and `npm run webhook:test`; see the Test Runner README. Built from the backend's development state and
+  its answers: signature, headers, clock window and retry classes confirmed, and a signature vector computed by the
+  server's code is a test. The acknowledgement codes follow the backend's implementation (in review, not accepted),
+  with a second vector for the complete request. The local receiver can answer wrongly on purpose (missing or wrong
+  acknowledgement, wrong event id, `503`, timeout). The samples, the vectors and the result codes
+  follow the webhook contract 2026-12-18.r21 (accepted by the owner; confirmed here on 2026-12-19; not published). Open: a live delivery needs the server's
+  own test event and a public https receiver. The public documentation keeps webhooks as planned.
+- **Webhook guide and receivers (2026-12-19, owner instruction).** `docs/webhooks.md`, `docs/webhook-events.md` and
+  `examples/webhooks/` (PHP and Node.js, minimal and production), all marked planned. `tests/examples/webhooks.test.ts`
+  runs every receiver against the webhook tester and checks the guide's signature example. External references are
+  never in an event. `openapi/` stays at r20; a trial export of r21 changes only the version in the release
+  specification and adds the planned webhooks to the preview. Remaining for the publication: the server release, the
+  owner's instruction, the r21 export with the current-revision mentions, and a live delivery.
 - **r19 accepted and published (2026-12-17).** API-01 reported the owner's acceptance of r19 (the backend's API
   milestones technically complete); the owner instructed the publication here. The export reviewed 23 items: 17
   changed texts got new public rewrites, 6 texts naming a backend sub-project got rewrites (the scan now catches a

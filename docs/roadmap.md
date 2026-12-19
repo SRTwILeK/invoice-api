@@ -50,7 +50,7 @@ dark), connections, Overview, OpenAPI endpoint browser, Request Builder, Respons
 request history, example code (cURL, PHP, Python, JavaScript). Added during review: contextual parameter
 documentation from the specification, and a redesigned Overview dashboard.
 
-**M04: Test Runner V1.** CLI, shared execution engine, connection / authentication / capabilities / environment
+**M04: Test Runner V1.** Includes a webhook receiver tester, a webhook guide and example receivers (2026-12-18/19; webhooks themselves are still planned). CLI, shared execution engine, connection / authentication / capabilities / environment
 isolation / endpoint smoke / contract validation suites (read-only), PASS/FAIL/SKIPPED reports, JSON export,
 Explorer integration; extended with the acceptance suite for the document workflows (business workflows on DEMO only, opt-in).
 

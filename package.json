@@ -11,6 +11,7 @@
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning packages/explorer/src/server/main.ts",
     "api:test": "node --disable-warning=ExperimentalWarning packages/explorer/src/server/api-test.ts",
+    "webhook:test": "node --disable-warning=ExperimentalWarning packages/test-runner/src/webhooks/cli.ts",
     "export:contract": "node scripts/contract/export.ts",
     "verify:contract": "node scripts/contract/verify.ts",
     "check:content": "node scripts/check-content.ts",

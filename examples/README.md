@@ -29,6 +29,11 @@ python3 python/easyinvoice.py capabilities
 php php/easyinvoice.php me
 ```
 
+## Webhook receivers (planned feature)
+
+[webhooks/](webhooks/README.md) holds receivers in PHP and Node.js, each in a minimal and a recommended production
+version. EasyInvoice does not send webhooks yet; the examples let you prepare.
+
 ## Example replies
 
 [responses/](responses/) holds hand-written, synthetic example replies (invented company, ids and values). The

@@ -62,9 +62,9 @@ available in production on the basis of the contract alone. See [versioning](ver
 
 ## Planned
 
-No operation is planned in this revision. Webhooks are planned (an `operation.state_changed` notification), but
-they are not part of any contract revision yet: until they are, follow an operation by polling it
-([asynchronous operations](operations.md#webhooks-planned)).
+No operation is planned in this revision. [Webhooks](webhooks.md) are planned: their format
+is accepted, but they are not in the published contract and no server sends them yet. Until then, follow an operation by
+polling it ([asynchronous operations](operations.md#following-an-operation)).
 
 ## Contract facts in brief
 

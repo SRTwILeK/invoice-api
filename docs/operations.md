@@ -78,12 +78,12 @@ complete.
 
 ## Webhooks (planned)
 
-> **Status: planned, not available.** No revision of the contract so far delivers webhooks, and none of them
-> appears in the specification. Follow an operation by polling `GET /operations/{operation_id}` as described above.
+> **Status: planned, not available.** The published contract has no webhooks. Follow an operation by polling
+> `GET /operations/{operation_id}` as described above.
 
-A later release is planned to notify an integration when one of its operations changes state (an event
-`operation.state_changed`). Its format, delivery and signing are not settled yet and are not documented here; this
-page will describe them once a contract revision marks them available.
+A later release is planned to notify your integration when one of its operations changes state, with the event
+[`operation.state_changed`](webhook-events.md#operationstate_changed). The format is settled: see [Webhooks](webhooks.md)
+to prepare a receiver.
 
 ---
 *Part of the EasyInvoice API developer documentation, licensed under

@@ -1,6 +1,7 @@
 // The JSON interface between the Explorer UI and its local server. Type-only: shared by both sides, nothing here
 // runs in the browser.
 
+import type { ReceivedDelivery, ReplyMode } from "@easyinvoice/api-test-runner/webhook-types";
 import type { Counts, CreatedResource, RunOutcome, SuiteId, TestCaseResult } from "@easyinvoice/api-test-runner";
 import type {
   CapabilitiesSummary,
@@ -305,4 +306,17 @@ export interface TestRunView extends TestRunSummary {
   readonly waiting: string | undefined;
   readonly error: string | undefined;
   readonly results: readonly TestRunResult[];
+}
+
+// --- Webhook tester --------------------------------------------------------------------------------------------
+
+export type { DeliveryResult, ReceiverCheck, ReplyMode, VerifyResult, WebhookSample } from "@easyinvoice/api-test-runner/webhook-types";
+
+/** The local test receiver and what it got, newest first. */
+export interface WebhookReceiverView {
+  readonly running: boolean;
+  readonly url: string | undefined;
+  /** How it answers a genuine delivery. */
+  readonly reply: ReplyMode;
+  readonly deliveries: readonly ReceivedDelivery[];
 }
