@@ -80,6 +80,17 @@ task), [docs/decisions.md](docs/decisions.md) (D01–D07), [docs/architecture.md
 - Confirm `git -C ../invoice status` is unchanged by your session.
 - Update [docs/roadmap.md](docs/roadmap.md), the milestone's task document and [CHANGELOG.md](CHANGELOG.md).
 
+## Documentation Center
+
+The EasyInvoice manual has a REST API chapter. Its list of operations is generated from this repository's `openapi/`,
+and its pictures show the Explorer running on this repository's own mock API. This repository stays the source of
+truth: do not copy the manual's text here.
+
+- After a new contract export, or a visible change of the Explorer or the Test Runner, say in the handover that the
+  manual's API chapter has to be regenerated and checked.
+- The pictures rely on `packages/explorer/test/mock-api.ts`, `test/mock-credentials.ts`, `startExplorer` and the
+  `data-testid` values. Mention it when one of them is renamed.
+
 ## Commands
 
 Node.js 22.18+ (TypeScript runs directly through type stripping; no build step).
