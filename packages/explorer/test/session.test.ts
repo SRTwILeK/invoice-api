@@ -168,9 +168,9 @@ describe("operations and request execution", () => {
     const manifest = JSON.parse(readFileSync(path.join(REPOSITORY_ROOT, "openapi", "manifest.json"), "utf8")) as { operations: { operationId: string; inReleaseSpecification: boolean }[] };
     assert.deepEqual(release.operations.map((o) => o.operationId).sort(), manifest.operations.filter((o) => o.inReleaseSpecification).map((o) => o.operationId).sort());
     assert.ok(release.operations.every((o) => o.status === "available"));
-    // The preview adds exactly the planned operations (r19 has none).
+    // The preview adds exactly the planned operations (r20 has none).
     assert.equal(preview.operations.length, release.operations.length + preview.operations.filter((o) => o.status === "planned").length);
-    assert.equal(release.contract.revision, "2026-12-17.r19");
+    assert.equal(release.contract.revision, "2026-12-18.r20");
   });
 
   it("executes GET /me: success with contract validation, request id, size and duration", async () => {

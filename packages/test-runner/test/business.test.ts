@@ -48,7 +48,7 @@ describe("business suites: a full DEMO run", () => {
     const LATER = ["recovery.", "margin.", "bank-reconcile."];
     const later = results.filter((r) => LATER.some((x) => r.id.startsWith(x)));
     assert.ok(later.length > 0 && later.every((r) => r.status === "SKIPPED" && r.category === "not-available"));
-    assert.deepEqual(notPassed(results).filter((x) => !LATER.some((l) => x.startsWith(l))).map((x) => x.split(":")[0]), ["issuing.margin-scheme-none", "issuing.note", "reversals.storno-reversed", "reversals.credit-note-status", "permissions.write-without-scope", "permissions.include-without-scope"], notPassed(results).join("\n"));
+    assert.deepEqual(notPassed(results).filter((x) => !LATER.some((l) => x.startsWith(l))).map((x) => x.split(":")[0]), ["issuing.margin-scheme-none", "issuing.note", "issuing.price-basis", "reversals.storno-reversed", "reversals.credit-note-status", "permissions.write-without-scope", "permissions.include-without-scope"], notPassed(results).join("\n"));
     assert.equal(byId(results, "reversals.storno-reversed").category, "not-available");
     assert.equal(report.run.outcome, "passed");
     assert.ok(m.writes.length > 30);
@@ -77,7 +77,7 @@ describe("business suites: a full DEMO run", () => {
     const second = await run(m, { suites: ["master-data", "issuing", "external-refs", "payments", "contract"] });
     assert.notEqual(first.report.run.tag, second.report.run.tag);
     // Only the tests of later revisions (r13 note, r15 margin scheme) are skipped against the preview.
-    assert.deepEqual(notPassed(second.results).map((x) => x.split(":")[0]), ["issuing.margin-scheme-none", "issuing.note"]);
+    assert.deepEqual(notPassed(second.results).map((x) => x.split(":")[0]), ["issuing.margin-scheme-none", "issuing.note", "issuing.price-basis"]);
     assert.equal(byId(second.results, "issuing.note").category, "not-available");
     const refs = (r: typeof first) => new Set(r.report.created.map((c) => c.externalRef).filter(Boolean));
     for (const ref of refs(second)) assert.ok(!refs(first).has(ref), `reference ${ref} reused`);
@@ -253,7 +253,7 @@ describe("business suites: retry, send, reports and margin-scheme reads of later
     const m = await mock({ accessModel: "company" });
     const { results } = await run(m, { suites: ["issuing", "recovery", "reports", "contract"], registry: r14 });
     // A first eRačun send is not reachable on DEMO (every issue on a FINA route records its delivery): skipped.
-    assert.deepEqual(notPassed(results).map((x) => x.split(":")[0]), ["recovery.eracun-first-send"]);
+    assert.deepEqual(notPassed(results).map((x) => x.split(":")[0]), ["issuing.price-basis", "recovery.eracun-first-send"]);
     assert.equal(byId(results, "recovery.eracun-first-send").category, "not-verifiable");
     assert.ok(byId(results, "recovery.fiscal-fails-again").checks.some((c) => c.includes("fiscalization failed, attempt attempted")));
     assert.ok(byId(results, "issuing.note").checks.includes("note stored with LF line breaks, trimmed"));
@@ -335,7 +335,7 @@ describe("business suites: margin-scheme documents of a later contract revision 
     const m = await mock({ accessModel: "company" });
     const { results, report } = await run(m, { suites: ["issuing", "margin", "reports", "contract"], registry: r16 });
     // The catalogue costs arrive with r17: skipped as not available against an r16 contract.
-    assert.deepEqual(notPassed(results).map((x) => x.split(":")[0]), ["margin.catalog-cost", "margin.catalog-cost-named"]);
+    assert.deepEqual(notPassed(results).map((x) => x.split(":")[0]), ["issuing.price-basis", "margin.catalog-cost", "margin.catalog-cost-named"]);
     assert.equal(byId(results, "margin.catalog-cost").category, "not-available");
     assert.ok(byId(results, "margin.validate").checks.includes("margin_scheme: margin 180.00, VAT 36.00"));
     assert.ok(byId(results, "margin.correct").checks.includes("vat_delta -8.00"));
@@ -379,6 +379,18 @@ describe("business suites: margin-scheme documents of a later contract revision 
     const r = byId(results, "margin.correct-stale");
     assert.equal(r.status, "FAIL");
     assert.match(r.reason ?? "", /ACCEPTED/);
+  });
+});
+
+describe("the price basis of a later contract revision (r20)", () => {
+  it("a draft made by the API is net; another basis fails", async () => {
+    const m = await mock();
+    const registry = businessRegistry({ r20: true });
+    const good = byId((await run(m, { suites: ["issuing"], registry })).results, "issuing.price-basis");
+    assert.equal(good.status, "PASS", good.reason);
+    m.priceBasis = "gross";
+    const bad = byId((await run(m, { suites: ["issuing"], registry })).results, "issuing.price-basis");
+    assert.deepEqual([bad.status, bad.category], ["FAIL", "business-assertion"]);
   });
 });
 

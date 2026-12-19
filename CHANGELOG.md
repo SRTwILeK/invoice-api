@@ -9,6 +9,11 @@ Changes of the EasyInvoice API itself are recorded in the [API changelog](docs/a
 
 ### Added (API-DEV-M04, in review)
 
+- **Published contract revision 2026-12-18.r20** (accepted by the owner on 2026-12-18; production verification pending,
+  not commercially activated): the price basis of a document (`price_basis`, `unit_price_gross`) and the error
+  `price_basis_unsupported`; 67 operations as before. Docs updated: API status, API changelog, invoice workflows,
+  errors, the endpoint reference. New Test Runner test `issuing.price-basis`.
+
 - **Published contract revision 2026-12-17.r19** (accepted by the owner for development on 2026-12-17; production
   verification pending, not commercially activated): `openapi/` exported from the accepted source; 67 operations,
   all implemented. New public text rewrites for the changed and new descriptions; the backend-internal extensions

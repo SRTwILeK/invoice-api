@@ -5,7 +5,7 @@
 > suite for the document workflows: contacts, items, drafts, issuing, idempotency, external references, payments, storno, credit
 > and debit notes, advances and their settlement, margin-scheme documents, fiscalization and eRačun simulation, operations, retry and send
 > of fiscalization and eRačun, permissions, write isolation): implemented, **DEMO only, opt-in**. They run against the published contract
-> (revision 2026-12-17.r19, see [Contract revisions](#contract-revisions)); a later candidate revision can be loaded
+> (revision 2026-12-18.r20, see [Contract revisions](#contract-revisions)); a later candidate revision can be loaded
 > with `--candidate-spec`, and a run passing against a candidate does not make that contract accepted or released.
 
 Automated tests of an EasyInvoice API server, for integrators and for the API's own acceptance and regression
@@ -166,7 +166,7 @@ with `--allow-demo-writes`; in the Explorer, *Business* and the DEMO write opt-i
 | Suite | What it checks |
 | --- | --- |
 | `master-data` | a business and a private contact and an item are created; a repeated external reference returns the same contact (200); by-reference and by-SKU lookups; a contact update; a duplicate SKU is refused |
-| `issuing` | a draft is created, validated and replaced with `If-Match` (totals recomputed, new version); a stale version is refused (409 `version_conflict`); a draft has no PDF (409); the draft is issued (number, operation, `simulated: true`); a second issue is refused; create-and-issue in one request; the issued document with its operation; PDF (`%PDF-`) and UBL (Invoice root with the number; skipped where no UBL applies); where the contract returns `Invoice.note` (r13 and later), a draft's note is stored with LF line breaks and trimmed; where the contract has `GET /invoices/{id}/margin-scheme` (r15 and later), an ordinary invoice's record says `applies: false` and nothing else; a draft is deleted and gone |
+| `issuing` | a draft is created, validated and replaced with `If-Match` (totals recomputed, new version); a stale version is refused (409 `version_conflict`); a draft has no PDF (409); the draft is issued (number, operation, `simulated: true`); a second issue is refused; create-and-issue in one request; the issued document with its operation; PDF (`%PDF-`) and UBL (Invoice root with the number; skipped where no UBL applies); where the contract returns `Invoice.note` (r13 and later), a draft's note is stored with LF line breaks and trimmed; where the contract has `GET /invoices/{id}/margin-scheme` (r15 and later), an ordinary invoice's record says `applies: false` and nothing else; where the contract has `Invoice.price_basis` (r20 and later), a draft made by the API is `net` and its lines have no `unit_price_gross`; a draft is deleted and gone |
 | `idempotency` | a missing required `Idempotency-Key` is refused; the same key and body return the stored reply (same document and number, `Idempotent-Replayed: true`); the same key with another body is refused (409 `idempotency_conflict`); an optional key on a draft create replays too |
 | `external-refs` | by-reference lookup with the operation (the recovery path after a lost reply); repeating create-and-issue with the same reference returns the document without a new number (200); different content under that reference is refused; a reference is claimed for an existing document; a deleted draft's reference stays reserved (409 `external_ref_exists`) |
 | `payments` | a partial and a full payment with the rollup after each; a payment repeated by its external reference (200, same payment); the payment list; correction (delete, record again); a payment on a draft is refused |
@@ -222,9 +222,10 @@ when the loaded contract has it, and is otherwise SKIPPED `not-available`, never
 | `2026-12-17.r17` | catalogue costs: a margin line from a catalogue-costed TM item gets an estimated cost row when the request names no `margin_costs`; named costs (a list, `[]`, `null`) always win | `margin.catalog-cost`, `margin.catalog-cost-named` (gated on the contract revision, as there is no schema change) |
 | `2026-12-17.r18` | the margin-scheme report is readable while the `margin_scheme` feature is off (no route is gated by that feature any more; new margin lines, items and documents are still refused, 403 `feature_disabled`) | `reports.margin-scheme`: from r18 a 403 `feature_disabled` naming `margin_scheme` FAILS instead of being SKIPPED `not-configured` (gated on the contract revision) |
 | `2026-12-17.r19` | the bank ledger (accounts, transactions, one transaction with match candidates), the reconciliation of bank credits with outgoing invoices (preview with a token, apply with token and `Idempotency-Key`, reverse an allocation; error `reconciliation_refused`) and the attendance reads (employees, projects, sheets); company-model keys, features `bank` and `attendance` | `bank`, `attendance`, `bank-reconcile` |
+| `2026-12-18.r20` | the price basis of a document (`Invoice.price_basis`, `InvoiceLine.unit_price_gross`) and the error `price_basis_unsupported` | `issuing.price-basis` (an API draft is `net`). The refusals are not tested: only the web application makes a `gross` document |
 
-Revision r19 (which includes r10 to r18) is the **published** contract in [`openapi/`](../../openapi/) since
-2026-12-17: the owner accepted it for development. Production verification is pending and nothing here says an
+Revision r20 (which includes r10 to r19) is the **published** contract in [`openapi/`](../../openapi/) since
+2026-12-19: the owner accepted it on 2026-12-18. Production verification is pending and nothing here says an
 operation is available in production; only a server's `GET /capabilities` shows that. Use the latest revision the deployed DEMO server reports:
 `GET /capabilities` names it in `api.contract`. Against an older server, a test of a newer revision fails or is
 SKIPPED `not-available`, depending on whether the loaded contract has the operation.
@@ -318,7 +319,7 @@ sends reads only (and three negative `GET /me` requests); it writes nothing.
    is needed for this check).
 
 **Acceptance of the document workflows (business suites, DEMO writes).** After the backend is deployed, when the
-DEMO server's `GET /capabilities` reports `api.contract` `2026-12-17.r19` (the published contract; no candidate file
+DEMO server's `GET /capabilities` reports `api.contract` `2026-12-18.r20` (the published contract; no candidate file
 is needed; for a later revision, add `--candidate-spec <file>` with the owner's local copy, never committed here):
 
 9. Save the DEMO connection's key in the Explorer (*Remember API key on this device*), then

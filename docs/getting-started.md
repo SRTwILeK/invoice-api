@@ -45,7 +45,7 @@ The reply names your key, its environment and scopes, its integration and the co
            "scopes": [], "expires_at": null, "created_at": "2026-12-16T09:00:00Z" },
   "integration": { "id": 7, "name": "example-webshop" },
   "company": { "public_id": "a1b2c3d4e5", "name": "Example Trade d.o.o." },
-  "api": { "version": "1", "contract": "2026-12-17.r19" }
+  "api": { "version": "1", "contract": "2026-12-18.r20" }
 }
 ```
 

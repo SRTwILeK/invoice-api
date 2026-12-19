@@ -4,14 +4,15 @@ The state of the EasyInvoice public REST API as published in this repository. It
 export. **It is not a statement about any particular server**: what a server can do for your key right now is what
 its [`GET /capabilities`](capabilities.md) reply says.
 
-Contract revision: **2026-12-17.r19** (OpenAPI 3.1.0, API `v1`), exported on 2026-12-17. Release status of the
-release specification: **released** (the owner accepted this revision for development on 2026-12-17). Released
+Contract revision: **2026-12-18.r20** (OpenAPI 3.1.0, API `v1`), exported on 2026-12-19. Release status of the
+release specification: **released** (the owner accepted this revision on 2026-12-18). Released
 means published as the public contract. It says nothing about deployment or activation on any server: only a
 server's `GET /capabilities` does.
 
-**Production status (2026-12-17).** Production verification of this revision is pending, and the latest
-operations (the bank ledger, the bank reconciliation and the attendance records) are not yet deployed to
-production. The public API is not commercially activated for any company yet; it is switched on company by
+**Production status (2026-12-19).** Production verification is pending, and a production server may lack the latest
+operations (the bank ledger, the bank reconciliation and the attendance records). Issuing a document whose prices
+include VAT is refused in PROD for now ([price basis](workflows/invoices.md#prices-excluding-or-including-vat)). The
+public API is not commercially activated for any company yet; it is switched on company by
 company, on the owner's authorisation. Do not assume an operation is usable in production until your server's
 `GET /capabilities` says so.
 

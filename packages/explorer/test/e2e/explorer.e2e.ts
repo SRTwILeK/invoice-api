@@ -143,7 +143,7 @@ describe("Explorer in a real browser", { skip }, () => {
     await page.click(tid("test-connection"));
     await page.waitFor(`document.querySelector('${tid("capabilities")}')`);
     const text = await page.eval<string>(`document.querySelector('.view').textContent`);
-    for (const s of ["Example Trade d.o.o.", "example-webshop", "2026-12-17.r19", "60 / min", "not_implemented", "Connected"]) assert.ok(text.includes(s), s);
+    for (const s of ["Example Trade d.o.o.", "example-webshop", "2026-12-18.r20", "60 / min", "not_implemented", "Connected"]) assert.ok(text.includes(s), s);
     assert.deepEqual(mock.requests.map((r) => r.url), ["/api/v1/demo/me", "/api/v1/demo/capabilities"]);
     await shot("overview-light");
   });
@@ -305,7 +305,7 @@ describe("Explorer in a real browser", { skip }, () => {
   it("opens the documentation and navigates between pages", async () => {
     await page.goto(`${ex.url}#/docs/getting-started`);
     await page.waitFor(`document.querySelector('${tid("doc-content")} h1')?.textContent === "Getting started"`);
-    assert.equal(await page.text(tid("doc-revision")), "2026-12-17.r19");
+    assert.equal(await page.text(tid("doc-revision")), "2026-12-18.r20");
     for (const slug of ["authentication", "permissions", "environments", "capabilities", "errors", "reference", "examples"]) {
       await page.click(tid(`doc-${slug}`));
       await page.waitFor(`location.hash === "#/docs/${slug}" && document.querySelector('${tid("doc-content")} h1')`);
@@ -439,7 +439,7 @@ describe("Explorer in a real browser", { skip }, () => {
     await page.waitFor(`${helpOpen} && document.querySelector('${tid("help-popover")}').textContent.includes("GET /me")`);
     await key("Escape");
     // A planned operation exists only in the preview: the form keeps that contract and says so. (Checked when the
-    // published preview has a planned operation; revision 2026-12-17.r19 has none.)
+    // published preview has a planned operation; revision 2026-12-18.r20 has none.)
     const preview = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "..", "..", "..", "openapi", "openapi-preview.json"), "utf8")) as { paths: Record<string, Record<string, { operationId?: string; "x-status"?: string }>> };
     const planned = Object.values(preview.paths).flatMap((item) => Object.values(item)).find((o) => o?.["x-status"] === "planned" && o.operationId);
     if (planned) {

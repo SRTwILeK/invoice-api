@@ -3,6 +3,23 @@
 Changes of the EasyInvoice public API contract, newest first. Changes of the developer tools in this repository are
 in [CHANGELOG.md](../CHANGELOG.md). How versions work: [API versioning](versioning.md).
 
+## Contract revision 2026-12-18.r20 (released 2026-12-19)
+
+The owner accepted this revision on 2026-12-18; the release specification is **released**. It adds fields and one
+error code to revision r19 and has no new operation. Production verification is pending, and the public API is not
+commercially activated for any company yet.
+
+- **Price basis of a document**: `Invoice.price_basis` is `net` (unit prices exclude VAT) or `gross` (unit prices
+  include VAT). `InvoiceLine.unit_price_gross` is the unit price including VAT on a line of a `gross` document and
+  `null` on every other line. The API itself writes `net` documents only; a `gross` document is made in the web
+  application.
+- **New error `409 price_basis_unsupported`**: replacing a `gross` draft, planning its advances, a partial credit note
+  with `lines` and a debit note for a `gross` document are refused. In PROD, issuing a `gross` document, its storno
+  and its full credit note are refused too for now (`details[0].code` `price_basis_not_enabled`); DEMO issues them.
+- Requests and replies of `net` documents are otherwise unchanged.
+
+Details: [prices excluding or including VAT](workflows/invoices.md#prices-excluding-or-including-vat).
+
 ## Contract revision 2026-12-17.r19 (released 2026-12-17)
 
 The owner accepted this revision for development on 2026-12-17; the release specification is **released**.

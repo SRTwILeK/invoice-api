@@ -3,8 +3,8 @@
   "title": "EasyInvoice public REST API",
   "api": {
     "version": "v1",
-    "contractRevision": "2026-12-17.r19",
-    "sourceSha256": "b0f9337543b2cecaec73c1e79cb7705c9da56db10a1ee175f2229384cad8227f"
+    "contractRevision": "2026-12-18.r20",
+    "sourceSha256": "e0fd6f16315588bd46ba34ae97330cb749a2bc1de9046879f164d532d7256901"
   },
   "release": {
     "status": "released",
@@ -31,11 +31,11 @@
       "files": {
         "yaml": {
           "path": "openapi.yaml",
-          "sha256": "14e4ba7847964a7c3d6764e30e962b762484af4a0bb08ebbca89ac95401e449a"
+          "sha256": "b2a71ca80536f60ab56f89efdbf08a24886a1a0ec90720c548a0b25663dc8b5a"
         },
         "json": {
           "path": "openapi.json",
-          "sha256": "f47a333daaff0af31fec0166a102e12f3e03c60557760bf323bf4abde8440150"
+          "sha256": "6ec99d525df3f190f933d4b257d791d8dc4ce3267e436d235b150656ad4de073"
         }
       },
       "openapi": "3.1.0",
@@ -56,11 +56,11 @@
       "files": {
         "yaml": {
           "path": "openapi-preview.yaml",
-          "sha256": "163ebd1b45315f7a825cdc64947bf0f44ee75e259ceea9254f55255ed718eef3"
+          "sha256": "0b7cc5038075c3a524d7b42cd925b2bb659223112420e2075ab2c959f9364188"
         },
         "json": {
           "path": "openapi-preview.json",
-          "sha256": "ca4138efd4a53828653b95ac0d28fcbb11268d9541fe64a354b94700496e98e4"
+          "sha256": "350d1e58018849f8e0d4e20e7b688419289a73d8d2fc11655072701695012b78"
         }
       },
       "openapi": "3.1.0",

@@ -2,7 +2,7 @@
   "$comment": "Public replacements for contract texts that carry internal content. Keyed by JSON Pointer into the source contract; sourceSha256 is the SHA-256 of the exact source text the replacement was reviewed against, so a changed source text stops the export until it is reviewed again. text null removes the text. See docs/publication.md.",
   "texts": {
     "/info/summary": {
-      "sourceSha256": "e4947b2dd89de06bee780165d9d9d7bee1e144740633a69698d7068a1ce3142e",
+      "sourceSha256": "22dc8c170c3b6b1755270fc378611412f6a8fcd2b077e378a4ab07fd8faa12c4",
       "text": null
     },
     "/info/description": {

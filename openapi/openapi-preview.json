@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "EasyInvoice public REST API",
-    "version": "2026-12-17.r19",
+    "version": "2026-12-18.r20",
     "summary": "Preview specification: implemented and planned operations; planned operations are not usable yet and may change.",
     "description": "The EasyInvoice public REST API.\n\nBase path: `/api/v1/{environment}/`, where `environment` is `demo` or `prod`. Every request names its environment explicitly; the server has no default environment.\n\nAuthentication: `Authorization: Bearer inv_<env>_<company>.<secret>`. A key belongs to one company, one environment and one integration, and works only in its own environment.\n\nEvery reply carries an `X-Request-Id` header. Errors use one JSON envelope (`components.schemas.Error`) with a stable `code`. Writes that claim a document number, record a payment or start an external operation require an `Idempotency-Key` header. Money, quantities and rates are decimal strings; timestamps are RFC 3339 in UTC. Clients must ignore unknown fields in replies.\n\n**Operation status.** `x-status: available` marks an operation implemented in this contract revision. `x-status: planned` marks an operation that is designed but not implemented yet; its shape may still change. Neither value says whether an operation is deployed or enabled on a particular server, for a particular company or key: the server's `GET /capabilities` reply answers that. This specification describes the contract; it is not a promise of availability in production.\n\n**Operations in this revision.** The identity and capability reads (`GET /me`, `GET /capabilities`); the read surface (company, bank accounts, reference data, contacts, items, documents with their related documents and payments, PDF and UBL downloads); contact and item create and update, the VIES check, invoice, quote and proforma drafts (create, replace, delete, validate) and external-reference claims; issuing (issue a draft, create-and-issue), storno, full and partial credit notes, debit notes, apply-credit, payments (record, delete), the fiscalization and eRačun status of a document and the calling integration's operations; advance invoices and their settlement on a final invoice; one manual fiscalization attempt, the eRačun send and retry and the retry of an operation's external step (each `202` with the operation); the informational sales, VAT, receivables and margin-scheme reports; margin-scheme lines, items, purchase costs and the cost correction of an issued margin invoice; the bank ledger (accounts, transactions, one transaction with its outgoing-invoice match candidates) and the reconciliation of bank credits with outgoing invoices (preview, apply with the preview's token, reverse); the attendance records (read only). Reports, the bank ledger and attendance are for company-model keys only. Every other operation is `x-status: planned`. Webhooks are planned and not part of this revision: follow an operation with `GET /operations/{operation_id}`.\n\n**Features.** `x-feature` names the company feature an operation needs: `public_api` for the API itself, `bank` for the bank operations, `attendance` for the attendance reads, `eracun` for the eRačun send and retry (the eRačun reads stay available while it is off). The `margin_scheme` feature gates no route: while it is off, new margin lines, items and documents are refused (`403 feature_disabled`), and a document's margin record, its cost correction and the margin report stay usable. A feature that is off answers `403 feature_disabled` naming it.\n\n**Vendor extensions.** On operations: `x-status` (see above); `x-environments`, the environments the operation exists in; `x-scopes`, the scopes the key must hold, all of them (`[]` means any valid key); `x-conditional-scopes`, scopes the server additionally requires depending on the request or the target document; `x-errors`, operation-specific error codes on top of the common set; `x-feature`, the feature that must be enabled for the company; `x-access-models`, the key access models allowed to call the operation. On response properties: `x-scope`, the scope without which the property is omitted from the reply.\n\n**Common errors.** Every operation can answer `unauthorized`, `forbidden`, `environment_mismatch`, `ip_not_allowed`, `integration_disabled`, `company_state`, `feature_disabled`, `rate_limited`, `not_found`, `method_not_allowed`, `not_acceptable`, `api_disabled`, `maintenance`, `environment_resetting` and `internal`.\n\n**Rate limits** apply per key (60 requests per minute by default), in aggregate per company and per operation class; `429 rate_limited` comes with `Retry-After`.\n\n**DEMO** simulates fiscalization and eRačun; it never contacts the tax authority or FINA.\n\nDeveloper documentation: https://github.com/SRTwILeK/invoice-api (licensed under CC BY 4.0). This specification is licensed under MIT.",
     "license": {
@@ -1605,7 +1605,8 @@
           "idempotency_in_progress",
           "idempotent_reply_unavailable",
           "margin_scheme_refused",
-          "feature_disabled"
+          "feature_disabled",
+          "price_basis_unsupported"
         ],
         "description": "A full replacement of the draft's content. `If-Match` is required (`400 validation_failed` without it) and is checked under the update's write lock; a stale value answers `409 version_conflict`. An issued document answers `409 not_a_draft`, an imported one `409 conflict` (details code `imported`). An advance draft needs `advances.create`. `settle_advances` is refused here (`validation_failed`, `not_available`): a draft's settlements are changed with `POST` and `DELETE /invoices/{id}/advances`, and `PUT` keeps them. A credit or debit note draft (created from its parent document) is replaced like any draft: the body restates its kind, which never changes, and the parent link, exchange rate and buyer snapshot follow the application's rules. The document `note` follows the full replacement: a value given is stored; `null`, an empty or whitespace-only string, or an omitted `note` removes the stored note.",
         "x-conditional-scopes": {
@@ -1861,7 +1862,8 @@
           "environment_reset",
           "simulation_not_allowed",
           "restore_reconciliation",
-          "margin_scheme_refused"
+          "margin_scheme_refused",
+          "price_basis_unsupported"
         ],
         "x-conditional-scopes": {
           "description": "by the draft's kind and its planned settlements (see the permissions documentation: conditional scopes)",
@@ -1955,7 +1957,8 @@
           "environment_reset",
           "simulation_not_allowed",
           "restore_reconciliation",
-          "margin_scheme_refused"
+          "margin_scheme_refused",
+          "price_basis_unsupported"
         ],
         "x-conditional-scopes": {
           "description": "a storno of an advance invoice (386) also needs advances.reverse; of a margin-scheme document, margin_scheme.write (r16)",
@@ -2060,7 +2063,8 @@
           "environment_reset",
           "simulation_not_allowed",
           "restore_reconciliation",
-          "margin_scheme_refused"
+          "margin_scheme_refused",
+          "price_basis_unsupported"
         ],
         "x-conditional-scopes": {
           "description": "a credit note of an advance invoice (386) also needs advances.reverse; of a margin-scheme document, margin_scheme.write (r16)",
@@ -2165,7 +2169,8 @@
           "environment_reset",
           "restore_reconciliation",
           "margin_scheme_refused",
-          "feature_disabled"
+          "feature_disabled",
+          "price_basis_unsupported"
         ],
         "parameters": [
           {
@@ -2960,7 +2965,8 @@
           "conflict",
           "legal_pending",
           "environment_reset",
-          "restore_reconciliation"
+          "restore_reconciliation",
+          "price_basis_unsupported"
         ],
         "parameters": [
           {
@@ -7983,7 +7989,15 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "the net unit price; on a line of a `gross` document the line net ÷ quantity (4 decimals)"
+          },
+          "unit_price_gross": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "the unit price including VAT on a line of a `gross` document (the authoritative price there); null on every other line"
           },
           "discount_percent": {
             "type": [
@@ -8323,6 +8337,14 @@
           "source": {
             "type": "string",
             "description": "internal (issued here) or the import source (adeo, ubl, legacy) — an imported document has no PDF or UBL through the API"
+          },
+          "price_basis": {
+            "type": "string",
+            "enum": [
+              "net",
+              "gross"
+            ],
+            "description": "`net`: the unit prices exclude VAT (every document before r20, every document the API writes); `gross`: they include VAT (a document made in the web application with prices including VAT). The totals keep their meaning on both: `net` is the taxable amount, `gross` the payable one; on a `gross` document the VAT of each rate is taken out of that rate's gross (vat = gross × rate / (100 + rate)). A line's `discount_amount` is in the document's basis. PUT /invoices/{id}, POST /invoices/{id}/advances, a partial credit note with `lines` and a debit note refuse a `gross` document with 409 price_basis_unsupported; storno, full credit notes, partial credit notes without `lines`, payments and reads work as on any document; issuing a `gross` document (issue, storno, a full credit note) is refused in PROD with 409 price_basis_unsupported (details[0].code price_basis_not_enabled) until the production release of prices including VAT — DEMO issues it."
           },
           "buyer": {
             "$ref": "#/components/schemas/BuyerRead"

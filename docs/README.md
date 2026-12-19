@@ -2,13 +2,13 @@
 
 Documentation for developers and AI agents who integrate with the **EasyInvoice public REST API**.
 
-> **What the contract covers.** The API contract (revision 2026-12-17.r19, released) implements 67 operations:
+> **What the contract covers.** The API contract (revision 2026-12-18.r20, released) implements 67 operations:
 > identity and capabilities, company and reference data, contacts and items, drafts, issuing, reversals, payments,
 > advances, fiscalization and eRačun steps, asynchronous operations, informational reports, margin-scheme documents,
 > the bank ledger and its reconciliation with outgoing invoices, and attendance records (see
 > [API status](api-status.md)). Webhooks are planned. **The contract is not a promise of production availability:**
-> production verification is pending, the newest operations are not yet deployed to production, and the API is
-> switched on company by company. Whether an operation is usable on your server, for your key, right now, is
+> production verification is pending, a production server may lack the newest operations, and the API is switched
+> on company by company. Whether an operation is usable on your server, for your key, right now, is
 > answered by that server's [`GET /capabilities`](capabilities.md).
 
 ## Start here

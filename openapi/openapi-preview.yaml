@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: EasyInvoice public REST API
-  version: 2026-12-17.r19
+  version: 2026-12-18.r20
   summary: "Preview specification: implemented and planned operations; planned operations are not usable yet and may change."
   description: |-
     The EasyInvoice public REST API.
@@ -1090,6 +1090,7 @@ paths:
         - idempotent_reply_unavailable
         - margin_scheme_refused
         - feature_disabled
+        - price_basis_unsupported
       description: "A full replacement of the draft's content. `If-Match` is required (`400 validation_failed` without it) and is checked under the update's write lock; a stale value answers `409 version_conflict`. An issued document answers `409 not_a_draft`, an imported one `409 conflict` (details code `imported`). An advance draft needs `advances.create`. `settle_advances` is refused here (`validation_failed`, `not_available`): a draft's settlements are changed with `POST` and `DELETE /invoices/{id}/advances`, and `PUT` keeps them. A credit or debit note draft (created from its parent document) is replaced like any draft: the body restates its kind, which never changes, and the parent link, exchange rate and buyer snapshot follow the application's rules. The document `note` follows the full replacement: a value given is stored; `null`, an empty or whitespace-only string, or an omitted `note` removes the stored note."
       x-conditional-scopes:
         description: by the draft's kind, and by `margin_costs` or a margin-scheme line in the body
@@ -1273,6 +1274,7 @@ paths:
         - simulation_not_allowed
         - restore_reconciliation
         - margin_scheme_refused
+        - price_basis_unsupported
       x-conditional-scopes:
         description: "by the draft's kind and its planned settlements (see the permissions documentation: conditional scopes)"
         kind:
@@ -1342,6 +1344,7 @@ paths:
         - simulation_not_allowed
         - restore_reconciliation
         - margin_scheme_refused
+        - price_basis_unsupported
       x-conditional-scopes:
         description: a storno of an advance invoice (386) also needs advances.reverse; of a margin-scheme document, margin_scheme.write (r16)
         kind:
@@ -1415,6 +1418,7 @@ paths:
         - simulation_not_allowed
         - restore_reconciliation
         - margin_scheme_refused
+        - price_basis_unsupported
       x-conditional-scopes:
         description: a credit note of an advance invoice (386) also needs advances.reverse; of a margin-scheme document, margin_scheme.write (r16)
         kind:
@@ -1485,6 +1489,7 @@ paths:
         - restore_reconciliation
         - margin_scheme_refused
         - feature_disabled
+        - price_basis_unsupported
       parameters:
         - $ref: "#/components/parameters/id"
         - $ref: "#/components/parameters/idempotencyKeyOptional"
@@ -2071,6 +2076,7 @@ paths:
         - legal_pending
         - environment_reset
         - restore_reconciliation
+        - price_basis_unsupported
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
       requestBody:
@@ -5501,6 +5507,12 @@ components:
           type:
             - string
             - "null"
+          description: the net unit price; on a line of a `gross` document the line net ÷ quantity (4 decimals)
+        unit_price_gross:
+          type:
+            - string
+            - "null"
+          description: the unit price including VAT on a line of a `gross` document (the authoritative price there); null on every other line
         discount_percent:
           type:
             - string
@@ -5735,6 +5747,12 @@ components:
         source:
           type: string
           description: internal (issued here) or the import source (adeo, ubl, legacy) — an imported document has no PDF or UBL through the API
+        price_basis:
+          type: string
+          enum:
+            - net
+            - gross
+          description: "`net`: the unit prices exclude VAT (every document before r20, every document the API writes); `gross`: they include VAT (a document made in the web application with prices including VAT). The totals keep their meaning on both: `net` is the taxable amount, `gross` the payable one; on a `gross` document the VAT of each rate is taken out of that rate's gross (vat = gross × rate / (100 + rate)). A line's `discount_amount` is in the document's basis. PUT /invoices/{id}, POST /invoices/{id}/advances, a partial credit note with `lines` and a debit note refuse a `gross` document with 409 price_basis_unsupported; storno, full credit notes, partial credit notes without `lines`, payments and reads work as on any document; issuing a `gross` document (issue, storno, a full credit note) is refused in PROD with 409 price_basis_unsupported (details[0].code price_basis_not_enabled) until the production release of prices including VAT — DEMO issues it."
         buyer:
           $ref: "#/components/schemas/BuyerRead"
         seller_snapshot:

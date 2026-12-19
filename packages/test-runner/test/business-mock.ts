@@ -21,14 +21,14 @@ const R16_OPERATIONS = ["marginCostsCorrect"];
 const R19_OPERATIONS = ["bankAccountsLedger", "bankTransactionsList", "bankTransactionGet", "bankReconcilePreview", "bankReconcile", "bankAllocationReverse", "attendanceEmployees", "attendanceProjects", "attendanceSheets", "attendanceSheetGet"];
 
 /**
- * The test specification, from the PUBLISHED preview (contract revision r19). The options choose the revision the
+ * The test specification, from the PUBLISHED preview (contract revision r20). The options choose the revision the
  * test pretends to load, so the suites can be shown to SKIP a later rule against an older contract: without an
- * option, the document workflows of r10 to r13 without the document note and the `reversed` status; `r14` … `r19`
+ * option, the document workflows of r10 to r13 without the document note and the `reversed` status; `r14` … `r20`
  * that revision. Operations a chosen revision lacks are marked planned, and the few schema members it lacks are
  * removed. `reversedStatus`: keep the paid_status `reversed` (r12) at any level.
  */
-export function businessRegistry(options: { reversedStatus?: boolean; r14?: boolean; r15?: boolean; r16?: boolean; r17?: boolean; r18?: boolean; r19?: boolean } = {}): OperationRegistry {
-  const level = options.r19 ? 19 : options.r18 ? 18 : options.r17 ? 17 : options.r16 ? 16 : options.r15 ? 15 : options.r14 ? 14 : 0;
+export function businessRegistry(options: { reversedStatus?: boolean; r14?: boolean; r15?: boolean; r16?: boolean; r17?: boolean; r18?: boolean; r19?: boolean; r20?: boolean } = {}): OperationRegistry {
+  const level = options.r20 ? 20 : options.r19 ? 19 : options.r18 ? 18 : options.r17 ? 17 : options.r16 ? 16 : options.r15 ? 15 : options.r14 ? 14 : 0;
   const dir = path.join(REPOSITORY_ROOT, "openapi");
   const doc = JSON.parse(readFileSync(path.join(dir, "openapi-preview.json"), "utf8")) as { info: { version: string }; paths: Record<string, Record<string, Record<string, unknown>>>; components: { schemas: Record<string, { properties?: Record<string, Record<string, unknown>> }> } };
   const later = [...(level < 14 ? R14_OPERATIONS : []), ...(level < 15 ? R15_OPERATIONS : []), ...(level < 16 ? R16_OPERATIONS : []), ...(level < 19 ? R19_OPERATIONS : [])];
@@ -43,12 +43,16 @@ export function businessRegistry(options: { reversedStatus?: boolean; r14?: bool
     delete schemas.Invoice?.properties?.note;
     delete schemas.InvoiceWrite?.properties?.note;
   }
+  if (level < 20) {
+    delete schemas.Invoice?.properties?.price_basis;
+    delete schemas.InvoiceLine?.properties?.unit_price_gross;
+  }
   if (!options.reversedStatus && level < 14) {
     const status = schemas.PaymentRollup?.properties?.paid_status;
     if (status && Array.isArray(status.enum)) status.enum = status.enum.filter((v: unknown) => v !== "reversed");
   }
   // A revision's own rules (the catalogue cost, the margin report while the feature is off) are gated on its number.
-  doc.info.version = level >= 17 ? `2026-12-17.r${level}` : level > 0 ? "2026-12-17" : "2026-12-16";
+  doc.info.version = level >= 20 ? `2026-12-18.r${level}` : level >= 17 ? `2026-12-17.r${level}` : level > 0 ? "2026-12-17" : "2026-12-16";
   return loadSpecification(JSON.stringify(doc), { type: "preview", manifest: readFileSync(path.join(dir, "manifest.json"), "utf8") });
 }
 
@@ -151,6 +155,8 @@ export interface BusinessMock {
   marginReportWhileOff: boolean;
   /** r19: the bank ledger and the attendance sheets (empty by default, as on DEMO), their features and defects. */
   r19: R19State;
+  /** r20: the basis every document reports; anything but `net` is a defect. */
+  priceBasis: string;
   /** Break a rule on purpose (to prove the suites catch it). */
   defects: { noReplayHeader?: boolean; wrongTotals?: boolean; secondIssue?: boolean; retryResends?: boolean; marginStaleIgnored?: boolean };
   /** Every write that reached a handler (after authentication and scopes). */
@@ -190,6 +196,7 @@ export async function startBusinessMock(options: Partial<Pick<BusinessMock, "sco
     catalogCosts: options.catalogCosts ?? false,
     marginReportWhileOff: options.marginReportWhileOff ?? false,
     r19: r19State(),
+    priceBasis: "net",
     defects: {},
     writes,
     close: async () => {},
@@ -245,6 +252,7 @@ export async function startBusinessMock(options: Partial<Pick<BusinessMock, "sco
       integration: {},
       buyer: { contact_id: d.contactId, name: String(contacts.get(d.contactId)?.name ?? ""), party_type: d.privateBuyer ? "private" : "business" },
       currency: "EUR",
+      price_basis: mock.priceBasis,
       date_issued: d.dateIssued,
       payment_method: d.paymentMethod,
       languages: ["hr"],
@@ -253,7 +261,7 @@ export async function startBusinessMock(options: Partial<Pick<BusinessMock, "sco
       ...(d.note !== null ? { note: d.note } : {}),
       version: `v${d.version}`,
       sample: false,
-      ...(include.includes("lines") ? { lines: d.lines.map((l) => ({ section: false, description: l.description, quantity: String(l.quantity), unit_price: money(l.price), vat_rate: String(l.rate), net: money(lineNet(l)), vat: money(lineVat(l)), gross: money(lineNet(l) + lineVat(l)) })) } : {}),
+      ...(include.includes("lines") ? { lines: d.lines.map((l) => ({ section: false, description: l.description, quantity: String(l.quantity), unit_price: money(l.price), unit_price_gross: null, vat_rate: String(l.rate), net: money(lineNet(l)), vat: money(lineVat(l)), gross: money(lineNet(l) + lineVat(l)) })) } : {}),
       ...(include.includes("operations") ? { operations: d.operations.map((id) => opView(ops.get(id) as Op)) } : {}),
       ...(include.includes("payments") ? { payments: d.payments } : {}),
     };

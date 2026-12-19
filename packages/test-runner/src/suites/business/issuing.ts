@@ -203,6 +203,22 @@ export const issuingSuite: SuiteDefinition = {
         ? { ...d.outcome, checks: [...(d.outcome.checks ?? []), "note stored with LF line breaks, trimmed"] }
         : { ...d.outcome, status: "FAIL", category: "business-assertion", reason: `note is ${JSON.stringify(j.note)}, expected ${JSON.stringify(want)} (CRLF stored as LF, trimmed).` };
     }),
+    t("price-basis", "A draft made by the API has prices excluding VAT: price_basis net, no unit_price_gross (r20 and later)", async (ctx) => {
+      const invoice = ctx.registry.resolve("/components/schemas/Invoice");
+      const props = isObj(invoice) && isObj(invoice.properties) ? invoice.properties : {};
+      if (!("price_basis" in props)) throw new Skip("not-available", "The selected contract does not return the price basis (Invoice.price_basis, revision r20 and later); this test needs such a contract.");
+      const d = await draft(ctx, "main");
+      if (d.outcome.status !== "PASS") return d.outcome;
+      const j = d.json ?? {};
+      const problems: string[] = [];
+      if (j.price_basis !== "net") problems.push(`price_basis is ${JSON.stringify(j.price_basis)}, expected "net": the API writes prices excluding VAT.`);
+      const lines = Array.isArray(j.lines) ? j.lines.filter(isObj) : [];
+      const gross = lines.filter((l) => l.unit_price_gross !== null && l.unit_price_gross !== undefined);
+      if (gross.length > 0) problems.push(`${gross.length} of ${lines.length} lines have a unit_price_gross, expected null on a net document.`);
+      return problems.length === 0
+        ? { ...d.outcome, checks: [...(d.outcome.checks ?? []), "price_basis net", ...(lines.length > 0 ? ["no unit_price_gross on its lines"] : [])] }
+        : { ...d.outcome, status: "FAIL", category: "business-assertion", reason: problems.join(" ") };
+    }),
     t("draft-delete", "Delete a draft (DELETE /invoices/{id}); it is gone afterwards", async (ctx) => (await deletedDraft(ctx)).outcome),
   ],
 };

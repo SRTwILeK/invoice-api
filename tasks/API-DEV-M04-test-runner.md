@@ -333,6 +333,10 @@ revision.
   verification pending, the bank and attendance operations not yet deployed to production, the API not commercially
   activated. The tests now start from the published contract. Live DEMO run: after the owner confirms the
   deployment (`GET /capabilities` → `api.contract` `2026-12-17.r19`).
+- **r20 accepted and published (2026-12-19).** The backend reported the owner's acceptance of r20 (2026-12-18); the
+  owner instructed the publication here. One source text changed (the internal summary, removed on export); the new
+  texts needed no rewrite. New test `issuing.price-basis`. The refusal `price_basis_unsupported` has no live test: the
+  API cannot make a document with prices including VAT. The live DEMO run now needs `api.contract` `2026-12-18.r20`.
 - **Publication readiness of r18 (dry run, nothing written):** the export's in-memory run against the r18 source
   refuses it with 28 problems: 17 texts whose public rewrite must be reviewed again (the source changed), 5 texts
   with unclassified internal content (milestone IDs, an internal document path, a section sign), and 3 vendor

@@ -1,7 +1,7 @@
 # Error handling
 
 > **Status:** the error envelope, `X-Request-Id`, the authentication, environment, switch, rate limit and routing
-> errors, and the codes of every operation of the current contract revision (2026-12-17.r19, released) are
+> errors, and the codes of every operation of the current contract revision (2026-12-18.r20, released) are
 > **implemented**.
 
 ## The error envelope
@@ -107,6 +107,7 @@ Never retry a write without an `Idempotency-Key`: the first attempt may have suc
 | 409 | `over_credit` | a credit above the creditable remainder | no |
 | 409 | `fiscal_issue_now` | a consumer invoice dated another day without `confirm_issue_now` | no |
 | 409 | `advance_exhausted`, `over_settled`, `advance_mismatch` | advance settlement rules | no |
+| 409 | `price_basis_unsupported` | the document's prices include VAT (`price_basis: gross`) and this operation cannot handle that; with `details[0].code` `price_basis_not_enabled`, PROD does not issue such documents yet ([price basis](workflows/invoices.md#prices-excluding-or-including-vat)) | no |
 | 409 | `invoice_locked` | the document is locked by a submission in progress | no |
 | 422 | `buyer_not_ready` | the buyer's data is not sufficient for this document | no |
 | 422 | `kpd_required` | a line's KPD classification is missing | no |

@@ -1,6 +1,6 @@
 # Invoice workflows
 
-> **Status: implemented** in the current contract revision (2026-12-17.r19, released): drafts of every kind,
+> **Status: implemented** in the current contract revision (2026-12-18.r20, released): drafts of every kind,
 > validation, issuing and create-and-issue, storno, credit and debit notes, payments, advances and their
 > settlement, and margin-scheme documents. Check [`GET /capabilities`](../capabilities.md) for what your server
 > offers today.
@@ -59,6 +59,27 @@ Or create and issue in one request: `POST /invoices/issue` (scopes `invoices.dra
 Amounts, quantities and rates are **decimal strings** (`"60.00"`), never JSON numbers: money has at most two
 decimal places, quantities and rates at most four. The buyer is either an existing contact (`contact_id`, whose data
 is copied into the document) or given inline.
+
+### Prices excluding or including VAT
+
+`price_basis` says what the unit prices of a document mean:
+
+| `price_basis` | Unit prices | Made by |
+| --- | --- | --- |
+| `net` | exclude VAT; `unit_price_gross` is `null` on every line | the API (always) and the web application |
+| `gross` | include VAT; `unit_price_gross` is the price that counts, `unit_price` is the line's net divided by its quantity | the web application only |
+
+The totals mean the same on both: `net` is the taxable amount, `gross` the amount to pay. A line's `discount_amount` is
+in the document's own basis.
+
+The API reads `gross` documents, records their payments and gives their PDF and UBL as usual. It refuses with
+`409 price_basis_unsupported`:
+
+- `PUT /invoices/{id}` and `POST /invoices/{id}/advances` on a `gross` draft;
+- a partial credit note with `lines`, and a debit note, for a `gross` document (a partial credit note without `lines`
+  works);
+- **in PROD, for now:** issuing a `gross` document, its storno and its full credit note (`details[0].code`
+  `price_basis_not_enabled`). DEMO issues them.
 
 ### Issue checks
 
