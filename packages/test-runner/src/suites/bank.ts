@@ -75,7 +75,8 @@ export const bankSuite: SuiteDefinition = {
     read("transactions-filtered", "GET /bank/transactions?direction=credit&sort=date_asc: only credits, oldest first", async (ctx) => {
       await requireCompanyOperation(ctx, "bankTransactionsList", "Bank reads");
       const ex = await ctx.request({ key: "bank:credits", operationId: "bankTransactionsList", query: { direction: "credit", sort: "date_asc", limit: "50" } });
-      return judgeRead(ex, "200 BankTransactionList: every item a credit, booking dates ascending", (j) => {
+      const first = jsonOf(ex);
+      const outcome = judgeRead(ex, "200 BankTransactionList: every item a credit, booking dates ascending", (j) => {
         const rows = items(j);
         const problems: string[] = [];
         const debit = rows.filter((r) => r.direction !== "credit").length;
@@ -84,6 +85,10 @@ export const bankSuite: SuiteDefinition = {
         if (dates.some((d, i) => i > 0 && d < (dates[i - 1] as string))) problems.push("booking dates are not ascending.");
         return { problems, checks: [`${rows.length} credit(s), booking dates ascending`] };
       });
+      // An empty answer proves neither the filter nor the order.
+      return outcome.status === "PASS" && first && items(first).length === 0
+        ? skip("missing-prerequisite", "The ledger has no credit, so the filter and the order could not be checked.", { expected: outcome.expected, actual: outcome.actual, exchange: ex })
+        : outcome;
     }),
     read("transaction", "GET /bank/transactions/{id}: one transaction with its match candidates", async (ctx) => {
       await requireCompanyOperation(ctx, "bankTransactionGet", "Bank reads");

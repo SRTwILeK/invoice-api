@@ -22,7 +22,7 @@
     "test:core": "node --test \"packages/core/test/**/*.test.ts\"",
     "test:explorer": "node --test \"packages/explorer/test/**/*.test.ts\"",
     "test:runner": "node --test \"packages/test-runner/test/**/*.test.ts\"",
-    "test:e2e": "node --test \"packages/explorer/test/e2e/*.e2e.ts\"",
+    "test:e2e": "node --disable-warning=ExperimentalWarning packages/explorer/test/e2e/run.ts",
     "check": "npm run typecheck && npm test && npm run verify:contract && npm run check:content && npm run check:links && npm run docs:reference -- --check"
   },
   "devDependencies": {

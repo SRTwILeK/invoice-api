@@ -86,8 +86,8 @@ Run order is fixed (shared prerequisites first, contract validation last). `--li
 | `environment` | key prefix (local); every request of the run addressed `/api/v1/{env}/` (local); the other environment's path is refused by the Core before sending (local); a key of the other environment is rejected (remote, reused from `authentication`); business-data isolation (always **SKIPPED**: not verifiable with one connection) | 0–1 |
 | `smoke` | every implemented `GET` operation of the selected specification (except `/me`, `/capabilities`): HTTP 200 matching its response schema. An operation for other access models than the key's (the reports: company-model keys only) is SKIPPED | one per usable operation |
 | `reports` | where the contract has them (r14 and later): the sales report (default and over all years), the VAT report (a month, the default = the previous month, a quarter; two periods and more than 366 days refused with 400 `validation_failed`) and the receivables at a date; where the contract has it (r15 and later), the margin-scheme report of the previous month. Checks the shared envelope (`informational: true`, a `notice`, decimals as strings, `truncated`) and the period, not the company's figures. Company-model keys only (another key: SKIPPED); a company without the margin scheme: that test SKIPPED `not-configured` | up to 9, of the `reports` rate class |
-| `bank` | where the contract has them (r19 and later; company-model keys, `bank.transactions.read`): the accounts of the imported statements; a page of transactions with consistent paging (`page`, `limit`, `total`, `has_more`); credits only, oldest first; one transaction with its outgoing-invoice match candidates; an unknown transaction (404). A DEMO ledger is usually empty (statements are imported in the web application only): the single-transaction read is then SKIPPED | up to 5 |
-| `attendance` | where the contract has them (r19 and later; company-model keys, `attendance.read`): employees; projects; the saved sheets of the current year (no year given) and of January; one sheet with its days; an unknown sheet (404). Without saved sheets the single-sheet read is SKIPPED | up to 6 |
+| `bank` | where the contract has them (r19 and later; company-model keys, `bank.transactions.read`): the accounts of the imported statements; a page of transactions with consistent paging (`page`, `limit`, `total`, `has_more`); credits only, oldest first; one transaction with its outgoing-invoice match candidates; an unknown transaction (404). A DEMO ledger is usually empty (statements are imported in the web application only): the filter test and the single-transaction read are then SKIPPED | up to 5 |
+| `attendance` | where the contract has them (r19 and later; company-model keys, `attendance.read`): employees; projects; the saved sheets of the current year (no year given) and of January; one sheet with its days; an unknown sheet (404). Without saved sheets the month filter and the single-sheet read are SKIPPED | up to 6 |
 | `master-data` … `write-isolation` | the business workflow suites: see [Business workflow suites](#business-workflow-suites). DEMO only, `--allow-demo-writes`, never in `all` | writes on DEMO |
 | `contract` | every response of the run: documented status, success schemas, required fields, error envelopes, content type, `X-Request-Id`; every request against its request schema | none (reuses); alone: `/me`, `/capabilities`, one error sample |
 
@@ -112,8 +112,8 @@ Run order is fixed (shared prerequisites first, contract validation last). `--li
   id is also **SKIPPED** (`not-available`): implemented in the contract does not mean available on a server.
 - **Parameters:** documented values only; list operations get a small page (`limit=5`, at most the server's
   `page_size_max`); enum path parameters use the first documented value.
-- **Resource ids** (`{id}`, `{external_ref}`, `{sku}`) come from the first page of the matching list operation. If
-  none exists, the test is **SKIPPED** (`missing-prerequisite`). The runner **never creates data** to make a test
+- **Resource ids** (`{id}`, `{external_ref}`, `{sku}`) come from the first page of the nearest documented list
+  (`/bank/transactions/{id}` → `/bank/transactions`, `/contacts/by-ref/{external_ref}` → `/contacts`). If no resource exists, the test is **SKIPPED** (`missing-prerequisite`). The runner **never creates data** to make a test
   possible.
 - **Documents** (`GET /invoices/{id}/pdf`, `/ubl`) are **SKIPPED**: no automatic download of potentially sensitive
   or large documents.
@@ -132,7 +132,7 @@ Every test is **PASS**, **FAIL** or **SKIPPED**. SKIPPED means *not verified*; i
 | `startedAt`, `durationMs` | timing |
 | `expected`, `actual`, `checks` | expected and actual behaviour; what was checked |
 | `request` | method, operation id, sanitized URL, authentication mode, request validation, `sent`, `reusedFrom` |
-| `response` | status, content type, size, duration, request id, API error code and message, required scopes, `Retry-After`, schema validation (status, schema, up to 20 issues) |
+| `response` | status, content type, size, duration, request id, API error code and message (the message only locally, not in the report), required scopes, `Retry-After`, schema validation (status, schema, up to 20 issues) |
 | `transportError`, `refusal` | for requests without an HTTP response, and for local policy refusals |
 
 | Category | Status | Meaning |
@@ -161,7 +161,9 @@ path) is accepted as well.
 
 Fourteen suites that create, issue, pay, correct, reverse and settle documents on **DEMO** and check the business rules of
 each answer, not only its status and schema. Select them with `--suite business` (or single suites) and confirm
-with `--allow-demo-writes`; in the Explorer, *Business* and the DEMO write opt-in checkbox.
+with `--allow-demo-writes`; in the Explorer, *Business* (or *All*: every read-only and business suite) and the DEMO write
+opt-in checkbox. **The data they create stays on DEMO**: contacts, items, issued documents and payments are never deleted or
+reset.
 
 | Suite | What it checks |
 | --- | --- |
@@ -198,8 +200,8 @@ with `--allow-demo-writes`; in the Explorer, *Business* and the DEMO write opt-i
   obligation for consumer invoices, no FINA route for business invoices) are SKIPPED `not-configured` with the
   server's reason, never PASSED.
 - **A write is never repeated automatically**: no retry after a timeout, a network error or a `429` (that test is
-  SKIPPED as not verified). Requests are paced as for the read-only suites; issue operations additionally follow
-  the `document_issue` rate class of `GET /capabilities`.
+  SKIPPED as not verified). Requests are paced as for the read-only suites; issue operations and reports additionally follow
+  the `document_issue` and `reports` rate classes of `GET /capabilities`.
 - **PROD: never.** The CLI refuses (exit 2), the Explorer refuses (400), the engine skips every business test
   (`prod-restricted`), the run context refuses every write outside DEMO, and the Core refuses automated PROD
   writes. `simulation_not_allowed` on PROD is therefore not tested.
@@ -254,7 +256,7 @@ SKIPPED `not-available`, depending on whether the loaded contract has the operat
 ```json
 {
   "reportType": "easyinvoice-api-test-report",
-  "reportSchemaVersion": 1,
+  "reportSchemaVersion": 2,
   "tool": { "name": "easyinvoice-api-test-runner", "version": "0.1.0-dev" },
   "run": { "startedAt": "…", "finishedAt": "…", "durationMs": 812, "outcome": "passed", "complete": true, "suites": ["connection", "smoke"], "tag": null },
   "target": { "baseUrl": "https://your-easyinvoice-server.example", "environment": "demo", "allowProdReads": false, "allowDemoWrites": false, "apiKey": "configured" },
@@ -273,13 +275,16 @@ SKIPPED `not-available`, depending on whether the loaded contract has the operat
   `{ "type": "invoice", "id": "1042", "kind": "invoice", "status": "issued", "number": "17-1-1", "externalRef": "atr-…-invoice", "parentId": null, "testId": "issuing.create-and-issue" }`.
 - `contract.source`: `published` (`openapi/`) or `candidate` (a local file given with `--candidate-spec`: not the
   accepted contract).
-- `reportSchemaVersion` changes when a field changes meaning or disappears; new fields may be added.
+- `reportSchemaVersion` changes when a field changes meaning or disappears; new fields may be added. Version 2 removed
+  `response.errorMessage` and replaces other server text by `[server text]`.
 
 **What a report never contains:** API keys or any key-shaped string, `Authorization` headers, cookies, response
 bodies (business data, invoice contents, documents), company names, or values taken from existing resources: their
-URLs show the template (`/contacts/{id}`). The business suites add only what they created themselves: ids,
+URLs show the template (`/contacts/{id}`). Text the server wrote (error messages, validation details, a value quoted by
+a failed check) can name a customer, so the report shows `[server text]` instead; only the contract's own words,
+numbers, dates and the run's own ids stay. The full text is in the local results (the Explorer page, the console). The business suites add only what they created themselves: ids,
 document numbers and their own run-tagged references. Redacting the key alone would not make an arbitrary response safe to
-share, so reports keep metadata only: status, content type, size, timing, request id, API error code and message,
+share, so reports keep metadata only: status, content type, size, timing, request id, API error code,
 scope names and validation findings. A report is written only where you ask; nothing is uploaded, there is no
 telemetry. Keep reports out of version control (`reports/` and `*.report.json` are git-ignored).
 
@@ -298,41 +303,38 @@ Events: `run-start` (planned totals), `suite-start`, `test-start`, `test-end` (r
 
 ## Live DEMO acceptance
 
-For the owner, with a real DEMO key and the DEMO server; automated tests use only local mock servers. The runner
-sends reads only (and three negative `GET /me` requests); it writes nothing.
+For the owner, in the Explorer, with an existing DEMO key. Automated tests use only local mock servers. The read-only
+suites write nothing; the business suites **create synthetic data that stays on DEMO** (contacts, items, issued DEMO
+documents, payments). Nothing is deleted or reset.
 
-1. `npm start`, select the DEMO connection (key set), open **Test Runner**. Confirm that nothing was sent yet and
-   that the server, DEMO badge, key hint and contract revision are right.
-2. **None**, then select *Connection and identity* only, **Run selected tests**: all six PASS, or a FAIL whose
-   reason names a real discrepancy (for example a contract revision the server does not report).
-3. **All**, **Run selected tests**: watch progress and counts; press **Cancel** once in a second run to see a
-   cancelled, incomplete run.
-4. Results: filter *Failed* and *Skipped*; every SKIPPED has a reason (a scope the key lacks, a capability the server
-   does not offer now, no existing resource, documents not downloaded, data isolation not verifiable). Expand a
-   PASS and a FAIL or SKIPPED; **Open in Request Builder** loads the request without sending it.
-5. **Export JSON report**; open the file and confirm that it contains no key, no `Authorization` header, no company
-   or contact names, and resource URLs as templates (`/contacts/{id}`).
-6. CLI, same server: `EASYINVOICE_API_KEY=… npm run api:test -- --base-url https://… --report reports/demo.json`;
-   compare counts with the Explorer run; `echo $?` gives 0, or 1 with a failure.
-7. Without a key: `npm run api:test -- --base-url https://… --no-key --suite connection` → NOT VERIFIED, exit 1.
-8. `npm run api:test -- --base-url https://… --env prod` → refused with exit 2 and nothing sent (no PROD request
-   is needed for this check).
+1. `npm ci && npm start`. Select the DEMO connection, or add one with its key. Open **Test Runner** and check the
+   server, the DEMO badge and the contract revision, 2026-12-18.r21. Nothing was sent yet.
+2. Press **All**, confirm *Allow this run to create and change data on DEMO*, then **Run selected tests**. The run takes
+   several minutes: it stays within the key's rate limit and waits for two simulated timeouts.
+3. **Failed**: only the known server defect below may appear. Open each failure: it shows the rule, expected and actual.
+   `connection.contract-revision` fails when the server runs another revision; then the rest of the run says little.
+   - *Known defect, revision r21:* a DEMO server answers a recorded payment with `obligations: null`, the contract says
+     object. Expected until the contract is corrected: `payments.partial` and `contract.success-schemas` FAIL with exactly
+     `body.obligations must be object`, and the payment tests that build on the first payment are SKIPPED.
+4. **Skipped**: every entry has a reason. Expected ones are in the table below.
+5. Run it a second time: the same results with a new run tag. Smoke tests that found no resource on an empty company now
+   find the data of the first run. Press **Cancel** in a third run: it ends as cancelled and incomplete.
+6. **Export JSON report** and look through it: no key, no customer or company name, no server message.
+7. The same run on the command line, with a key saved in the Explorer (*Remember API key on this device*):
+   `npm run api:test -- --connection "<name>" --suite all,business --allow-demo-writes --report reports/m04-demo.json`.
 
-**Acceptance of the document workflows (business suites, DEMO writes).** After the backend is deployed, when the
-DEMO server's `GET /capabilities` reports `api.contract` `2026-12-18.r21` (the published contract; no candidate file
-is needed; for a later revision, add `--candidate-spec <file>` with the owner's local copy, never committed here):
+| Suites | Need | Otherwise |
+| --- | --- | --- |
+| `reports`, `bank`, `attendance`, `bank-reconcile` | a company-model key with the `reports.*.read`, `bank.*` and `attendance.read` scopes; the bank and attendance features | SKIPPED |
+| `bank.transaction`, `bank.transactions-filtered`, `attendance.sheet`, `attendance.sheets-month` | an imported bank statement, a saved attendance sheet of this year | SKIPPED |
+| `margin` | the margin scheme switched on for the DEMO company, `margin_scheme.*` scopes | SKIPPED |
+| `advances`, `margin` | `reference_data.read` (a KPD code), `advances.*` scopes for the advances | SKIPPED |
+| `simulation`, `operations`, `recovery` | a company with a fiscal obligation (consumer invoices) and a FINA route (business invoices) | the tests of the missing channel are SKIPPED |
+| `permissions` | a restricted DEMO key, for example without `payments.correct` and `fiscalization.read`; run `permissions` with it separately | SKIPPED with a full key |
+| `environment.data-isolation`, `recovery.eracun-first-send`, document downloads in `smoke` | cannot be verified here | always SKIPPED |
 
-9. Save the DEMO connection's key in the Explorer (*Remember API key on this device*), then
-   `npm run api:test -- --connection "<name>" --suite business --allow-demo-writes --report reports/m04-demo.json`.
-   The run takes one to two minutes (two simulated timeouts are polled after about 20 s). Review every FAIL (expected,
-   actual, the rule) and every SKIPPED (the reason: company set-up, a scope, a channel the company does not
-   require). The console and `created` list what was made on DEMO.
-10. Run it again: a new tag, new references, the same results.
-11. Permission enforcement: create a restricted DEMO key without, for example, `payments.correct` and
-    `fiscalization.read` (in the web application, by the owner) and run `--suite permissions,payments`: the two
-    permission tests PASS and the payment correction is SKIPPED for the missing scope.
-12. In the Explorer (`npm start`), choose **Business**, confirm
-    the DEMO write opt-in and run: the same results as the CLI; *Created on DEMO* lists the resources.
+Optional check of the PROD protection (sends nothing): `npm run api:test -- --base-url https://… --env prod` ends with
+exit code 2.
 
 ## Webhook tester
 
@@ -412,10 +414,11 @@ revisions, the few additions they need: the `reversed` status, the retry's simul
 
 ## Limitations
 
+- Some operations have no business suite yet: see the [coverage gaps of M06](../../tasks/API-DEV-M06-business-test-suites.md#coverage-gaps-recorded-2026-12-19).
 - Permission enforcement needs a restricted DEMO key. The `advances` suite needs a KPD code from the
   catalogue (`reference_data.read`). The `reports` suite needs a company-model key; it sends up to nine requests of the
-  `reports` rate class (10 per minute on the server), so running it twice within a minute can leave tests SKIPPED
-  `rate-limited`. A first eRačun send cannot be tested on DEMO: every DEMO issue on a FINA route records its
+  `reports` rate class (10 per minute on the server). The runner paces this class within a run (with `smoke` it waits up
+  to a minute); two runs within a minute can still leave tests SKIPPED `rate-limited`. A first eRačun send cannot be tested on DEMO: every DEMO issue on a FINA route records its
   delivery at issue (confirmed by the API team), so `recovery.eracun-first-send` is always SKIPPED.
 - A successful bank reconciliation and its reversal cannot be tested through the API on DEMO: statements are
   imported in the web application only, so a DEMO bank ledger is empty. `bank-reconcile` checks the preview and the

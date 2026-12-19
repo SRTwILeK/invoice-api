@@ -5,10 +5,9 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { startExplorer, type ExplorerServer } from "../../src/server/app.ts";
 import { MockCredentialStore } from "../mock-credentials.ts";
-import { Browser, findBrowser, type Page } from "./browser.ts";
+import { Browser, BROWSER_REQUIRED, findBrowser, type Page } from "./browser.ts";
 
 const executable = findBrowser();
-const skip = executable ? false : process.env.CI ? false : "no Chrome, Chromium or Edge found (set EXPLORER_E2E_BROWSER)";
 const tid = (id: string) => `[data-testid="${id}"]`;
 const value = (id: string) => `document.querySelector('${tid(id)}').value`;
 
@@ -16,9 +15,9 @@ let ex: ExplorerServer;
 let browser: Browser;
 let page: Page;
 
-describe("Webhooks page in a real browser", { skip }, () => {
+describe("Webhooks page in a real browser", () => {
   before(async () => {
-    assert.ok(executable, "A browser is required in CI: install Chrome or set EXPLORER_E2E_BROWSER.");
+    assert.ok(executable, BROWSER_REQUIRED);
     ex = await startExplorer({ port: 0, persist: false, credentials: new MockCredentialStore() });
     browser = await Browser.launch(executable as string);
     page = await browser.newPage();

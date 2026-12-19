@@ -24,10 +24,18 @@ function jsonSuccess(op: OperationInfo): boolean {
   return ok !== undefined && (ok.content.length === 0 || ok.content.some((m) => /json/i.test(m.contentType)));
 }
 
-/** The list operation an operation's resource id comes from: GET /<first segment>, without parameters. */
-function listOperationFor(registry: OperationRegistry, op: OperationInfo): OperationInfo | undefined {
-  const first = op.pathTemplate.split("/").filter(Boolean)[0];
-  return registry.list({ status: "available", method: "GET" }).find((o) => o.pathTemplate === `/${first}` && o !== op);
+/**
+ * The list operation an operation's resource id comes from: the nearest documented GET above its first path
+ * parameter (/bank/transactions/{id} → /bank/transactions; /contacts/by-ref/{external_ref} → /contacts).
+ */
+export function listOperationFor(registry: OperationRegistry, op: OperationInfo): OperationInfo | undefined {
+  const segments = op.pathTemplate.split("/").filter(Boolean);
+  const reads = registry.list({ status: "available", method: "GET" });
+  for (let n = segments.findIndex((s) => s.startsWith("{")); n > 0; n--) {
+    const found = reads.find((o) => o !== op && o.pathTemplate === `/${segments.slice(0, n).join("/")}`);
+    if (found) return found;
+  }
+  return undefined;
 }
 
 function enumValue(schema: unknown): string | undefined {

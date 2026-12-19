@@ -1,7 +1,8 @@
 // Results and the JSON report. Every request and response is reduced through the Core's `toDiagnostic` (credentials
 // redacted, binary bodies never included) and then to metadata: status, content type, size, timing, request id,
 // the API error code and message, and validation findings. Response bodies are never part of a result or a report:
-// redacting the key would not make an arbitrary business response safe to share.
+// redacting the key would not make an arbitrary business response safe to share. The report goes one step further
+// than the local results: it carries no text a server wrote (share.ts).
 
 import { parseCapabilities, parseIdentity, redactText, redactUrl, redactValue, toDiagnostic, type ApiClient, type ValidationIssue } from "@easyinvoice/api-core";
 import type { Exchange, RunContext } from "./context.ts";
@@ -18,6 +19,7 @@ import {
   type TestCaseResult,
   type TestReport,
 } from "./model.ts";
+import { serverTextFilter } from "./share.ts";
 import { REJECTION_NOTE } from "./suites/authentication.ts";
 
 const MAX_ISSUES = 20;
@@ -115,7 +117,9 @@ function jsonOf(ctx: RunContext, key: string): unknown {
 }
 
 export function buildReport(input: ReportInput): TestReport {
-  const { client, ctx, results } = input;
+  const { client, ctx } = input;
+  const share = serverTextFilter(ctx);
+  const results = input.results.map(share.result);
   const profile = client.connection.profile;
   const contract = client.registry?.contract;
   const counts = countResults(results);
@@ -123,7 +127,8 @@ export function buildReport(input: ReportInput): TestReport {
   const caps = parseCapabilities(jsonOf(ctx, "op:capabilities"));
   const notes = [
     "SKIPPED means not verified: it is never a success. A run without any PASS is reported as not-verified.",
-    "Response bodies are not included: only status, content type, size, timing, request id, API error code and message, and validation findings.",
+    "Response bodies are not included: only status, content type, size, timing, request id, API error code, and validation findings.",
+    "Text written by the server (error messages, values quoted from a reply) is replaced by [server text]; the local results show it.",
   ];
   if (input.suites.some((s) => s.id === "authentication" || s.id === "environment")) notes.push(`Credential rejection tests: ${REJECTION_NOTE}`);
   if (profile.environment === "prod") notes.push("PROD: only known, implemented read operations are sent, and only with the explicit opt-in; negative tests are not run; no modifying request is ever sent.");
@@ -164,11 +169,11 @@ export function buildReport(input: ReportInput): TestReport {
     },
     server: identity || caps
       ? {
-          apiVersion: identity?.api.version ?? caps?.api.version,
-          contractRevision: identity?.api.contract ?? caps?.api.contract,
+          apiVersion: share.token(identity?.api.version ?? caps?.api.version),
+          contractRevision: share.token(identity?.api.contract ?? caps?.api.contract),
           environment: identity?.key.environment ?? caps?.environment,
-          accessModel: identity?.key.accessModel ?? caps?.key.accessModel,
-          scopes: identity?.key.scopes ?? caps?.key.scopes ?? [],
+          accessModel: share.token(identity?.key.accessModel ?? caps?.key.accessModel),
+          scopes: (identity?.key.scopes ?? caps?.key.scopes ?? []).map((s) => share.token(s)),
           rateLimitPerMinute: caps?.limits.rate.keyPerMinute,
         }
       : null,
@@ -177,7 +182,7 @@ export function buildReport(input: ReportInput): TestReport {
       const tests = results.filter((r) => r.suite === s.id);
       return { id: s.id, title: s.title, durationMs: tests.reduce((n, t) => n + t.durationMs, 0), counts: countResults(tests), tests };
     }),
-    created: ctx.created.map((c) => ({ ...c })),
+    created: ctx.created.map(share.created),
     notes,
   };
   // A last pass over every string: nothing key-shaped survives, whatever a server echoed.

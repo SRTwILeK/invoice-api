@@ -110,6 +110,9 @@ const MAX_RETRY_AFTER_WAIT_S = 30;
 /** Operations in the server's `document_issue` rate class: paced by that class's limit as well. */
 const ISSUE_CLASS = new Set(["invoiceIssue", "invoiceCreateAndIssue", "invoiceStorno", "invoiceCreditNote"]);
 
+/** Operations in the server's `reports` rate class (per key): the smoke and reports suites together exceed it. */
+const REPORTS_CLASS = new Set(["reportSales", "reportVat", "reportReceivables", "reportMarginScheme"]);
+
 export class RunContext {
   readonly client: ApiClient;
   readonly registry: OperationRegistry;
@@ -122,6 +125,8 @@ export class RunContext {
   readonly pacer: RequestPacer;
   /** Paces the `document_issue` rate class (unlimited until the server states a class limit). */
   readonly issuePacer = new RequestPacer({ perMinute: 1_000_000 });
+  /** Paces the `reports` rate class (one request below its limit, so that the reports suite fits into a minute). */
+  readonly reportsPacer: RequestPacer;
   readonly exchanges: Exchange[] = [];
   readonly created: CreatedResource[] = [];
   /** The test currently running (set by the engine). */
@@ -130,7 +135,7 @@ export class RunContext {
   readonly #onWait: (ms: number, reason: string) => void;
   #stopped: Skip | undefined;
 
-  constructor(options: { client: ApiClient; registry: OperationRegistry; allowProdReads: boolean; allowDemoWrites?: boolean; tag?: string; signal: AbortSignal | undefined; pacer?: RequestPacer; onWait?: (ms: number, reason: string) => void }) {
+  constructor(options: { client: ApiClient; registry: OperationRegistry; allowProdReads: boolean; allowDemoWrites?: boolean; tag?: string; signal: AbortSignal | undefined; pacer?: RequestPacer; reportsPacer?: RequestPacer; onWait?: (ms: number, reason: string) => void }) {
     this.client = options.client;
     this.registry = options.registry;
     this.allowProdReads = options.allowProdReads;
@@ -138,6 +143,7 @@ export class RunContext {
     this.tag = options.tag ?? runTag();
     this.signal = options.signal;
     this.pacer = options.pacer ?? new RequestPacer();
+    this.reportsPacer = options.reportsPacer ?? new RequestPacer({ perMinute: 1_000_000, share: 0.9 });
     this.#onWait = options.onWait ?? (() => {});
   }
 
@@ -216,6 +222,11 @@ export class RunContext {
         throw new Cancelled();
       });
     }
+    if (planned.operationId && REPORTS_CLASS.has(planned.operationId)) {
+      await this.reportsPacer.acquire(this.signal, this.#onWait).catch(() => {
+        throw new Cancelled();
+      });
+    }
     this.checkCancelled();
     const result = await this.client.execute(prepared, context, this.signal ? { signal: this.signal } : {});
     if (this.signal?.aborted) throw new Cancelled();
@@ -287,6 +298,7 @@ export class RunContext {
       this.pacer.setPerMinute(capabilities?.limits.rate.keyPerMinute);
       const issueLimit = capabilities?.limits.rate.classes.document_issue;
       if (issueLimit !== undefined && issueLimit > 0) this.issuePacer.setPerMinute(issueLimit);
+      this.reportsPacer.setPerMinute(capabilities?.limits.rate.classes.reports);
       return { exchange, capabilities };
     });
   }

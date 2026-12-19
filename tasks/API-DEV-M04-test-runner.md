@@ -1,8 +1,13 @@
 # API-DEV-M04: Test Runner V1
 
-Status: **REVIEW** (implemented 2026-12-16; extended 2026-12-17 with the acceptance suite for the backend's document workflows, see
-[Extension](#extension-document-workflow-acceptance-suite-2026-12-17); awaiting the owner's inspection of the graphical Test
-Runner and the live DEMO run after the backend deployment)
+Status: **REVIEW / AWAITING LIVE DEMO ACCEPTANCE**. Open: the owner's live DEMO run
+([steps](../packages/test-runner/README.md#live-demo-acceptance)).
+
+**Current state (2026-12-19):** 23 suites (9 read-only, 14 business workflow suites on DEMO with opt-in), one engine for
+the CLI and the Explorer, the webhook tester. The suites run against the published contract, revision 2026-12-18.r21;
+no candidate file is needed. Everything below is the record of how the milestone got here: statements in it
+(revisions, test counts, "not published") were true on their date. The last entry is
+[the functional audit](#functional-audit-2026-12-19).
 
 ## Goal
 
@@ -336,8 +341,7 @@ revision.
   `examples/webhooks/` (PHP and Node.js, minimal and production), all marked planned. `tests/examples/webhooks.test.ts`
   runs every receiver against the webhook tester and checks the guide's signature example. External references are
   never in an event. The r21 export changes only the version in the release specification
-  and adds the planned webhooks to the preview. It is prepared as a separate commit on the local branch `webhooks-r21`;
-  `main` stays at r20 until the server release and the owner's instruction to publish. Open: a live delivery.
+  and adds the planned webhooks to the preview. r21 was published on `main` the same day. Open: a live delivery.
 - **r19 accepted and published (2026-12-17).** API-01 reported the owner's acceptance of r19 (the backend's API
   milestones technically complete); the owner instructed the publication here. The export reviewed 23 items: 17
   changed texts got new public rewrites, 6 texts naming a backend sub-project got rewrites (the scan now catches a
@@ -358,7 +362,37 @@ revision.
   that older texts carry are already covered by reviewed public rewrites. This is the review work for the day the
   owner instructs publication; `openapi/` stays at `2026-12-16` until then.
 
+### Functional audit (2026-12-19)
+
+Focused audit on the owner's instruction; accepted by the owner the same day. The published contract equals the backend's committed contract (r21); a newer
+candidate exists but is not accepted, so it is not published.
+
+- **Documentation status:** the roadmap, this record, M06, the README and the live acceptance steps state the current state.
+- **Smoke resource ids:** the list operation is now the nearest documented list above the id
+  (`/bank/transactions/{id}` → `/bank/transactions`). Before, the nested bank and attendance reads were always SKIPPED.
+- **Report privacy:** the exported report no longer contains text written by the server (error messages, quoted
+  values, unexpected property names); the local results keep it. `reportSchemaVersion` is 2. Key-shaped text is now also
+  redacted in the local reasons and checks.
+- **Reports rate class:** `smoke` and `reports` in one run sent up to 13 report requests, the server allows 10 per
+  minute; after a `429` with a long wait the rest of the run was SKIPPED. Report requests are now paced.
+- **Passes without proof:** `bank.transactions-filtered` and `attendance.sheets-month` passed on an empty company
+  although nothing could be checked; they are now SKIPPED there.
+- **DEMO data:** the page and the CLI already say that business tests create data that is not deleted; the page also says
+  that it stays on DEMO. New button *All*: every read-only and business suite.
+- **Browser tests:** `npm run test:e2e` fails when no browser is found or no test was executed; before, it ended with
+  success and 0 tests.
+- **Explorer mock API:** it answered a key of the other environment with `401 environment_mismatch` (the finding of
+  2026-12-16 above). It now follows the contract: an unknown key is `401 unauthorized`, a valid key on the other
+  environment's path `403 environment_mismatch`.
+- **Coverage gaps** are recorded in [M06](API-DEV-M06-business-test-suites.md#coverage-gaps-recorded-2026-12-19).
+
 ### Findings for the owner (for API-01)
+
+- **Contract mismatch in r21 (open, for the backend's next contract revision):** two fields documented as objects can be
+  `null`. `obligations` in the reply of `POST /invoices/{id}/payments`: expected on every DEMO payment, so
+  `payments.partial` and `contract.success-schemas` fail in the live run until it is corrected. `advances` in
+  `GET /invoices/{id}` and `GET /invoices/by-ref/{external_ref}` with `include=advances`, for a document that settles no
+  advance; no suite requests it. The client-side validation stays strict.
 
 - **r14 operation texts name internal implementation details (for publication).** The summaries or descriptions
   of the three report operations, the `Report` schema and the eRačun send operation named internal functions of

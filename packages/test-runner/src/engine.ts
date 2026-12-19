@@ -2,7 +2,7 @@
 // another, reports progress as events, honours cancellation and builds the report. It sends nothing itself: every
 // request goes through the run context, the Core's client and the Core's policy.
 
-import type { ApiClient } from "@easyinvoice/api-core";
+import { redactText, type ApiClient } from "@easyinvoice/api-core";
 import { Cancelled, RunContext, Skip, skipReasonFor } from "./context.ts";
 import { isWriteSuite, type Counts, type Replay, type ResultCategory, type SuiteId, type TestCaseResult, type TestReport } from "./model.ts";
 import type { RequestPacer } from "./pacer.ts";
@@ -34,6 +34,7 @@ export interface RunOptions {
   readonly signal?: AbortSignal;
   readonly onEvent?: (event: RunEvent) => void;
   readonly pacer?: RequestPacer;
+  readonly reportsPacer?: RequestPacer;
 }
 
 export interface RunResult {
@@ -59,6 +60,7 @@ export async function runTests(options: RunOptions): Promise<RunResult> {
     ...(options.tag ? { tag: options.tag } : {}),
     signal: options.signal,
     ...(options.pacer ? { pacer: options.pacer } : {}),
+    ...(options.reportsPacer ? { reportsPacer: options.reportsPacer } : {}),
     onWait: (ms, reason) => emit({ type: "wait", ms, reason }),
   });
   const environment = client.connection.profile.environment;
@@ -140,13 +142,13 @@ async function runCase(ctx: RunContext, testCase: TestCase, suite: SuiteId): Pro
     status: outcome.status,
     category: outcome.category,
     skipReason: outcome.status === "SKIPPED" && outcome.category ? skipReasonFor(outcome.category) : undefined,
-    reason: outcome.reason,
+    reason: outcome.reason === undefined ? undefined : redactText(outcome.reason),
     verification: outcome.status === "SKIPPED" ? "none" : outcome.verification,
     startedAt: startedAt.toISOString(),
     durationMs,
     expected: outcome.expected,
-    actual: outcome.actual,
-    checks: outcome.checks ?? [],
+    actual: outcome.actual === undefined ? undefined : redactText(outcome.actual),
+    checks: (outcome.checks ?? []).map((c) => redactText(c)),
     ...summary,
   };
   return { result, replay: ex?.replay };

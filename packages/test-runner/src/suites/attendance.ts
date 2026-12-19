@@ -56,7 +56,12 @@ export const attendanceSuite: SuiteDefinition = {
       await requireCompanyOperation(ctx, "attendanceSheets", WHAT);
       const year = Number(zagrebDate().slice(0, 4));
       const ex = await ctx.request({ key: "att:sheets-month", operationId: "attendanceSheets", query: { year: String(year), month: "1" } });
-      return judgeRead(ex, `200 AttendanceSheetList: year ${year}, month 1 only`, (j) => sheetPeriod(j, year, 1));
+      const outcome = judgeRead(ex, `200 AttendanceSheetList: year ${year}, month 1 only`, (j) => sheetPeriod(j, year, 1));
+      // Without any sheet this year an empty answer does not prove the filter.
+      const all = jsonOf(await sheets(ctx));
+      return outcome.status === "PASS" && (!all || items(all).length === 0)
+        ? skip("missing-prerequisite", "No saved attendance sheet this year, so the month filter could not be checked.", { expected: outcome.expected, actual: outcome.actual, exchange: ex })
+        : outcome;
     }),
     t("sheet", "GET /attendance/sheets/{id}: one saved sheet with its days", async (ctx) => {
       await requireCompanyOperation(ctx, "attendanceSheetGet", WHAT);

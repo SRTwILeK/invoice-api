@@ -2,13 +2,15 @@
 // progress, cancellation, the DEMO/PROD rules and what a report may contain.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { after, describe, it } from "node:test";
 import { ApiClient, createConnection, type Environment } from "@easyinvoice/api-core";
 import { loadRegistry } from "../src/cli.ts";
 import { RunContext, Skip } from "../src/context.ts";
 import { exitCode, listSuites, runTests, serializeReport, SUITE_IDS, type RunEvent, type SuiteId, type TestCaseResult } from "../src/index.ts";
-import { smokeOperations } from "../src/suites/smoke.ts";
+import { RequestPacer } from "../src/pacer.ts";
+import { listOperationFor, smokeOperations } from "../src/suites/smoke.ts";
 import { DATA, REPOSITORY_ROOT, startRunnerMock, type RunnerMock } from "./mock-api.ts";
 
 const registry = loadRegistry(path.join(REPOSITORY_ROOT, "openapi"), "release");
@@ -317,6 +319,40 @@ describe("PROD rules", () => {
   });
 });
 
+describe("rate classes", () => {
+  it("paces the reports class, so that smoke and reports together stay within 10 per minute", async () => {
+    const m = await mock();
+    let now = 0;
+    const waits: number[] = [];
+    const reportsPacer = new RequestPacer({ perMinute: 1_000_000, share: 0.9, now: () => now, sleep: async (ms) => { waits.push(ms); now += ms; } });
+    const ctx = new RunContext({ client: client(m), registry, allowProdReads: false, signal: undefined, reportsPacer });
+    await ctx.capabilities(); // states reports: 10
+    for (let i = 0; i < 13; i++) await ctx.request({ key: `r${i}`, operationId: "reportSales" });
+    assert.deepEqual(waits, [60_000], "nine in the first minute, the rest after it");
+    await ctx.request({ key: "other", operationId: "companyGet" });
+    assert.equal(waits.length, 1, "other requests are not held back");
+  });
+});
+
+describe("smoke: where a resource id comes from", () => {
+  it("finds the nearest documented list, also for nested resources", () => {
+    const list = (id: string) => {
+      const op = registry.get(id);
+      assert.ok(op, id);
+      return listOperationFor(registry, op)?.operationId;
+    };
+    assert.equal(list("bankTransactionGet"), "bankTransactionsList");
+    assert.equal(list("attendanceSheetGet"), "attendanceSheets");
+    assert.equal(list("contactGet"), "contactsList");
+    assert.equal(list("contactByRef"), "contactsList");
+    assert.equal(list("itemBySku"), "itemsList");
+    assert.equal(list("invoiceRelated"), "invoicesList");
+    assert.equal(list("operationGet"), "operationsList");
+    // Every read with an id has a list, so none is skipped for want of one.
+    for (const op of smokeOperations(registry, "demo").filter((o) => /\{(id|external_ref|sku|operation_id)\}/.test(o.pathTemplate))) assert.ok(listOperationFor(registry, op), op.operationId);
+  });
+});
+
 describe("reports", () => {
   it("contain no credentials, no response bodies and no business data", async () => {
     const m = await mock();
@@ -325,17 +361,47 @@ describe("reports", () => {
     const text = serializeReport(report);
     const parsed = JSON.parse(text);
     assert.equal(parsed.reportType, "easyinvoice-api-test-report");
-    assert.equal(parsed.reportSchemaVersion, 1);
+    assert.equal(parsed.reportSchemaVersion, 2);
     for (const secret of [m.keys.demo, m.keys.demo.split(".")[1] as string, m.keys.prod.split(".")[1] as string]) assert.ok(!text.includes(secret), "a key secret leaked");
     assert.ok(!/authorization|bearer/i.test(text), "authorization header in the report");
     for (const marker of [DATA.contact.name, DATA.contact.external_ref, DATA.item.sku, DATA.item.external_ref, DATA.invoice.external_ref, "Example Trade", "HR0000000000000000000", `/${DATA.contact.id}`]) {
       assert.ok(!text.includes(marker), `business data in the report: ${marker}`);
     }
     assert.ok(text.includes("/contacts/{id}") && text.includes("/contacts/by-ref/{external_ref}"), "resource values are shown as templates");
-    assert.match(text, /echo inv_demo_a1b2c3d4e5\.\[REDACTED\]/);
+    assert.ok(!text.includes("echo"), "the server's message is not in the report");
     const counts = report.suites.reduce((n, s) => n + s.counts.total, 0);
     assert.equal(counts, report.summary.total);
     assert.equal(report.summary.passed + report.summary.failed + report.summary.skipped, report.summary.total);
+  });
+
+  it("leave out every text the server wrote; the local results keep it", async () => {
+    const m = await mock();
+    const secret = m.keys.demo.split(".")[1] as string;
+    const person = "Ana Synthetic-Horvat";
+    const email = "ana.horvat@customer.example";
+    const oib = "12345678903";
+    const invoice = "INV-2026/000123";
+    const message = `Buyer ${person} <${email}>, OIB ${oib}, invoice ${invoice}, "Straße", key ${m.keys.demo}, secret ${secret}`;
+    const example = JSON.parse(readFileSync(path.join(REPOSITORY_ROOT, "examples", "responses", "me.json"), "utf8"));
+    m.override = (_m, p) => {
+      // An error message and details; a value a test quotes; an unexpected property and a wrong type.
+      if (p === "/bank-accounts") return { status: 500, body: { error: { code: "internal", message, request_id: person, details: [{ field: email, code: person, message: oib }] } }, headers: { "x-request-id": person } };
+      if (p === "/me") return { status: 200, body: { ...example, key: { ...example.key, environment: "demo", scopes: m.scopes }, api: { version: "1", contract: `${person} ${invoice}` } } };
+      if (p === "/company") return { status: 200, body: { public_id: 42, name: person, [email]: oib } };
+      return undefined;
+    };
+    const { report, results } = await run(m);
+    const text = serializeReport(report);
+    for (const private_ of [person, "Horvat", email, oib, invoice, secret, "Straße"]) assert.ok(!text.includes(private_), `server text in the report: ${private_}`);
+    // Still useful: status, code, rule and expectation.
+    const shared = byId(report.suites.flatMap((s) => s.tests), "smoke.bankAccountsList");
+    assert.match(shared.reason ?? "", /HTTP 500 internal: \[server text\]/);
+    assert.equal(shared.response?.errorCode, "internal");
+    assert.match(byId(report.suites.flatMap((s) => s.tests), "connection.contract-revision").reason ?? "", /The server runs contract revision \[server text\]/);
+    // The local results keep the diagnostics, without the key.
+    const local = byId(results, "smoke.bankAccountsList");
+    assert.ok(local.response?.errorMessage?.includes(person) && local.reason?.includes(email));
+    assert.ok(!JSON.stringify(results).includes(m.keys.demo));
   });
 
   it("a run with only skipped tests is not verified and exits non-zero", async () => {

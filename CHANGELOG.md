@@ -7,6 +7,23 @@ Changes of the EasyInvoice API itself are recorded in the [API changelog](docs/a
 
 ## [Unreleased]
 
+### Fixed (API-DEV-M04, in review)
+
+- **Test report safe to share:** the exported JSON report no longer contains text written by the server (error messages,
+  quoted values, unexpected property names); it shows `[server text]`. The Explorer page and the console keep the full
+  text. `reportSchemaVersion` is now 2 (`response.errorMessage` removed).
+- **Smoke tests of nested resources:** `GET /bank/transactions/{id}` and `GET /attendance/sheets/{id}` take their id from
+  their own list; they were always SKIPPED before.
+- **Reports rate class:** the runner paces the report requests within the server's limit (10 per minute). A run of all
+  suites sent up to 13 at once; the resulting `429` could stop the rest of the run.
+- **No pass without proof:** the bank filter test and the attendance month test are SKIPPED when there is no data to check.
+- **Test Runner page:** button *All* selects every read-only and business suite (DEMO only, with the write opt-in).
+- **Browser tests:** `npm run test:e2e` fails when no browser is found or no test was executed, and says how to set
+  `EXPLORER_E2E_BROWSER`.
+- **Explorer mock API:** rejects keys of the other environment as the contract documents.
+- Status statements in the README, the roadmap and the milestone records brought up to date; a shorter live DEMO
+  acceptance procedure.
+
 ### Added (API-DEV-M04, in review)
 
 - **Published contract revision 2026-12-18.r21** (accepted by the owner on 2026-12-19; production verification pending,

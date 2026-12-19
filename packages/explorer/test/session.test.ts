@@ -275,7 +275,9 @@ describe("negative testing", () => {
     assert.equal(r.entry.outcome, "auth-failure");
     assert.equal(mock.requests.at(-1)?.headers.authorization, undefined);
     r = await send(conn.id, { negative: true, negativeAuth: "environment-mismatch", operationId: "me" });
-    assert.equal(r.entry.record.response?.error?.code, "environment_mismatch");
+    // A synthetic key of the other environment is an unknown key: rejected as such.
+    assert.equal(r.entry.record.response?.status, 401);
+    assert.equal(r.entry.record.response?.error?.code, "unauthorized");
     assert.match(String(mock.requests.at(-1)?.headers.authorization), /^Bearer inv_prod_/);
     assert.ok(r.entry.negative);
   });

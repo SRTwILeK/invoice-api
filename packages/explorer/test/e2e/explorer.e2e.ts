@@ -11,12 +11,10 @@ import { after, before, describe, it } from "node:test";
 import { startExplorer, type ExplorerServer } from "../../src/server/app.ts";
 import { startMockApi, type MockApi } from "../mock-api.ts";
 import { MockCredentialStore } from "../mock-credentials.ts";
-import { Browser, findBrowser, type Page } from "./browser.ts";
+import { Browser, BROWSER_REQUIRED, findBrowser, type Page } from "./browser.ts";
 
 const executable = findBrowser();
 const shots = process.env.EXPLORER_E2E_SCREENSHOTS;
-// In CI a browser is required: a missing one must not turn into a silent skip.
-const skip = executable ? false : process.env.CI ? false : "no Chrome, Chromium or Edge found (set EXPLORER_E2E_BROWSER)";
 
 let mock: MockApi;
 let ex: ExplorerServer;
@@ -71,9 +69,9 @@ const helpInViewport = () => page.eval<boolean>(`(() => { const r = document.que
 /** Every value of the Request Builder's form, to prove that the help changes none of them. */
 const formState = () => page.eval<string>(`JSON.stringify([...document.querySelectorAll('.builder input, .builder select, .builder textarea')].map((e) => [e.value, e.checked]))`);
 
-describe("Explorer in a real browser", { skip }, () => {
+describe("Explorer in a real browser", () => {
   before(async () => {
-    assert.ok(executable, "A browser is required in CI: install Chrome or set EXPLORER_E2E_BROWSER.");
+    assert.ok(executable, BROWSER_REQUIRED);
     mock = await startMockApi();
     ex = await startExplorer({ port: 0, persist: false, credentials });
     browser = await Browser.launch(executable);

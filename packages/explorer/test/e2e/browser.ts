@@ -7,6 +7,8 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+export const BROWSER_REQUIRED = "no Chrome, Chromium or Edge was found. Install one, or set EXPLORER_E2E_BROWSER to the full path of the browser's executable.";
+
 /** The browser to drive: EXPLORER_E2E_BROWSER, or the usual install locations. */
 export function findBrowser(): string | undefined {
   const fromEnv = process.env.EXPLORER_E2E_BROWSER ?? process.env.CHROME_PATH;

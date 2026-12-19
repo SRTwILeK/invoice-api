@@ -1,6 +1,8 @@
 # API-DEV-M06: Business test suites
 
-Status: not started (incremental; follows the backend API project API-01)
+Status: not started (incremental; follows the backend API project API-01). The suites listed below were largely written
+within M04 on the owner's instruction (2026-12-17); what is still missing is listed under
+[Coverage gaps](#coverage-gaps-recorded-2026-12-19).
 
 ## Goal
 
@@ -27,6 +29,20 @@ repository.
 | External references | uniqueness, conflict (`409`), lookups, claims |
 | Idempotency | replay with the same key, conflicting replay, lost-reply recovery |
 | Full invoice workflows | end-to-end scenarios combining the above |
+
+## Coverage gaps (recorded 2026-12-19)
+
+Found by the M04 audit. They block neither M04 nor its acceptance; nothing here is implemented yet.
+
+| Gap | Operations or rule | Note |
+| --- | --- | --- |
+| VIES check of a contact | `POST /contacts/{id}/vies` | asks an external service: the result cannot be fixed in a test |
+| Claiming a reference for a contact or an item | `POST /contacts/{id}/external-refs`, `POST /items/{id}/external-refs` | claiming for a document is covered |
+| Replacing an item | `PUT /items/{id}` | creating one is covered |
+| Pass-through lines and the Night unit | `vat_category: N`, the unit on a line (r13) | |
+| Refusals for documents priced including VAT | `409 price_basis_unsupported` (r20) | the API cannot create such a document; one made in the web application is needed |
+| `include=advances` of an invoice | `GET /invoices/{id}`, `GET /invoices/by-ref/{external_ref}` | the settlement plan itself is covered |
+| A real webhook delivery | planned webhooks (r21) | possible only when a server sends webhooks |
 
 ## Rules
 

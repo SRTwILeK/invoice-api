@@ -7,10 +7,9 @@ import { after, before, describe, it } from "node:test";
 import { startExplorer, type ExplorerServer } from "../../src/server/app.ts";
 import { startRunnerMock, type RunnerMock } from "../../../test-runner/test/mock-api.ts";
 import { MockCredentialStore } from "../mock-credentials.ts";
-import { Browser, findBrowser, type Page } from "./browser.ts";
+import { Browser, BROWSER_REQUIRED, findBrowser, type Page } from "./browser.ts";
 
 const executable = findBrowser();
-const skip = executable ? false : process.env.CI ? false : "no Chrome, Chromium or Edge found (set EXPLORER_E2E_BROWSER)";
 const tid = (id: string) => `[data-testid="${id}"]`;
 
 let mock: RunnerMock;
@@ -18,9 +17,9 @@ let ex: ExplorerServer;
 let browser: Browser;
 let page: Page;
 
-describe("Test Runner page in a real browser", { skip }, () => {
+describe("Test Runner page in a real browser", () => {
   before(async () => {
-    assert.ok(executable, "A browser is required in CI: install Chrome or set EXPLORER_E2E_BROWSER.");
+    assert.ok(executable, BROWSER_REQUIRED);
     // A key with one business scope, and one endpoint that breaks the contract: a run with passes and a failure.
     mock = await startRunnerMock({ scopes: ["company.read"] });
     mock.override = (_m, p) => (p === "/bank-accounts" ? { status: 200, body: { items: "not-a-list" } } : undefined);
@@ -61,6 +60,10 @@ describe("Test Runner page in a real browser", { skip }, () => {
     // Business workflows: run stays disabled until the DEMO write opt-in is confirmed.
     await page.click(tid("runner-select-business"));
     await page.waitFor(`document.querySelector('${tid("runner-suite-issuing")}').checked && !!document.querySelector('${tid("runner-demo-writes")}')`);
+    assert.equal(await page.eval(`document.querySelector('${tid("runner-run")}').disabled`), true);
+    await page.click(tid("runner-select-everything"));
+    await page.waitFor(`document.querySelector('${tid("runner-suite-smoke")}').checked`);
+    assert.equal(await page.eval(`[...document.querySelectorAll('[data-testid^="runner-suite-"]')].every((c) => c.checked)`), true);
     assert.equal(await page.eval(`document.querySelector('${tid("runner-run")}').disabled`), true);
     await page.click(tid("runner-demo-optin"));
     await page.waitFor(`!document.querySelector('${tid("runner-run")}').disabled`);

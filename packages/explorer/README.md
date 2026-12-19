@@ -141,10 +141,10 @@ as `npm run api:test`.
 
 - **Configuration** (left): the active connection, its server, environment and key status (hint only), the
   specification (release, preview, or the candidate file given at start) and its contract revision; the suites with
-  descriptions and test counts, individually selectable, *Read-only* (the default selection) / *Business* / *None*;
+  descriptions and test counts, individually selectable, *Read-only* (the default selection) / *Business* / *All* (both, DEMO only) / *None*;
   for a PROD connection, the explicit opt-in to automated reads. The **business workflow** suites (marked *writes,
   DEMO only*) are disabled on a PROD connection; selecting one shows what they create and requires the **DEMO write
-  opt-in** checkbox for that run. Nothing runs until **Run selected tests** is pressed. Switching connection in the
+  opt-in** checkbox for that run. What they create stays on DEMO: nothing is deleted or reset. Nothing runs until **Run selected tests** is pressed. Switching connection in the
   header switches the target.
 - **Execution**: running test (*n of m*), the current suite and test, a progress bar, elapsed time, live
   PASS/FAIL/SKIPPED counts, the pacing wait when the rate limit is near, and **Cancel** (aborts the active request,
@@ -157,7 +157,7 @@ as `npm run api:test`.
   **Open in Request Builder** loads that request (with its real path values, and the body and headers of a write)
   for manual investigation; it is never sent until you press Send (not offered for a candidate run: the Request
   Builder works with the published specifications). **Export JSON report** downloads the run's report (no credentials, no response
-  bodies). The last five runs of the session can be reopened and cleared; nothing is saved to disk.
+  bodies, no text written by the server). The last five runs of the session can be reopened and cleared; nothing is saved to disk.
 
 The server runs the tests (the browser only starts, polls and cancels them), so the API key never reaches the
 page. On PROD only known, implemented reads are sent and only with the opt-in; negative tests and business
@@ -203,9 +203,11 @@ npm run test:explorer   # server, session, saved keys (mock credential store), c
 npm run test:e2e        # real-browser tests: Explorer smoke test and Test Runner page (headless Chrome, Chromium or Edge)
 ```
 
-The end-to-end test looks for an installed Chrome, Chromium or Edge; set `EXPLORER_E2E_BROWSER` to the browser's
-executable to choose one, and `EXPLORER_E2E_SCREENSHOTS` to a folder to save screenshots. Outside CI it is skipped
-when no browser is found; in CI a missing browser fails it.
+`npm run test:e2e` looks for an installed Chrome, Chromium or Edge in the usual places. If yours is elsewhere, set
+`EXPLORER_E2E_BROWSER` to the full path of its executable, for example
+`EXPLORER_E2E_BROWSER="/path/to/Google Chrome.app/Contents/MacOS/Google Chrome" npm run test:e2e`. The command fails when
+no browser is found or no test was executed, and prints the number of executed tests. `EXPLORER_E2E_SCREENSHOTS` names a
+folder to save screenshots in.
 
 `EXPLORER_KEYCHAIN_TEST=1 node --test test/keychain.integration.ts` (from this folder) checks saving, restoring and
 deleting against the real credential store of the machine, with synthetic keys only; it is not part of `npm test`

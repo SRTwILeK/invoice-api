@@ -24,6 +24,7 @@ company, on the owner's authorisation. Do not assume an operation is usable in p
 | Operations in the contract | 67 |
 | Implemented (`x-status: available`) | **67** |
 | Planned (`x-status: planned`) | 0 |
+| Planned webhooks (preview specification only) | 10 |
 | Schemas: release specification / preview specification | 80 / 99 |
 
 ## Implemented operations

@@ -77,8 +77,9 @@ export async function startMockApi(): Promise<MockApi> {
     const auth = req.headers.authorization;
     if (!auth) return send(res, 401, { error: { code: "unauthorized", message: "Missing API key.", request_id: rid } }, rid);
     const key = auth.replace(/^Bearer\s+/i, "");
-    if (!key.startsWith(`inv_${env}_`)) return send(res, 401, { error: { code: "environment_mismatch", message: `This is the ${env.toUpperCase()} API; the key belongs to another environment.`, request_id: rid } }, rid);
-    if (key !== mock.keys[env]) return send(res, 401, { error: { code: "unauthorized", message: "The API key is not valid.", request_id: rid } }, rid);
+    // As documented: the key is verified first, then its environment.
+    if (key !== mock.keys.demo && key !== mock.keys.prod) return send(res, 401, { error: { code: "unauthorized", message: "The API key is not valid.", request_id: rid } }, rid);
+    if (key !== mock.keys[env]) return send(res, 403, { error: { code: "environment_mismatch", message: `This is the ${env.toUpperCase()} API; the key belongs to another environment.`, request_id: rid } }, rid);
 
     if (req.method === "GET" && p === "/me") {
       const me = example("me.json");

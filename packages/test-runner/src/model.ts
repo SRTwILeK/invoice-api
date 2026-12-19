@@ -87,6 +87,7 @@ export interface ResponseSummary {
   readonly requestId: string | undefined;
   /** From the API error envelope of a 4xx/5xx response. */
   readonly errorCode: string | undefined;
+  /** The server's own words: shown locally, never in a report. */
   readonly errorMessage: string | undefined;
   readonly requiredScopes: readonly string[] | undefined;
   readonly retryAfter: string | undefined;
@@ -180,7 +181,8 @@ export interface Counts {
 export type RunOutcome = "passed" | "failed" | "not-verified" | "cancelled";
 
 export const REPORT_TYPE = "easyinvoice-api-test-report";
-export const REPORT_SCHEMA_VERSION = 1;
+/** 2: server text (error messages, values quoted from replies) is no longer part of a report. */
+export const REPORT_SCHEMA_VERSION = 2;
 export const RUNNER_VERSION = "0.1.0-dev";
 
 export interface TestReport {

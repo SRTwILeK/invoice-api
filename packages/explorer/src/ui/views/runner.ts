@@ -96,10 +96,11 @@ export function mountRunner(host: HTMLElement): () => void {
         h("div", { class: "rc-suites-head" }, h("h3", null, "Test suites"), h("div", { class: "rc-select" },
           button("Read-only", { small: true, kind: "ghost", testid: "runner-select-all", title: "Every read-only suite", disabled: running, onClick: select((s) => !s.writes) }),
           firstWrite ? button("Business", { small: true, kind: "ghost", testid: "runner-select-business", title: "The business workflow suites (DEMO writes) and contract validation", disabled: running || prod, onClick: select((s) => s.writes || s.id === "contract") }) : null,
+          firstWrite ? button("All", { small: true, kind: "ghost", testid: "runner-select-everything", title: "Every read-only and business suite (DEMO writes)", disabled: running || prod, onClick: select(() => true) }) : null,
           button("None", { small: true, kind: "ghost", testid: "runner-select-none", disabled: running, onClick: () => { state.selected = new Set(); renderConfig(); } }),
         )),
         h("div", { class: "rc-suites" }, suites.flatMap((s) => [
-          s.id === firstWrite ? h("div", { class: "rc-group muted small", "data-testid": "runner-business-group" }, icon("alert", 12), "Business workflows: create contacts, items, issued DEMO documents and payments. DEMO only, never selected by default.") : null,
+          s.id === firstWrite ? h("div", { class: "rc-group muted small", "data-testid": "runner-business-group" }, icon("alert", 12), "Business workflows: create contacts, items, issued DEMO documents and payments that stay on DEMO. DEMO only, never selected by default.") : null,
           h("label", { class: `rc-suite${selected.has(s.id) ? " on" : ""}${s.writes && prod ? " off" : ""}`, title: s.writes && prod ? "Business workflow tests never run against PROD." : undefined },
             h("input", { type: "checkbox", checked: selected.has(s.id), disabled: running || (s.writes && prod), "data-testid": `runner-suite-${s.id}`, onchange: (e: Event) => {
               const next = new Set(state.selected);
@@ -291,7 +292,7 @@ export function mountRunner(host: HTMLElement): () => void {
         h("div", { class: "segmented", role: "radiogroup", "aria-label": "Filter results" }, filters.map(([f, label, n]) =>
           h("button", { type: "button", role: "radio", "aria-checked": String(state.filter === f), class: state.filter === f ? "active" : "", "data-testid": `runner-filter-${f}`, onclick: () => { state.filter = f; renderResults(); } }, label, h("span", { class: "rr-n" }, String(n))),
         )),
-        button("Export JSON report", { small: true, icon: "download", testid: "runner-export", disabled: r.status === "running", title: r.status === "running" ? "Available when the run has ended" : "Download the report (no credentials, no response bodies)", onClick: () => void exportReport(r) }),
+        button("Export JSON report", { small: true, icon: "download", testid: "runner-export", disabled: r.status === "running", title: r.status === "running" ? "Available when the run has ended" : "Download the report (no credentials, no response bodies, no server text)", onClick: () => void exportReport(r) }),
       ),
       groups.map((g) =>
         g.shown.length === 0 && state.filter !== "all"
@@ -388,7 +389,7 @@ export function mountRunner(host: HTMLElement): () => void {
     try {
       const blob = await api.blob(`/test-runs/${encodeURIComponent(r.id)}/report`);
       downloadBlob(blob, `easyinvoice-test-report-${r.environment}-${r.startedAt.slice(0, 19).replace(/[:T]/g, "-")}.json`);
-      toast("Report downloaded. It contains no credentials and no response bodies.", "success");
+      toast("Report downloaded. It contains no credentials, response bodies or server messages; those stay on this page.", "success");
     } catch (e) {
       toast((e as Error).message, "danger");
     }

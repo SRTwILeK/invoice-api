@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
 import { ApiClient, createConnection, type Environment } from "@easyinvoice/api-core";
 import { runTests, serializeReport, SUITE_GROUPS, WRITE_SUITE_IDS, type SuiteId, type TestCaseResult } from "../src/index.ts";
+import { syntheticSheet, syntheticTransaction } from "./bank-attendance-mock.ts";
 import { ALL_SCOPES, businessRegistry, startBusinessMock, type BusinessMock } from "./business-mock.ts";
 
 const registry = businessRegistry();
@@ -397,13 +398,14 @@ describe("the price basis of a later contract revision (r20)", () => {
 describe("bank and attendance of a later contract revision (r19)", () => {
   const r19 = businessRegistry({ r19: true });
   const SUITES: SuiteId[] = ["bank", "attendance", "bank-reconcile"];
+  const NEED_DATA = ["bank.transactions-filtered", "bank.transaction", "attendance.sheets-month", "attendance.sheet"];
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zagreb", year: "numeric" }).format(new Date());
 
-  it("an empty DEMO ledger and no sheets: the reads and refusals pass, the single reads are skipped, nothing applies", async () => {
+  it("an empty DEMO ledger and no sheets: the reads and refusals pass, what needs data is skipped, nothing applies", async () => {
     const m = await mock({ accessModel: "company" });
     const { results } = await run(m, { suites: SUITES, registry: r19 });
-    assert.deepEqual(notPassed(results).map((x) => x.split(":")[0]), ["bank.transaction", "attendance.sheet"], notPassed(results).join("\n"));
-    for (const id of ["bank.transaction", "attendance.sheet"]) assert.equal(byId(results, id).category, "missing-prerequisite");
+    assert.deepEqual(notPassed(results).map((x) => x.split(":")[0]), NEED_DATA, notPassed(results).join("\n"));
+    for (const id of NEED_DATA) assert.equal(byId(results, id).category, "missing-prerequisite");
     assert.ok(byId(results, "bank-reconcile.preview-unknown").checks.some((c) => c.includes("entry_not_found")));
     // Only POSTs were sent as writes, and none applied anything.
     assert.ok(m.writes.every((w) => w.path.startsWith("/bank/")));
@@ -417,6 +419,23 @@ describe("bank and attendance of a later contract revision (r19)", () => {
     const { results } = await run(m, { suites: SUITES, registry: r19 });
     assert.deepEqual(notPassed(results), []);
     assert.ok(byId(results, "bank.transactions").checks.some((c) => c.includes("10 item(s) of total 12, has_more true")));
+  });
+
+  it("smoke reads a bank transaction and an attendance sheet from their own lists, and creates nothing", async () => {
+    const m = await mock({ accessModel: "company" });
+    const ids = ["smoke.bankTransactionGet", "smoke.attendanceSheetGet"];
+    const empty = (await run(m, { suites: ["smoke"], registry: r19 })).results;
+    for (const id of ids) {
+      assert.equal(byId(empty, id).category, "missing-prerequisite");
+      assert.match(byId(empty, id).reason ?? "", /No existing resource/);
+    }
+    m.r19.transactions.push(syntheticTransaction(41, `${today}-01-02`));
+    m.r19.sheets.push(syntheticSheet(42, Number(today), 1));
+    const { results, report } = await run(m, { suites: ["smoke"], registry: r19 });
+    for (const id of ids) assert.equal(byId(results, id).status, "PASS", byId(results, id).reason);
+    assert.ok(m.requests.some((r) => r.url.endsWith("/bank/transactions/41")) && m.requests.some((r) => r.url.endsWith("/attendance/sheets/42")));
+    assert.ok(serializeReport(report).includes("/bank/transactions/{id}"));
+    assert.equal(m.writes.length, 0);
   });
 
   it("servers that break a rule fail: a stale refusal without its preview, sheets that ignore the month, an apply that ignores the token", async () => {

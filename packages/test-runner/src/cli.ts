@@ -231,7 +231,7 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
       const file = path.resolve(values.report);
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, serializeReport(report), "utf8");
-      out(`Report: ${file} (no credentials or response bodies; keep reports out of version control: reports/ is git-ignored)`);
+      out(`Report: ${file} (no credentials, response bodies or server messages; keep reports out of version control: reports/ is git-ignored)`);
     }
     return exitCode(report, values.strict === true);
   } catch (e) {

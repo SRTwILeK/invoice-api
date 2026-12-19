@@ -9,7 +9,7 @@ acceptance criteria. Status overview: [docs/roadmap.md](../docs/roadmap.md).
 | [API-DEV-M01: Public documentation and contract](API-DEV-M01-documentation-and-contract.md) | DONE (accepted) |
 | [API-DEV-M02: Shared API Core](API-DEV-M02-api-core.md) | DONE (accepted) |
 | [API-DEV-M03: API Explorer V1](API-DEV-M03-explorer.md) | DONE (accepted) |
-| [API-DEV-M04: Test Runner V1](API-DEV-M04-test-runner.md) | REVIEW |
+| [API-DEV-M04: Test Runner V1](API-DEV-M04-test-runner.md) | REVIEW / AWAITING LIVE DEMO ACCEPTANCE |
 | [API-DEV-M05: Public v0.1.0 release](API-DEV-M05-release-0.1.0.md) | not started |
 | [API-DEV-M06: Business test suites](API-DEV-M06-business-test-suites.md) | not started |
 | [API-DEV-M07: Automated contract synchronization](API-DEV-M07-contract-sync.md) | not started |

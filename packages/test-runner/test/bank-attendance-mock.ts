@@ -49,7 +49,7 @@ export function syntheticTransaction(id: number, date: string, amount = "100.00"
 
 /** A synthetic saved sheet. */
 export function syntheticSheet(id: number, year: number, month: number): J {
-  return { id, employee_id: 1, employee_name: "Example Employee", year, month, daily_hours: "8.00", signed: { worker: null, employer: null }, totals: { regular: "160.00", total: "160.00" }, days: [{ date: `${year}-${String(month).padStart(2, "0")}-01`, status: "work" }] };
+  return { id, employee_id: 1, employee_name: "Example Employee", year, month, daily_hours: "8.00", signed: { worker: null, employer: null }, totals: { regular: "160.00", total: "160.00" }, days: [{ day: 1, date: `${year}-${String(month).padStart(2, "0")}-01`, status: "work", hours: { regular: "8.00", total: "8.00" } }] };
 }
 
 const TOKEN_SALT = "state";

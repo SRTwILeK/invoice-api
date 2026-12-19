@@ -8,9 +8,9 @@ Official, free and open-source developer resources for the **EasyInvoice public 
 - **API Test Runner**: an automated test runner for EasyInvoice API integrations, usable from the command line and from the Explorer.
 
 > **Status: early development.** The documentation, the OpenAPI specifications, the examples, the shared API Core,
-> the API Explorer and the API Test Runner are here (not yet released). The EasyInvoice API contract
-> implements reads, master data writes and drafts; issuing and the other operations are planned
-> ([API status](docs/api-status.md)).
+> the API Explorer and the API Test Runner are here; the tools have no versioned release yet. The published API
+> contract implements 67 operations, from reads and drafts to issuing, payments, reversals, advances, reports and
+> bank reconciliation; webhooks are planned ([API status](docs/api-status.md)).
 
 ## Documentation
 
@@ -21,7 +21,7 @@ Official, free and open-source developer resources for the **EasyInvoice public 
 | First steps | [Getting started](docs/getting-started.md) · [Authentication](docs/authentication.md) · [API key management](docs/api-keys.md) · [DEMO and PROD](docs/environments.md) |
 | Using the API | [Permissions and scopes](docs/permissions.md) · [Capabilities](docs/capabilities.md) · [Error handling](docs/errors.md) · [Rate limiting](docs/rate-limits.md) · [Pagination and filtering](docs/pagination.md) |
 | Reliable integrations | [Idempotency](docs/idempotency.md) · [External references](docs/external-references.md) · [Asynchronous operations](docs/operations.md) |
-| Workflows (planned) | [Invoices](docs/workflows/invoices.md) · [Fiscalization and eRačun](docs/workflows/fiscalization-and-eracun.md) |
+| Workflows | [Invoices](docs/workflows/invoices.md) · [Fiscalization and eRačun](docs/workflows/fiscalization-and-eracun.md) |
 | Reference | [Endpoint reference](docs/reference.md) · [API versioning](docs/versioning.md) · [API changelog](docs/api-changelog.md) · [API status](docs/api-status.md) |
 | Code | [Examples: cURL, PHP, Python, JavaScript](examples/README.md) |
 
@@ -106,8 +106,7 @@ The **business workflow suites** (the acceptance suite for the document workflow
 payments, storno, credit and debit notes, advances and their settlement, fiscalization and eRačun simulation,
 operations, retry and send of fiscalization and eRačun, permissions) create
 data on **DEMO only**: they run only when selected (`--suite business`) and confirmed with `--allow-demo-writes`,
-never against PROD. They need a contract with the document operations, which is not published yet (a local
-candidate file, `--candidate-spec`). Details: [packages/test-runner/README.md](packages/test-runner/README.md).
+never against PROD. They run against the published contract. Details: [packages/test-runner/README.md](packages/test-runner/README.md).
 
 ## Development
 

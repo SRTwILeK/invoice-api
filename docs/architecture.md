@@ -186,7 +186,7 @@ Status: **implemented** (API-DEV-M04, in review); details in
   relevant API error code.
 - An operation that is not implemented, not released, not available on the server, or not verifiable (missing
   scope, PROD restriction) is `SKIPPED` with the reason. It is **never** reported as `PASS`.
-- Machine-readable JSON export (`reportSchemaVersion` 1): metadata only, never response bodies, values of existing
+- Machine-readable JSON export (`reportSchemaVersion` 2): metadata only, never response bodies, text written by the server, values of existing
   resources, keys or `Authorization` headers. JUnit XML optionally later.
 - Exit code: non-zero when any test fails; a strict mode also fails on skipped tests.
 
