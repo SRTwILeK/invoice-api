@@ -181,7 +181,7 @@ test("the sample events, and the events in the guide, are valid against the publ
   assert.deepEqual(Object.keys(spec.webhooks).sort(), [...WEBHOOK_EVENT_TYPES].sort());
   for (const type of WEBHOOK_EVENT_TYPES) check(schemaOf(type), { ack_hash: ack.send, ...sampleEvent(type, "2026-12-18.r21").body });
   const guide = readFileSync(path.join(ROOT, "docs", "webhooks.md"), "utf8");
-  const [sent, answer] = [...guide.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(m[1]!) as { type?: string });
+  const [sent, answer] = [...guide.matchAll(/```json\r?\n([\s\S]*?)```/g)].map((m) => JSON.parse(m[1]!) as { type?: string });
   check(schemaOf("invoice.issued"), sent);
   check("#/components/schemas/WebhookAcknowledgement", answer);
 });
