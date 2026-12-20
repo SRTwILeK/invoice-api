@@ -21,10 +21,25 @@ Changes of the EasyInvoice API itself are recorded in the [API changelog](docs/a
 - **Browser tests:** `npm run test:e2e` fails when no browser is found or no test was executed, and says how to set
   `EXPLORER_E2E_BROWSER`.
 - **Explorer mock API:** rejects keys of the other environment as the contract documents.
+- **Authentication page:** the check order states when `503 maintenance` comes before the key check and when after it.
 - Status statements in the README, the roadmap and the milestone records brought up to date; a shorter live DEMO
   acceptance procedure.
 
 ### Added (API-DEV-M04, in review)
+
+- **Published contract revision 2026-12-20.r27** (accepted by the owner; not commercially activated; includes r22 to r25):
+  a VAT category that contradicts the rate is refused, and a refused final invoice issues nothing; 67 operations as before.
+
+- **Contract revision 2026-12-19.r25** (accepted by the owner on 2026-12-19, published together with r27; includes r24): repeated credit and debit notes are compared with the first one, and documents in other currencies state
+  their exchange rate and EUR amounts; 67 operations as before. New documentation: other currencies, exchange rate
+  refusals, repeating a correction.
+
+- **Contract revision 2026-12-19.r23** (accepted by the owner on 2026-12-19, published together with r27): the
+  schemas document where a reply contains `null` (`obligations`, `advances` and others); no reply changed, 67 operations
+  as before. The Test Runner's mock server answers payments as a DEMO server does (`obligations: null`).
+
+- **Contract revision 2026-12-18.r22** (accepted by the owner on 2026-12-19, published together with r27): an
+  item's own VAT rate and price basis (`vat_rate`, `price_basis`, `unit_price_gross`); 67 operations as before.
 
 - **Published contract revision 2026-12-18.r21** (accepted by the owner on 2026-12-19; production verification pending,
   not commercially activated): the planned webhooks, in the preview specification only; 67 operations as before.

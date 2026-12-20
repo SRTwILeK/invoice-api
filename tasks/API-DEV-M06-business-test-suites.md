@@ -39,8 +39,13 @@ Found by the M04 audit. They block neither M04 nor its acceptance; nothing here 
 | VIES check of a contact | `POST /contacts/{id}/vies` | asks an external service: the result cannot be fixed in a test |
 | Claiming a reference for a contact or an item | `POST /contacts/{id}/external-refs`, `POST /items/{id}/external-refs` | claiming for a document is covered |
 | Replacing an item | `PUT /items/{id}` | creating one is covered |
+| An item's own VAT rate and price including VAT | `vat_rate`, `price_basis`, `unit_price_gross` on `POST /items` and `PUT /items/{id}` (r22) | the derived `rate` and the refusals; items priced excluding VAT are covered |
 | Pass-through lines and the Night unit | `vat_category: N`, the unit on a line (r13) | |
 | Refusals for documents priced including VAT | `409 price_basis_unsupported` (r20) | the API cannot create such a document; one made in the web application is needed |
+| Documents in other currencies | `fx`, `fx_warning`, the rate refusals (r24) | the rate comes from the server and changes daily |
+| A correction repeated with other content | `409 external_ref_conflict` on credit and debit notes (r25) | the conflict of an invoice is covered |
+| Contradictory VAT category and rate | `TM` at 25 %, `S` at 0 %, `E` without a rate: 422, nothing created; a draft read and sent back is accepted (r27) | |
+| Pass-through line on a final invoice with an advance | `409 pass_through_refused`, no settlement storno, the advance can still be settled (r27) | |
 | `include=advances` of an invoice | `GET /invoices/{id}`, `GET /invoices/by-ref/{external_ref}` | the settlement plan itself is covered |
 | A real webhook delivery | planned webhooks (r21) | possible only when a server sends webhooks |
 

@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: EasyInvoice public REST API
-  version: 2026-12-18.r21
+  version: 2026-12-20.r27
   summary: "Preview specification: implemented and planned operations; planned operations are not usable yet and may change."
   description: |-
     The EasyInvoice public REST API.
@@ -855,7 +855,7 @@ paths:
       tags:
         - invoices
       summary: Dry-run the issue-time checks on a document body without creating anything
-      description: "Non-persistent: the body is evaluated as a draft inside a transaction that is rolled back, so nothing is created or sent: no draft, contact, item, number, revision, financial operation, fiscalization, eRačun or external request. Evaluated now: the total's sign, seller identity, working hours, the VAT status rule, the buyer gate (from stored VIES evidence only), the KPD gate and the advances: the requested `settle_advances[]` planned on the rolled-back draft and the issue's advance checks (amounts, a fully reversed or exhausted advance, BT-23). Reported as `not_evaluated` in `checks[]`: the fiscalization plan, the delivery route and numbering. `would_issue` is therefore `null`, and never `true` on a partial check."
+      description: "Non-persistent: the body is evaluated as a draft inside a transaction that is rolled back, so nothing is created or sent: no draft, contact, item, number, revision, financial operation, fiscalization, eRačun or external request. Evaluated now: the total's sign, seller identity, working hours, the VAT status rule, the buyer gate (from stored VIES evidence only), the KPD gate and the advances: the requested `settle_advances[]` planned on the rolled-back draft and the issue's advance checks (amounts, a fully reversed or exhausted advance, BT-23), and `pass_through` (the combinations of `N` lines that issuing refuses). When none of them refuses, the issue itself is tried and rolled back (`issue`): the settlement stornos, every check made while the number is claimed, and the numbers (`numbering`); a refusal carries the code that issuing would answer. Nothing is stored and no number is used. Reported as `not_evaluated` in `checks[]`: the delivery route, the fiscalization beyond its readiness, and `issue` and `numbering` when another check already refuses. `would_issue` is therefore `null`, and never `true` on a partial check; issuing repeats every check. `numbering` `passed` reserves no number. The rate class and limits are those of every write; while another document of the company is being issued, the answer waits for it, as a write does. A VAT category that contradicts its rate is `422 validation_failed` here as on every write."
       operationId: invoiceValidate
       x-scopes:
         - invoices.draft.create
@@ -1093,6 +1093,7 @@ paths:
         - margin_scheme_refused
         - feature_disabled
         - price_basis_unsupported
+        - currency_mismatch
       description: "A full replacement of the draft's content. `If-Match` is required (`400 validation_failed` without it) and is checked under the update's write lock; a stale value answers `409 version_conflict`. An issued document answers `409 not_a_draft`, an imported one `409 conflict` (details code `imported`). An advance draft needs `advances.create`. `settle_advances` is refused here (`validation_failed`, `not_available`): a draft's settlements are changed with `POST` and `DELETE /invoices/{id}/advances`, and `PUT` keeps them. A credit or debit note draft (created from its parent document) is replaced like any draft: the body restates its kind, which never changes, and the parent link, exchange rate and buyer snapshot follow the application's rules. The document `note` follows the full replacement: a value given is stored; `null`, an empty or whitespace-only string, or an omitted `note` removes the stored note."
       x-conditional-scopes:
         description: by the draft's kind, and by `margin_costs` or a margin-scheme line in the body
@@ -1388,7 +1389,7 @@ paths:
       tags:
         - invoices
       summary: Create a credit note (381) on an issued document
-      description: "`mode: full` creates and issues a credit note for the whole creditable remainder in one step (refused with `already_reversed` when anything was credited already; the limit is enforced when the note is issued). `mode: partial` creates a draft with the given lines, to be issued with `POST /invoices/{id}/issue`. `settle_parent` records the credit as a payment on the parent document. A credit note of an advance invoice (type 386; needs `advances.reverse`) refunds part or all of the advance: what it credits can no longer be settled, and its limit counts settlements being made at the same time."
+      description: "`mode: full` creates and issues a credit note for the whole creditable remainder in one step (refused with `already_reversed` when anything was credited already; the limit is enforced when the note is issued). `mode: partial` creates a draft with the given lines, to be issued with `POST /invoices/{id}/issue`. `settle_parent` records the credit as a payment on the parent document. Repeated with its `external_ref`, it answers with the same credit note; another `mode`, another `settle_parent` or other `lines` under that reference are `409 external_ref_conflict` and change nothing (r25). A credit note of an advance invoice (type 386; needs `advances.reverse`) refunds part or all of the advance: what it credits can no longer be settled, and its limit counts settlements being made at the same time."
       operationId: invoiceCreditNote
       x-scopes:
         - invoices.credit_note
@@ -1442,7 +1443,7 @@ paths:
               $ref: "#/components/schemas/CreditNoteWrite"
       responses:
         "200":
-          description: An external_ref repeat naming this parent's credit note — that document, nothing created (X-EasyInvoice-Existing)
+          description: "A repeat with the same `external_ref` and the same content: that credit note, nothing created (`X-EasyInvoice-Existing: true`). Other content is `409 external_ref_conflict` (see the external references documentation: repeating a correction)."
           content:
             application/json:
               schema:
@@ -1503,7 +1504,7 @@ paths:
               $ref: "#/components/schemas/DebitNoteWrite"
       responses:
         "200":
-          description: An external_ref repeat naming this parent's debit note — that draft or document, nothing created
+          description: "A repeat with the same `external_ref` and the same content: that debit note, nothing created (`X-EasyInvoice-Existing: true`). Other content is `409 external_ref_conflict` (see the external references documentation: repeating a correction)."
           content:
             application/json:
               schema:
@@ -1763,7 +1764,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PaymentRollup"
+                $ref: "#/components/schemas/PaymentDeleteResult"
         default:
           $ref: "#/components/responses/Error"
   /invoices/{id}/fiscalization:
@@ -3609,7 +3610,7 @@ components:
         - K
         - G
         - TM
-      description: TM only with the margin scheme feature
+      description: "the document's category: S needs a vat_rate above 0; AE, E, Z, K and G need vat_rate 0. A category that contradicts the rate is refused (422 validation_failed, details code vat_category_rate_mismatch, or vat_rate_required when the rate was left out and the default is above 0), never stored as another one; a category left out follows from the rate. TM belongs on a line: 422 validation_failed, details code line_only (N, which is no value of this list, is 400 validation_failed with the same details code)"
     LineVatCategory:
       type: string
       enum:
@@ -3621,7 +3622,7 @@ components:
         - G
         - TM
         - "N"
-      description: "A line's category: the document's categories (VatCategory) plus `N`, a pass-through amount outside the scope of VAT (for example the tourist tax): `vat_rate` must be 0 and there is no `discount_percent`; it is part of the total to pay, outside the VAT base, and never reduced by a document discount. A line only: `N` on the document answers `400 line_only`. An item whose default treatment is pass-through makes an `N` line. An ordinary document with `N` lines is issued normally. Issue refuses `N` lines on an advance invoice, on a final invoice settling advances, beside margin-scheme (`TM`) lines, and on a document of `N` lines only (`409 conflict`, details code `issue_refused`; no number is claimed, nothing is issued and the draft stays, also after create-and-issue). Consumer (B2C) fiscalization of a document with `N` lines is refused in production before a number is claimed (`422 fiscal_refused`, details code `fiscal_pass_through_not_enabled`) until the tax authority's message field for it is confirmed. These refusals are temporary; only a later contract revision lifts them."
+      description: "A line's category. `S` needs a `vat_rate` above 0 (the line's own or, when it has none, the document's); `AE`, `E`, `Z`, `K`, `G` and `TM` need `vat_rate` 0 on the line, or a document at 0 %. Anything else is refused (`422 validation_failed`, field `lines[i].vat_category` or `lines[i].vat_rate`, details code `vat_category_rate_mismatch` or `vat_rate_required`), never stored as another category. `TM`: only with the margin-scheme feature. `N` is a pass-through amount outside the scope of VAT (for example the tourist tax): `vat_rate` must be stated as 0 on the line itself, a document at 0 % is not enough (`422 vat_rate_required`), and there is no `discount_percent`; it is part of the total to pay, outside the VAT base, and never reduced by a document discount. A line only: `N` on the document answers `400 line_only`. An item whose default treatment is pass-through makes an `N` line. An ordinary document with `N` lines is issued normally. Issue refuses `N` lines on an advance invoice, on a final invoice settling advances, beside margin-scheme (`TM`) lines, and on a document of `N` lines only (`409 conflict`, details code `pass_through_refused`; no number is claimed, no settlement storno is issued and the draft stays, also after create-and-issue). Consumer (B2C) fiscalization of a document with `N` lines is refused in production before a number is claimed (`422 fiscal_refused`, details code `fiscal_pass_through_not_enabled`) until the tax authority's message field for it is confirmed. These refusals are temporary; only a later contract revision lifts them."
     OperationState:
       type: string
       enum:
@@ -3678,6 +3679,18 @@ components:
                     type: string
                   message:
                     type: string
+                  reason:
+                    type: string
+                    description: "r24, with `fx_rate_unavailable`, `fx_source_not_official` and `eracun_currency_eur`: why there is no rate (see the error handling documentation: exchange rates)"
+                  currency:
+                    type: string
+                    description: "r24, as reason: the document's currency"
+                  source:
+                    type: string
+                    description: "r24, as reason: the company's rate source"
+                  date:
+                    type: string
+                    description: "r24, as reason: the document's date"
             required_scopes:
               type: array
               items:
@@ -5525,7 +5538,7 @@ components:
       type: object
       required:
         - names
-        - rate
+      description: "`rate` is required, except on an item priced including VAT (r22: `price_basis` gross, sent or stored), where it is derived from `unit_price_gross` — a `rate` that differs from the derived net is 400 validation_failed (details field rate)."
       properties:
         external_ref:
           $ref: "#/components/schemas/ExternalRef"
@@ -5578,6 +5591,22 @@ components:
             - TM
             - null
           description: "r16: TM = a margin-scheme item (needs margin_scheme.write; refused feature_disabled while the margin_scheme feature is off, unless the item already is one); null = none; omitted = unchanged. A pick of a TM item makes a margin line (rate 0, category TM); its catalogue cost pre-fills the line's estimated purchase cost when the request names no margin_costs (r17)."
+        vat_rate:
+          type:
+            - string
+            - "null"
+          description: "r22: the item's own VAT rate in percent — one of the company's configured rates (or the item's current one); null = the company's default rate; omitted = unchanged. A default for the line a pick makes: the document's and the buyer's tax treatment (reverse charge, exemption, outside the VAT system, N, TM) still decide."
+        price_basis:
+          type: string
+          enum:
+            - net
+            - gross
+          description: "r22: which price is authoritative — net (`rate`) or gross (`unit_price_gross`); omitted = unchanged (a new item: net, or gross when `unit_price_gross` is sent). gross is refused on a margin-scheme item."
+        unit_price_gross:
+          type:
+            - string
+            - "null"
+          description: "r22: the unit price including VAT of an item priced gross (4 decimals); its `rate` is then the net derived at the item's VAT rate: net = gross − round(gross × r ÷ (100 + r)). Ignored with price_basis net."
     Item:
       type: object
       description: An item as stored (the read shape; `ItemWrite` is the shape that create and update accept). A bundle's rate is its derived total, as the items page shows it.
@@ -5661,6 +5690,22 @@ components:
             - "N"
             - null
           description: "r16: the treatment a pick of the item takes — TM margin scheme, N pass-through"
+        vat_rate:
+          type:
+            - string
+            - "null"
+          description: "r22: the item's own VAT rate in percent; null = the company's default rate"
+        price_basis:
+          type: string
+          enum:
+            - net
+            - gross
+          description: "r22: the authoritative price — net (`rate`) or gross (`unit_price_gross`; `rate` is then the derived net). Prices are in the company's base currency."
+        unit_price_gross:
+          type:
+            - string
+            - "null"
+          description: "r22: the unit price including VAT of an item priced gross; null on an item priced net"
         version:
           type: integer
           description: the KPD optimistic-lock version
@@ -5916,7 +5961,7 @@ components:
           $ref: "#/components/schemas/Buyer"
         currency:
           type: string
-          default: EUR
+          description: "ISO 4217, one of `/capabilities` reference.currencies; omitted: the contact's default currency, else the company's. On a credit or debit note draft (PUT) it is the corrected document's: omit it or repeat it, another one is 422 currency_mismatch. A stated `unit_price` is always in this currency; a catalogue price is converted from EUR with the rate of the document's date"
         date_issued:
           type:
             - string
@@ -5966,6 +6011,7 @@ components:
           type:
             - string
             - "null"
+          description: "base currency per 1 unit of the document's currency. Used only where the company's rate source is `manual`, and for an invoice only when the company is outside the VAT system; otherwise stored and ignored: a request cannot replace the official rate"
         prepaid_received:
           type:
             - string
@@ -6154,30 +6200,7 @@ components:
               $ref: "#/components/schemas/Decimal"
               description: "Present only with `pass_through`: `net` − `pass_through`, the VAT base."
         fx:
-          type: object
-          description: the exchange-rate snapshot frozen at Issue; every field null when none was taken (a draft, or a document in the base currency issued without one)
-          properties:
-            base_currency:
-              type:
-                - string
-                - "null"
-            rate:
-              type:
-                - string
-                - "null"
-              description: 10 decimal places
-            source:
-              type:
-                - string
-                - "null"
-            rate_date:
-              type:
-                - string
-                - "null"
-            base_total:
-              type:
-                - string
-                - "null"
+          $ref: "#/components/schemas/DocumentFx"
         lines:
           type: array
           items:
@@ -6196,17 +6219,23 @@ components:
           x-scope: payments.read
           description: include=payments
         fiscalization:
-          $ref: "#/components/schemas/Fiscalization"
+          anyOf:
+            - $ref: "#/components/schemas/Fiscalization"
+            - type: "null"
           x-scope: fiscalization.read
-          description: include=fiscalization
+          description: include=fiscalization; null when the document has no fiscalization record (a draft, for example); absent when not requested
         eracun:
-          $ref: "#/components/schemas/Eracun"
+          anyOf:
+            - $ref: "#/components/schemas/Eracun"
+            - type: "null"
           x-scope: eracun.read
-          description: include=eracun
+          description: include=eracun; null on a draft; absent when not requested
         advances:
-          $ref: "#/components/schemas/SettlementPlan"
+          anyOf:
+            - $ref: "#/components/schemas/SettlementPlan"
+            - type: "null"
           x-scope: advances.read
-          description: include=advances
+          description: include=advances; null when the document settles no advance; absent when not requested
         related:
           type: array
           items:
@@ -6272,6 +6301,62 @@ components:
             - string
             - "null"
           format: date-time
+    DocumentFx:
+      type: object
+      description: "The exchange rate frozen at Issue and the document's amounts in the base currency (EUR). Every field is null while the document has no rate: a draft, or an offer issued without one. A credit note draft already carries the rate of the document it corrects. An EUR document has rate 1."
+      properties:
+        base_currency:
+          type:
+            - string
+            - "null"
+        rate:
+          type:
+            - string
+            - "null"
+          description: base currency per 1 unit of the document's currency, 10 decimal places
+        source:
+          type:
+            - string
+            - "null"
+          description: "HNB, ECB, MNB or manual: the company's own setting; a request cannot choose it"
+        rate_date:
+          type:
+            - string
+            - "null"
+          description: "the day of the rate. HNB: the document's date; ECB: the last list published by the document's date and time"
+        base_net:
+          type:
+            - string
+            - "null"
+          description: "r24: base_total minus base_vat"
+        base_vat:
+          type:
+            - string
+            - "null"
+          description: "r24: the document's VAT in the base currency, converted once: the figure of the PDF and of the e-invoice. Null on a quote or proforma, which state no VAT in EUR"
+        base_total:
+          type:
+            - string
+            - "null"
+          description: the document's gross total in the base currency, converted once
+        base_vat_breakdown:
+          type:
+            - array
+            - "null"
+          description: "r24: base_vat per VAT rate, as the PDF prints it; the parts add up to base_vat. Null on a document in the base currency (see totals.vat_breakdown), on an offer and without a rate. Empty when the lines do not give the VAT total"
+          items:
+            type: object
+            required:
+              - rate
+              - category
+              - vat
+            properties:
+              rate:
+                type: string
+              category:
+                type: string
+              vat:
+                $ref: "#/components/schemas/Decimal"
     InvoiceList:
       type: object
       properties:
@@ -6304,6 +6389,9 @@ components:
         settled:
           type: boolean
           description: "full credit note with settle_parent: the CN: payment was recorded on the parent"
+        fx_warning:
+          type: string
+          description: "r24: a quote or proforma in another currency was issued without an exchange rate; absent otherwise"
         settle_warning:
           type: string
           description: "full credit note: why settle_parent could not be applied (the credit note itself is issued)"
@@ -6336,6 +6424,23 @@ components:
         totals:
           type: object
           additionalProperties: true
+        fx:
+          description: "r24: the rate the document would be issued with now and its amounts in the base currency; nothing is fixed before Issue. Null for a document in the base currency. With no rate, `basis` is none and the amounts are null; the refusal exchange_rate says why"
+          anyOf:
+            - allOf:
+                - $ref: "#/components/schemas/DocumentFx"
+                - type: object
+                  required:
+                    - basis
+                  properties:
+                    basis:
+                      type: string
+                      enum:
+                        - official
+                        - indicative
+                        - none
+                      description: "official: the rate Issue would store; indicative: for information, on a quote or proforma; none: no rate"
+            - type: "null"
         refusals:
           type: array
           items:
@@ -6360,6 +6465,7 @@ components:
                 type: string
               message:
                 type: string
+          description: "r24: `fx_rate_unavailable` on a quote or proforma that would be issued without an exchange rate"
         fiscalization:
           type: object
           properties:
@@ -6607,13 +6713,64 @@ components:
       type: object
       properties:
         payment:
-          $ref: "#/components/schemas/Payment"
+          anyOf:
+            - $ref: "#/components/schemas/Payment"
+            - type: "null"
+          description: null only in a replay (the same Idempotency-Key) that is rebuilt from the present state after the payment was deleted
         rollup:
           $ref: "#/components/schemas/PaymentRollup"
         obligations:
+          anyOf:
+            - $ref: "#/components/schemas/PaymentObligations"
+            - type: "null"
+          description: "The Art. 53 payment-report evaluation made by this request. null = not evaluated in this reply, never a statement that nothing has to be reported: always null in DEMO and on an external_ref repeat; also in a replay that is rebuilt from the present state, and when the evaluation was not possible"
+    PaymentDeleteResult:
+      description: The document's new rollup after the deletion, with the payment-report evaluation
+      allOf:
+        - $ref: "#/components/schemas/PaymentRollup"
+        - type: object
+          properties:
+            obligations:
+              anyOf:
+                - $ref: "#/components/schemas/PaymentObligations"
+                - type: "null"
+              description: As in PaymentResult; absent in a replay that is rebuilt from the present state
+    PaymentObligations:
+      type: object
+      description: The payment reports (Art. 53) of the document; one event per payment that has to be reported
+      required:
+        - events
+        - summary
+      properties:
+        events:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        summary:
           type: object
-          description: Art. 53 payment-report evaluation, when applicable
-          additionalProperties: true
+          required:
+            - state
+            - confirmed
+            - total
+            - worst
+          properties:
+            state:
+              type: string
+              enum:
+                - none
+                - open
+                - complete
+              description: none = no payment of this document has to be reported
+            confirmed:
+              type: integer
+            total:
+              type: integer
+            worst:
+              type:
+                - string
+                - "null"
+              description: the display state of the event that needs attention most; null when there are no events
     Fiscalization:
       type: object
       description: The fiscalization record of the document (without the XML messages)

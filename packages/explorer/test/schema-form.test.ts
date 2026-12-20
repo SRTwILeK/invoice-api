@@ -71,7 +71,9 @@ describe("classification", () => {
     assert.equal(prop(m, "date_issued")?.model.format, "date");
     assert.equal(prop(m, "date_issued")?.model.nullable, true);
     assert.equal(prop(m, "metadata")?.model.kind, "dictionary");
-    assert.equal(prop(m, "currency")?.model.schema.default, "EUR");
+    assert.equal(prop(m, "currency")?.model.schema.default, undefined, "depends on the contact and the company since r24");
+    const cost = (prop(m, "margin_costs")?.model as FieldModel).items as FieldModel;
+    assert.equal(prop(cost, "status")?.model.schema.default, "estimated", "a documented default is kept");
   });
 
   it("marks only fields the contract documents as not available", () => {

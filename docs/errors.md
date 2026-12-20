@@ -1,7 +1,7 @@
 # Error handling
 
 > **Status:** the error envelope, `X-Request-Id`, the authentication, environment, switch, rate limit and routing
-> errors, and the codes of every operation of the current contract revision (2026-12-18.r21, released) are
+> errors, and the codes of every operation of the current contract revision (2026-12-20.r27, released) are
 > **implemented**.
 
 ## The error envelope
@@ -72,7 +72,7 @@ Never retry a write without an `Idempotency-Key`: the first attempt may have suc
 | 409 | `environment_reset` | a DEMO write that started before a DEMO reset | no |
 | 409 | `conflict` | a state conflict; a more specific code is used where one exists (for example `details` code `imported` for an imported document) | no |
 | 409 | `idempotency_conflict` | the `Idempotency-Key` was already used for a different request | no |
-| 409 | `idempotency_in_progress` | the same request is still running | yes, after `Retry-After` |
+| 409 | `idempotency_in_progress` | the same request is still running, or another request with the same `external_ref` or a storno of the same invoice is being processed | yes, after `Retry-After` |
 | 4xx / 410 | `idempotent_reply_unavailable` | a repeat of a request that completed more than 90 days ago, whose reply cannot be rebuilt (an earlier refusal keeps its original 4xx status; a reply that is not a resource, such as a VIES check, gives `410`); `details` carry `original_status`, `original_request_id` and `operation`; headers `Idempotent-Replayed: true`, `Idempotent-Reply: unavailable`. The operation was **not** run again | no |
 | 409 | `external_ref_exists` | the external reference is already taken (or was used by a deleted draft) | no |
 | 409 | `external_ref_conflict` | the reference names a document with a different business intent; `details` lists the differences | no |
@@ -116,9 +116,10 @@ Never retry a write without an `Idempotency-Key`: the first attempt may have suc
 | 422 | `working_hours` | issuing outside the company's working hours | later |
 | 422 | `fiscal_refused` | a fiscalization rule refuses the document; `details` gives the reason | depends |
 | 422 | `empty_document` | a credit or debit note with a zero total | no |
-| 422 | `currency_mismatch` | a payment or advance in another currency than the document | no |
+| 422 | `currency_mismatch` | a payment or advance in another currency than the document; also another `currency` in the update of a credit or debit note draft | no |
 | 422 | `reserved_reference`, `system_payment` | the payment reference or row is reserved for the system | no |
 | 422 | `margin_scheme_refused` | a margin-scheme rule refuses the document; `details` gives the reason (for example a missing purchase cost) | no |
+| 409 | `conflict` (`details[0].code` `pass_through_refused`) | issuing refuses pass-through (`N`) lines on an advance, on a final invoice that settles advances, beside `TM` lines, or alone; nothing is issued | after correction |
 | 409 | `margin_stale`, `margin_not_a_unit` | a cost correction from an outdated basis, or of a document that is not an issued margin invoice | no |
 | 409 | `conflict` (`details[0].code` `stale`) | a bank reconciliation whose preview token no longer matches; the error carries a fresh `preview` | after a new preview |
 | 422 | `reconciliation_refused` | the previewed bank reconciliation does not hold; one problem per `details` entry | no |
@@ -138,6 +139,39 @@ These are stable too; show `details[].message` to the person who must fix the da
 | `201` | created, with a `Location` header; issuing also answers `201` |
 | `202` | accepted for asynchronous execution, for example a retry |
 | `204` | deleted, for example a draft |
+
+## VAT category and rate
+
+A `vat_category` that contradicts `vat_rate`, on the document or on a line, is `422 validation_failed`. `details` has one
+entry per contradiction, with the `field` (`vat_category`, `lines[0].vat_category` or `lines[0].vat_rate`) and the `code`:
+
+| `code` | Meaning | What to do |
+| --- | --- | --- |
+| `vat_category_rate_mismatch` | `AE`, `E`, `Z`, `K`, `G`, `TM` or `N` with a rate above 0, or `S` at 0 % | correct the category or the rate, or leave the category out |
+| `vat_rate_required` | one of those categories without a rate, where the default rate is above 0; `N` always needs its own rate | send `"vat_rate": "0"` |
+| `line_only` | `TM` on the document (`N` there is `400` with the same code) | set it on the line |
+
+Nothing is stored and an existing draft is unchanged. Send the corrected request with a new `Idempotency-Key`. If the
+error names a `resource_id`, the document already exists: see
+[external references](external-references.md#create-once-safely).
+
+## Exchange rates
+
+A tax document in another currency needs an official exchange rate. Without one it is refused before it gets a number,
+with `422 validation_failed` on the field `currency`; a draft stays. `POST /invoices/validate` reports the same in the
+check `exchange_rate`. `details[0]` has `code`, `reason`, `currency`, `source` (the company's rate source) and `date`:
+
+| `code` | `reason` | Meaning | What to do |
+| --- | --- | --- | --- |
+| `fx_rate_unavailable` | `not_yet_published` | the list for that day is not published yet, or the document is dated in the future | send it again later |
+| `fx_rate_unavailable` | `stale` | the server's rates are not up to date | send it again later |
+| `fx_rate_unavailable` | `not_available` | the source does not publish this currency | use another currency, or the company changes its source |
+| `fx_rate_unavailable` | `store_unavailable` | the rates cannot be read | send it again later |
+| `fx_rate_unavailable` | `manual_missing` | a company outside the VAT system enters its rates itself, and the document has none | send `manual_exchange_rate` |
+| `fx_source_not_official` | `not_official` | the source of a VAT-registered company is not an official one | the company changes its settings |
+| `eracun_currency_eur` | `domestic_route` | a document for the domestic eRačun must be in EUR | issue it in EUR |
+
+A quote or proforma is never refused for its rate: it is issued, with `fx_warning` in the reply.
 
 ---
 *Part of the EasyInvoice API developer documentation, licensed under

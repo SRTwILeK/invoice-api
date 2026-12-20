@@ -5,7 +5,7 @@
 > suite for the document workflows: contacts, items, drafts, issuing, idempotency, external references, payments, storno, credit
 > and debit notes, advances and their settlement, margin-scheme documents, fiscalization and eRačun simulation, operations, retry and send
 > of fiscalization and eRačun, permissions, write isolation): implemented, **DEMO only, opt-in**. They run against the published contract
-> (revision 2026-12-18.r21, see [Contract revisions](#contract-revisions)); a later candidate revision can be loaded
+> (revision 2026-12-20.r27, see [Contract revisions](#contract-revisions)); a later candidate revision can be loaded
 > with `--candidate-spec`, and a run passing against a candidate does not make that contract accepted or released.
 
 Automated tests of an EasyInvoice API server, for integrators and for the API's own acceptance and regression
@@ -226,8 +226,12 @@ when the loaded contract has it, and is otherwise SKIPPED `not-available`, never
 | `2026-12-17.r19` | the bank ledger (accounts, transactions, one transaction with match candidates), the reconciliation of bank credits with outgoing invoices (preview with a token, apply with token and `Idempotency-Key`, reverse an allocation; error `reconciliation_refused`) and the attendance reads (employees, projects, sheets); company-model keys, features `bank` and `attendance` | `bank`, `attendance`, `bank-reconcile` |
 | `2026-12-18.r20` | the price basis of a document (`Invoice.price_basis`, `InvoiceLine.unit_price_gross`) and the error `price_basis_unsupported` | `issuing.price-basis` (an API draft is `net`). The refusals are not tested: only the web application makes a `gross` document |
 | `2026-12-18.r21` | planned webhooks, in the preview specification only; no operation changed | no server test: no server sends webhooks yet. The [webhook tester](#webhook-tester) checks your receiver |
+| `2026-12-18.r22` | an item's own VAT rate and price basis (`vat_rate`, `price_basis`, `unit_price_gross`) | no test of its own yet ([coverage gaps](../../tasks/API-DEV-M06-business-test-suites.md#coverage-gaps-recorded-2026-12-19)); the items the suites create are priced excluding VAT, and their replies are checked against the new schema |
+| `2026-12-19.r23` | the schemas say where a reply contains `null` (`PaymentResult.obligations`, `Invoice.advances` and others); no reply changed | `payments`: every payment reply is checked against the corrected schema. With an older contract, a DEMO server's `obligations: null` FAILS |
+| `2026-12-19.r25` | with r24: exchange rates and EUR amounts of documents in other currencies; a credit or debit note repeated with its `external_ref` and other content is `409 external_ref_conflict` | no test of its own yet ([coverage gaps](../../tasks/API-DEV-M06-business-test-suites.md#coverage-gaps-recorded-2026-12-19)); every correction the suites create has its own reference |
+| `2026-12-20.r27` | a VAT category that contradicts the rate is refused; a refused final invoice issues no settlement storno; details code `pass_through_refused` | no test of its own yet ([coverage gaps](../../tasks/API-DEV-M06-business-test-suites.md#coverage-gaps-recorded-2026-12-19)); the suites send no contradictory category |
 
-Revision r21 (which includes r10 to r20) is the **published** contract in [`openapi/`](../../openapi/): the owner accepted it on 2026-12-19. Production verification is pending and nothing here says an
+Revision r27 (which includes r10 to r25) is the **published** contract in [`openapi/`](../../openapi/): the owner accepted it on 2026-12-19. Production verification is pending and nothing here says an
 operation is available in production; only a server's `GET /capabilities` shows that. Use the latest revision the deployed DEMO server reports:
 `GET /capabilities` names it in `api.contract`. Against an older server, a test of a newer revision fails or is
 SKIPPED `not-available`, depending on whether the loaded contract has the operation.
@@ -308,14 +312,11 @@ suites write nothing; the business suites **create synthetic data that stays on 
 documents, payments). Nothing is deleted or reset.
 
 1. `npm ci && npm start`. Select the DEMO connection, or add one with its key. Open **Test Runner** and check the
-   server, the DEMO badge and the contract revision, 2026-12-18.r21. Nothing was sent yet.
+   server, the DEMO badge and the contract revision, 2026-12-20.r27. Nothing was sent yet.
 2. Press **All**, confirm *Allow this run to create and change data on DEMO*, then **Run selected tests**. The run takes
    several minutes: it stays within the key's rate limit and waits for two simulated timeouts.
-3. **Failed**: only the known server defect below may appear. Open each failure: it shows the rule, expected and actual.
+3. **Failed** must be 0. Open each failure: it shows the rule, expected and actual.
    `connection.contract-revision` fails when the server runs another revision; then the rest of the run says little.
-   - *Known defect, revision r21:* a DEMO server answers a recorded payment with `obligations: null`, the contract says
-     object. Expected until the contract is corrected: `payments.partial` and `contract.success-schemas` FAIL with exactly
-     `body.obligations must be object`, and the payment tests that build on the first payment are SKIPPED.
 4. **Skipped**: every entry has a reason. Expected ones are in the table below.
 5. Run it a second time: the same results with a new run tag. Smoke tests that found no resource on an empty company now
    find the data of the first run. Press **Cancel** in a third run: it ends as cancelled and incomplete.

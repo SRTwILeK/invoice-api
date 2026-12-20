@@ -1,6 +1,6 @@
 # Invoice workflows
 
-> **Status: implemented** in the current contract revision (2026-12-18.r21, released): drafts of every kind,
+> **Status: implemented** in the current contract revision (2026-12-20.r27, released): drafts of every kind,
 > validation, issuing and create-and-issue, storno, credit and debit notes, payments, advances and their
 > settlement, and margin-scheme documents. Check [`GET /capabilities`](../capabilities.md) for what your server
 > offers today.
@@ -81,6 +81,22 @@ The API reads `gross` documents, records their payments and gives their PDF and 
 - **in PROD, for now:** issuing a `gross` document, its storno and its full credit note (`details[0].code`
   `price_basis_not_enabled`). DEMO issues them.
 
+### Other currencies
+
+`currency` is one of the currencies in `GET /capabilities` (`reference.currencies`). The server chooses the exchange rate:
+the company's source (HNB or ECB) at the document's date. A request cannot replace an official rate.
+
+- **Prices:** a stated `unit_price` is in the document's currency. A product's price is converted from EUR with the
+  document's rate.
+- **Ask first:** `POST /invoices/validate` returns `fx` with the rate and the EUR amounts; `basis` is `official`,
+  `indicative` (a quote or proforma) or `none`. The rate is fixed when the document is issued and never changes after that.
+- **EUR amounts:** `fx.base_net`, `fx.base_vat` and `fx.base_total`; `base_vat` is the figure on the PDF and in the UBL.
+  Use them instead of converting yourself.
+- **No rate:** a tax document is refused before it gets a number ([reasons](../errors.md#exchange-rates)). A quote or
+  proforma is issued with `fx_warning`.
+- **Corrections:** a credit note and a storno keep the rate of the document they correct; a debit note takes the rate of
+  its own date. All of them keep the currency of the original.
+
 ### Issue checks
 
 Issuing runs the same checks as the EasyInvoice web application, for example: the company's own data is complete,
@@ -100,7 +116,9 @@ Each refusal has its own [error code](../errors.md) with `details` naming the fi
 | PDF | `GET /invoices/{id}/pdf` | `documents.pdf.read` |
 | UBL 2.1 / EN 16931 XML | `GET /invoices/{id}/ubl` | `documents.ubl.read` |
 
-An issued document never changes. Corrections are new documents (storno, credit note, debit note) linked to it.
+An issued document never changes. Corrections are new documents (storno, credit note, debit note) linked to it. Give every
+correction its own `external_ref`: the same one with other content is refused
+([repeating a correction](../external-references.md#repeating-a-correction)).
 
 ## Payments
 

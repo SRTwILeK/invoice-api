@@ -845,10 +845,10 @@ export async function startBusinessMock(options: Partial<Pick<BusinessMock, "sco
         if (doc.status !== "issued") return err(409, "conflict", "Only an issued document takes payments.", rid, { details: [{ code: "not_issued" }] });
         const ref = typeof body.external_ref === "string" ? body.external_ref : undefined;
         const prior = ref ? doc.payments.find((p) => p.external_ref === ref) : undefined;
-        if (prior) return { status: 200, body: { payment: prior, rollup: rollup(doc), obligations: {} } };
+        if (prior) return { status: 200, body: { payment: prior, rollup: rollup(doc), obligations: null } };
         const p: J = { id: ++nextId, amount: body.amount, currency: "EUR", paid_on: body.paid_on, method: body.method ?? "bank", reference: body.reference ?? null, note: null, system_kind: null, credit_note_number: null, external_ref: ref ?? null, created_at: now() };
         doc.payments.push(p);
-        return { status: 201, body: { payment: p, rollup: rollup(doc), obligations: {} } };
+        return { status: 201, body: { payment: p, rollup: rollup(doc), obligations: null } };
       }
       case "DELETE /invoices/{id}/payments/{pid}": {
         if (!doc) return notFound();
@@ -856,7 +856,7 @@ export async function startBusinessMock(options: Partial<Pick<BusinessMock, "sco
         if (!p) return notFound();
         if (p.system_kind === "CN") return err(422, "system_payment", "A credit note's settlement row cannot be deleted.", rid);
         doc.payments = doc.payments.filter((x) => x !== p);
-        return { status: 200, body: rollup(doc) };
+        return { status: 200, body: { ...rollup(doc), obligations: null } };
       }
       case "GET /invoices/{id}/fiscalization": {
         if (!doc) return notFound();

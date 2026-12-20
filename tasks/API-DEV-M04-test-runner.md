@@ -4,7 +4,7 @@ Status: **REVIEW / AWAITING LIVE DEMO ACCEPTANCE**. Open: the owner's live DEMO 
 ([steps](../packages/test-runner/README.md#live-demo-acceptance)).
 
 **Current state (2026-12-19):** 23 suites (9 read-only, 14 business workflow suites on DEMO with opt-in), one engine for
-the CLI and the Explorer, the webhook tester. The suites run against the published contract, revision 2026-12-18.r21;
+the CLI and the Explorer, the webhook tester. The suites run against the published contract, revision 2026-12-20.r27;
 no candidate file is needed. Everything below is the record of how the milestone got here: statements in it
 (revisions, test counts, "not published") were true on their date. The last entry is
 [the functional audit](#functional-audit-2026-12-19).
@@ -384,15 +384,16 @@ candidate exists but is not accepted, so it is not published.
 - **Explorer mock API:** it answered a key of the other environment with `401 environment_mismatch` (the finding of
   2026-12-16 above). It now follows the contract: an unknown key is `401 unauthorized`, a valid key on the other
   environment's path `403 environment_mismatch`.
+- **r22 to r27 (2026-12-19 and 2026-12-20):** the owner accepted the newer revisions, and the reviewed export brought
+  `openapi/` to 2026-12-20.r27: three item fields (r22), the documented `null` values (r23), exchange rates (r24), the comparison
+  of repeated corrections (r25) and the strict VAT category (r27); no new operation.
 - **Coverage gaps** are recorded in [M06](API-DEV-M06-business-test-suites.md#coverage-gaps-recorded-2026-12-19).
 
 ### Findings for the owner (for API-01)
 
-- **Contract mismatch in r21 (open, for the backend's next contract revision):** two fields documented as objects can be
-  `null`. `obligations` in the reply of `POST /invoices/{id}/payments`: expected on every DEMO payment, so
-  `payments.partial` and `contract.success-schemas` fail in the live run until it is corrected. `advances` in
-  `GET /invoices/{id}` and `GET /invoices/by-ref/{external_ref}` with `include=advances`, for a document that settles no
-  advance; no suite requests it. The client-side validation stays strict.
+- **Contract mismatch in r21 and r22: resolved by r23.** `obligations` of a payment result and `advances` of an invoice
+  can be `null`, the schemas said object. r23 corrects the schemas; the replies and the strict client-side validation are
+  unchanged.
 
 - **r14 operation texts name internal implementation details (for publication).** The summaries or descriptions
   of the three report operations, the `Report` schema and the eRačun send operation named internal functions of

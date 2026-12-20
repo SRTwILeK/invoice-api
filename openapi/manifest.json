@@ -3,8 +3,8 @@
   "title": "EasyInvoice public REST API",
   "api": {
     "version": "v1",
-    "contractRevision": "2026-12-18.r21",
-    "sourceSha256": "33e2ff1eacb392b983324c496dc2c8caad517ae174fabed4d7c6aa30621c0c16"
+    "contractRevision": "2026-12-20.r27",
+    "sourceSha256": "4abefd721a9184fe72592e0beb9fadc763347d8e60a3c8763a7ada720c6cbb2a"
   },
   "release": {
     "status": "released",
@@ -31,11 +31,11 @@
       "files": {
         "yaml": {
           "path": "openapi.yaml",
-          "sha256": "d7a2b07914815b967d88bb9488ed4c5c4748ce4a738caa7e3a032166c1783e3e"
+          "sha256": "a0dd4da30b23ed659954085438e435cef51452f3e186e1a9ab920ec0cb1dc5f9"
         },
         "json": {
           "path": "openapi.json",
-          "sha256": "faeab4725c608aabf620ee13f27345ccf674ddcb01104ccc2be5de570be1fb60"
+          "sha256": "0fa1f16d0ab0fba5d954c11dc82d36e38e9d4f91b273d204dafc6b5202edaca1"
         }
       },
       "openapi": "3.1.0",
@@ -43,9 +43,9 @@
       "operationCount": 67,
       "availableOperationCount": 67,
       "plannedOperationCount": 0,
-      "schemaCount": 80,
+      "schemaCount": 83,
       "componentCounts": {
-        "schemas": 80,
+        "schemas": 83,
         "parameters": 8,
         "responses": 4,
         "securitySchemes": 1
@@ -56,11 +56,11 @@
       "files": {
         "yaml": {
           "path": "openapi-preview.yaml",
-          "sha256": "1c90a97d6b8feda5fce685fdb11e41c53f81b868fd336c8222455b69808a5d02"
+          "sha256": "dc86f9c60419f147d8c68d20242d99525af6c30a9f3448094148170b32fc8196"
         },
         "json": {
           "path": "openapi-preview.json",
-          "sha256": "42fe023ea16e30e772fd183eed7f827e34e30fb3b1e2ef970f5edf213bb7a060"
+          "sha256": "a39b74168007013ee166328f41e2f7807ee1ef42ef0698ae3fa15803268e6965"
         }
       },
       "openapi": "3.1.0",
@@ -68,9 +68,9 @@
       "operationCount": 67,
       "availableOperationCount": 67,
       "plannedOperationCount": 0,
-      "schemaCount": 99,
+      "schemaCount": 102,
       "componentCounts": {
-        "schemas": 99,
+        "schemas": 102,
         "parameters": 11,
         "responses": 5,
         "securitySchemes": 1

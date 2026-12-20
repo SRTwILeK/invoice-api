@@ -2,7 +2,7 @@
   "$comment": "Public replacements for contract texts that carry internal content. Keyed by JSON Pointer into the source contract; sourceSha256 is the SHA-256 of the exact source text the replacement was reviewed against, so a changed source text stops the export until it is reviewed again. text null removes the text. See docs/publication.md.",
   "texts": {
     "/info/summary": {
-      "sourceSha256": "d144ba7a1a9773e59df9a3e099ef31db54cd147cc4fe8800b2e1b3064aa4dc2d",
+      "sourceSha256": "cb7b6c2b6080f98e488f95472a93e021d7f65ee2d1410aa4c2a55d1e55b5cd6e",
       "text": null
     },
     "/info/description": {
@@ -34,8 +34,8 @@
       "text": "by the draft's kind and its planned settlements (see the permissions documentation: conditional scopes)"
     },
     "/paths/~1invoices~1{id}~1credit-notes/post/description": {
-      "sourceSha256": "7172e64c6b724b2a61a20910b41393a0353ddb5d71817b167231025c004c3f21",
-      "text": "`mode: full` creates and issues a credit note for the whole creditable remainder in one step (refused with `already_reversed` when anything was credited already; the limit is enforced when the note is issued). `mode: partial` creates a draft with the given lines, to be issued with `POST /invoices/{id}/issue`. `settle_parent` records the credit as a payment on the parent document. A credit note of an advance invoice (type 386; needs `advances.reverse`) refunds part or all of the advance: what it credits can no longer be settled, and its limit counts settlements being made at the same time."
+      "sourceSha256": "3705dafe612f0f8252fab80c6a77fbd4d8deb363b0444e59074a1c8325904b28",
+      "text": "`mode: full` creates and issues a credit note for the whole creditable remainder in one step (refused with `already_reversed` when anything was credited already; the limit is enforced when the note is issued). `mode: partial` creates a draft with the given lines, to be issued with `POST /invoices/{id}/issue`. `settle_parent` records the credit as a payment on the parent document. Repeated with its `external_ref`, it answers with the same credit note; another `mode`, another `settle_parent` or other `lines` under that reference are `409 external_ref_conflict` and change nothing (r25). A credit note of an advance invoice (type 386; needs `advances.reverse`) refunds part or all of the advance: what it credits can no longer be settled, and its limit counts settlements being made at the same time."
     },
     "/paths/~1invoices~1{id}~1pdf/get/description": {
       "sourceSha256": "5bcaf0dbe51a87723c3f8437f8cd9d5541a7018577b6ad4f98c488eaa89222d0",
@@ -134,8 +134,8 @@
       "text": "Dry-run the issue-time checks on a document body without creating anything"
     },
     "/paths/~1invoices~1validate/post/description": {
-      "sourceSha256": "7f3ced87e869fe8a74dc109f18ad1399102a6389f2f726da635fea7f28f4f61f",
-      "text": "Non-persistent: the body is evaluated as a draft inside a transaction that is rolled back, so nothing is created or sent: no draft, contact, item, number, revision, financial operation, fiscalization, eRačun or external request. Evaluated now: the total's sign, seller identity, working hours, the VAT status rule, the buyer gate (from stored VIES evidence only), the KPD gate and the advances: the requested `settle_advances[]` planned on the rolled-back draft and the issue's advance checks (amounts, a fully reversed or exhausted advance, BT-23). Reported as `not_evaluated` in `checks[]`: the fiscalization plan, the delivery route and numbering. `would_issue` is therefore `null`, and never `true` on a partial check."
+      "sourceSha256": "ca0cab10d133d72f7639762403f29b9ee71fea6fa1cf429c29f64a3738c00f89",
+      "text": "Non-persistent: the body is evaluated as a draft inside a transaction that is rolled back, so nothing is created or sent: no draft, contact, item, number, revision, financial operation, fiscalization, eRačun or external request. Evaluated now: the total's sign, seller identity, working hours, the VAT status rule, the buyer gate (from stored VIES evidence only), the KPD gate and the advances: the requested `settle_advances[]` planned on the rolled-back draft and the issue's advance checks (amounts, a fully reversed or exhausted advance, BT-23), and `pass_through` (the combinations of `N` lines that issuing refuses). When none of them refuses, the issue itself is tried and rolled back (`issue`): the settlement stornos, every check made while the number is claimed, and the numbers (`numbering`); a refusal carries the code that issuing would answer. Nothing is stored and no number is used. Reported as `not_evaluated` in `checks[]`: the delivery route, the fiscalization beyond its readiness, and `issue` and `numbering` when another check already refuses. `would_issue` is therefore `null`, and never `true` on a partial check; issuing repeats every check. `numbering` `passed` reserves no number. The rate class and limits are those of every write; while another document of the company is being issued, the answer waits for it, as a write does. A VAT category that contradicts its rate is `422 validation_failed` here as on every write."
     },
     "/components/schemas/Contact/description": {
       "sourceSha256": "dc77e29cd07c9231afa7337a0fd53cbdf08f83219e4c2f7272a3ab149415f59a",
@@ -182,8 +182,8 @@
       "text": "by the draft's kind"
     },
     "/components/schemas/LineVatCategory/description": {
-      "sourceSha256": "2236f09396ea0f3f1f33c5d7748546bd993649fdfa2c5e4f12a805d2c85b67fc",
-      "text": "A line's category: the document's categories (VatCategory) plus `N`, a pass-through amount outside the scope of VAT (for example the tourist tax): `vat_rate` must be 0 and there is no `discount_percent`; it is part of the total to pay, outside the VAT base, and never reduced by a document discount. A line only: `N` on the document answers `400 line_only`. An item whose default treatment is pass-through makes an `N` line. An ordinary document with `N` lines is issued normally. Issue refuses `N` lines on an advance invoice, on a final invoice settling advances, beside margin-scheme (`TM`) lines, and on a document of `N` lines only (`409 conflict`, details code `issue_refused`; no number is claimed, nothing is issued and the draft stays, also after create-and-issue). Consumer (B2C) fiscalization of a document with `N` lines is refused in production before a number is claimed (`422 fiscal_refused`, details code `fiscal_pass_through_not_enabled`) until the tax authority's message field for it is confirmed. These refusals are temporary; only a later contract revision lifts them."
+      "sourceSha256": "a86adc537458e51ecb47f044dbe6af16b6e164784f0a1260bbbd72975398f2d5",
+      "text": "A line's category. `S` needs a `vat_rate` above 0 (the line's own or, when it has none, the document's); `AE`, `E`, `Z`, `K`, `G` and `TM` need `vat_rate` 0 on the line, or a document at 0 %. Anything else is refused (`422 validation_failed`, field `lines[i].vat_category` or `lines[i].vat_rate`, details code `vat_category_rate_mismatch` or `vat_rate_required`), never stored as another category. `TM`: only with the margin-scheme feature. `N` is a pass-through amount outside the scope of VAT (for example the tourist tax): `vat_rate` must be stated as 0 on the line itself, a document at 0 % is not enough (`422 vat_rate_required`), and there is no `discount_percent`; it is part of the total to pay, outside the VAT base, and never reduced by a document discount. A line only: `N` on the document answers `400 line_only`. An item whose default treatment is pass-through makes an `N` line. An ordinary document with `N` lines is issued normally. Issue refuses `N` lines on an advance invoice, on a final invoice settling advances, beside margin-scheme (`TM`) lines, and on a document of `N` lines only (`409 conflict`, details code `pass_through_refused`; no number is claimed, no settlement storno is issued and the draft stays, also after create-and-issue). Consumer (B2C) fiscalization of a document with `N` lines is refused in production before a number is claimed (`422 fiscal_refused`, details code `fiscal_pass_through_not_enabled`) until the tax authority's message field for it is confirmed. These refusals are temporary; only a later contract revision lifts them."
     },
     "/components/schemas/LineWrite/properties/unit/description": {
       "sourceSha256": "bd70c95782b63815c10d9ebef9756da4fa28bca5ff17a1a624f7d40a658063e3",
@@ -212,6 +212,18 @@
     "/components/schemas/Capability/properties/activation_proof/description": {
       "sourceSha256": "13917ad4c91ed7eef673785bdcd0fc960f99f8440741033b547cc667a6cb8537",
       "text": "Whether the tax authority's test environment has accepted this server version for the capability."
+    },
+    "/paths/~1invoices~1{id}~1credit-notes/post/responses/200/description": {
+      "sourceSha256": "b9d08737b9a7237fa570fc72e75ac0a406973d8c2b56a49d968d976610ed7cdb",
+      "text": "A repeat with the same `external_ref` and the same content: that credit note, nothing created (`X-EasyInvoice-Existing: true`). Other content is `409 external_ref_conflict` (see the external references documentation: repeating a correction)."
+    },
+    "/paths/~1invoices~1{id}~1debit-notes/post/responses/200/description": {
+      "sourceSha256": "cc87d1593afd33cfb0e3641ae928d750c07bac3ea3973885cc724de0922deaf4",
+      "text": "A repeat with the same `external_ref` and the same content: that debit note, nothing created (`X-EasyInvoice-Existing: true`). Other content is `409 external_ref_conflict` (see the external references documentation: repeating a correction)."
+    },
+    "/components/schemas/Error/properties/error/properties/details/items/properties/reason/description": {
+      "sourceSha256": "0cb6b30c34e20db185c0652aea28ad88677d036b8f4eb0d3df6ef0aae280a686",
+      "text": "r24, with `fx_rate_unavailable`, `fx_source_not_official` and `eracun_currency_eur`: why there is no rate (see the error handling documentation: exchange rates)"
     }
   }
 }

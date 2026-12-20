@@ -12,7 +12,7 @@ the next one does not start automatically.
 | API-DEV-M01 | Public documentation and contract | **DONE** (accepted 2026-12-16) | [M01](../tasks/API-DEV-M01-documentation-and-contract.md) |
 | API-DEV-M02 | Shared API Core | **DONE** (accepted 2026-12-16) | [M02](../tasks/API-DEV-M02-api-core.md) |
 | API-DEV-M03 | API Explorer V1 | **DONE / ACCEPTED** (2026-12-16; with contextual help, Overview dashboard, persistent API key storage (D13), schema-driven request body form, content scan of tooling, contract r8 synced and released) | [M03](../tasks/API-DEV-M03-explorer.md) |
-| API-DEV-M04 | Test Runner V1 | **REVIEW / AWAITING LIVE DEMO ACCEPTANCE** (implemented and tested against mock servers; audit accepted 2026-12-19). One engine for the CLI (`npm run api:test`) and the Explorer page, 23 suites: 9 read-only and 14 business workflow suites (DEMO only, opt-in), JSON report safe to share, webhook tester, webhook guide and example receivers. It runs against the published contract, revision 2026-12-18.r21 (accepted by the owner, production verification pending, not commercially activated). The history by revision is in the task document | [M04](../tasks/API-DEV-M04-test-runner.md) |
+| API-DEV-M04 | Test Runner V1 | **REVIEW / AWAITING LIVE DEMO ACCEPTANCE** (implemented and tested against mock servers; audit accepted 2026-12-19). One engine for the CLI (`npm run api:test`) and the Explorer page, 23 suites: 9 read-only and 14 business workflow suites (DEMO only, opt-in), JSON report safe to share, webhook tester, webhook guide and example receivers. It runs against the published contract, revision 2026-12-20.r27 (accepted by the owner, production verification pending, not commercially activated). The history by revision is in the task document | [M04](../tasks/API-DEV-M04-test-runner.md) |
 | API-DEV-M05 | Public v0.1.0 release | not started | [M05](../tasks/API-DEV-M05-release-0.1.0.md) |
 | API-DEV-M06 | Business test suites | not started (incremental, follows API-01) | [M06](../tasks/API-DEV-M06-business-test-suites.md) |
 | API-DEV-M07 | Automated contract synchronization | not started | [M07](../tasks/API-DEV-M07-contract-sync.md) |
@@ -28,7 +28,7 @@ M01 ─────────────────────────�
 
 M03 and M04 both build on M02 and can proceed in parallel. M04's Explorer integration needs M03's UI. M06 advances
 with the backend: a business suite is written when its operations are implemented in the contract. The suites for
-the operations implemented up to revision r21 (documents, payments, reversals, advances, margin scheme, retries,
+the operations implemented up to revision r27 (documents, payments, reversals, advances, margin scheme, retries,
 reports, bank, attendance) were written within M04 on the owner's instruction; M06 continues with later backend
 milestones and the remaining gaps. M07 can start any time after M01.
 

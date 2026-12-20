@@ -141,7 +141,7 @@ describe("Explorer in a real browser", () => {
     await page.click(tid("test-connection"));
     await page.waitFor(`document.querySelector('${tid("capabilities")}')`);
     const text = await page.eval<string>(`document.querySelector('.view').textContent`);
-    for (const s of ["Example Trade d.o.o.", "example-webshop", "2026-12-18.r21", "60 / min", "not_implemented", "Connected"]) assert.ok(text.includes(s), s);
+    for (const s of ["Example Trade d.o.o.", "example-webshop", "2026-12-20.r27", "60 / min", "not_implemented", "Connected"]) assert.ok(text.includes(s), s);
     assert.deepEqual(mock.requests.map((r) => r.url), ["/api/v1/demo/me", "/api/v1/demo/capabilities"]);
     await shot("overview-light");
   });
@@ -303,7 +303,7 @@ describe("Explorer in a real browser", () => {
   it("opens the documentation and navigates between pages", async () => {
     await page.goto(`${ex.url}#/docs/getting-started`);
     await page.waitFor(`document.querySelector('${tid("doc-content")} h1')?.textContent === "Getting started"`);
-    assert.equal(await page.text(tid("doc-revision")), "2026-12-18.r21");
+    assert.equal(await page.text(tid("doc-revision")), "2026-12-20.r27");
     for (const slug of ["authentication", "permissions", "environments", "capabilities", "errors", "reference", "examples"]) {
       await page.click(tid(`doc-${slug}`));
       await page.waitFor(`location.hash === "#/docs/${slug}" && document.querySelector('${tid("doc-content")} h1')`);
@@ -437,7 +437,7 @@ describe("Explorer in a real browser", () => {
     await page.waitFor(`${helpOpen} && document.querySelector('${tid("help-popover")}').textContent.includes("GET /me")`);
     await key("Escape");
     // A planned operation exists only in the preview: the form keeps that contract and says so. (Checked when the
-    // published preview has a planned operation; revision 2026-12-18.r21 has none.)
+    // published preview has a planned operation; revision 2026-12-20.r27 has none.)
     const preview = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "..", "..", "..", "openapi", "openapi-preview.json"), "utf8")) as { paths: Record<string, Record<string, { operationId?: string; "x-status"?: string }>> };
     const planned = Object.values(preview.paths).flatMap((item) => Object.values(item)).find((o) => o?.["x-status"] === "planned" && o.operationId);
     if (planned) {
@@ -531,14 +531,21 @@ describe("Explorer in a real browser", () => {
       }
       return { status: 201, value: { id: 1 } };
     };
+    await page.goto(`${ex.url}#/explorer/marginCostsCorrect`);
+    await page.waitFor(`document.querySelector('${tid("add:costs")}')`);
+    await page.click(tid("add:costs"));
+    await page.waitFor(`document.querySelector('${tid("state:costs[0].status")}')`);
+    assert.ok((await page.text(tid("state:costs[0].status"))).includes("server default estimated"), "a default is shown, not filled in");
+    assert.equal(JSON.stringify(await rawBody()).includes("estimated"), false, "a default is not sent");
+
     await page.goto(`${ex.url}#/explorer/invoiceCreate`);
-    await page.waitFor(`document.querySelector('${tid("body-form")}')`);
+    await page.waitFor(`document.querySelector('${f("kind")}')`);
     assert.equal(await page.eval(`document.querySelector('${tid("btab-body")}').classList.contains("active")`), true, "the Body tab opens for an operation that needs a body");
     assert.deepEqual(await rawBody(), {}, "no business data is filled in");
     // Required fields are visible; documented-but-unavailable fields are set apart.
     for (const p of ["kind", "buyer.name", "buyer.party_type", "lines[0].description", "lines[0].quantity", "lines[0].unit_price"]) assert.ok(await page.eval(`Boolean(document.querySelector('${f(p)}'))`), p);
     assert.ok(await page.eval(`Boolean(document.querySelector('${tid("unav:")} ${f("reference")}'))`), "reference is under 'not available'");
-    assert.ok((await page.text(tid("state:currency"))).includes("server default"), "a default is shown, not filled in");
+    assert.equal(await page.text(tid("state:currency")), "omitted", "the currency has no fixed default since r24");
 
     await pick("kind", "invoice");
     await page.fill(f("buyer.name"), "Example Buyer d.o.o.");
@@ -681,7 +688,10 @@ describe("Explorer in a real browser", () => {
     const before = mock.requests.length;
     await page.click(tid("body-sample"));
     await page.click(tid("sample-confirm"));
-    await page.waitFor(`document.querySelector('${f("rate")}')?.value === "1.00"`);
+    // Only `names` is required by the schema since r22; `rate` depends on the price basis, which only the text says.
+    await page.click(tid("body-mode-raw"));
+    await page.waitFor(`document.querySelector('${tid("body")}')`);
+    assert.deepEqual(JSON.parse(await page.eval<string>(`document.querySelector('${tid("body")}').value`)), { names: { key: "Example" } });
     assert.equal(mock.requests.length, before, "generating a sample sends nothing");
     mock.overrides = {};
   });

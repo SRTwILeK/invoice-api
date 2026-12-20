@@ -4,7 +4,7 @@ The state of the EasyInvoice public REST API as published in this repository. It
 export. **It is not a statement about any particular server**: what a server can do for your key right now is what
 its [`GET /capabilities`](capabilities.md) reply says.
 
-Contract revision: **2026-12-18.r21** (OpenAPI 3.1.0, API `v1`), exported on 2026-12-19. Release status of the
+Contract revision: **2026-12-20.r27** (OpenAPI 3.1.0, API `v1`), exported on 2026-12-20. Release status of the
 release specification: **released** (the owner accepted this revision on 2026-12-19). Released
 means published as the public contract. It says nothing about deployment or activation on any server: only a
 server's `GET /capabilities` does.
@@ -25,7 +25,7 @@ company, on the owner's authorisation. Do not assume an operation is usable in p
 | Implemented (`x-status: available`) | **67** |
 | Planned (`x-status: planned`) | 0 |
 | Planned webhooks (preview specification only) | 10 |
-| Schemas: release specification / preview specification | 80 / 99 |
+| Schemas: release specification / preview specification | 83 / 102 |
 
 ## Implemented operations
 

@@ -50,11 +50,12 @@ one way: **nothing company-specific is revealed before the key is verified.**
 1. **Platform-wide checks**, the same for everyone: maintenance (`503 maintenance`), the platform API switch
    (`503 api_disabled`), the URL shape (`404 environment_required`, `404 not_found`), the body size
    (`413 payload_too_large`), and a throttle on repeated failed authentication from one IP address
-   (`429 rate_limited`).
+   (`429 rate_limited`). While a backup of the company runs, `503 maintenance` also comes before the key check.
 2. **The key itself.** Every credential failure gives the same answer, `401 unauthorized` with
    `WWW-Authenticate: Bearer`: missing, malformed, unknown, revoked, expired or past its rotation grace period.
    The reply deliberately does not say which.
-3. **Company-specific checks**, only after a valid key: the company's API feature (`403 feature_disabled`), the
+3. **Company-specific checks**, only after a valid key: a pending update of the company's database (`503 maintenance` with
+   `Retry-After`; nothing was executed, so repeat the request, a write with the same `Idempotency-Key`), the company's API feature (`403 feature_disabled`), the
    company's API switch (`503 api_disabled`), the environment (`403 environment_mismatch`), IP allowlists
    (`403 ip_not_allowed`), the integration (`403 integration_disabled`), the company state
    (`403 company_state`), rate limits (`429 rate_limited`), the route (`404 not_found`, `405 method_not_allowed`),
