@@ -26,8 +26,8 @@
       "text": "added to x-scopes by the server from the request body or the target document (see the permissions documentation: conditional scopes)"
     },
     "/paths/~1invoices~1{id}~1issue/post/description": {
-      "sourceSha256": "dfed5517fe95be3f5c9b77ece0c537fcc7a70b62b45e2ecf0f8039e6bad9a7c2",
-      "text": "Issues the draft with the same checks and steps as issuing in the EasyInvoice web application: seller identity, working hours, VAT status, buyer readiness and VIES, KPD, the fiscalization rules, advance settlement; then the number is claimed and, where required, the protective code (ZKI) is computed; then the exchange rate is frozen, the document is sealed, one interactive fiscalization attempt is made, the PDF and UBL are produced, and the delivery route and the eRačun submission are recorded. Requires `Idempotency-Key`. The number is final when 201 is returned."
+      "sourceSha256": "a98f4f7ce786fb4ad41a2ad42c3ff06a436c107dd81c5f447a4bcd0a1067bc46",
+      "text": "Issues the draft with the same checks and steps as issuing in the EasyInvoice web application: seller identity, working hours, VAT status, buyer readiness and VIES, KPD, the fiscalization rules, advance settlement; then the number is claimed and, where required, the protective code (ZKI) is computed; then the exchange rate is frozen, the document is sealed, one interactive fiscalization attempt is made, the PDF and UBL are produced, and the delivery route and the eRačun submission are recorded. Requires `Idempotency-Key`. The number is final when 201 is returned. The place of issue is the one the draft names (`issuing_device`, chosen with `POST` or `PUT /invoices`; when none is named, the company default) and it is checked again here. This request takes no `issuing_device`: a body that names it, even as `null`, is refused with `422 validation_failed` (details code `not_applicable`), never ignored. A retry with the same Idempotency-Key answers the same number and place of issue."
     },
     "/paths/~1invoices~1{id}~1issue/post/x-conditional-scopes/description": {
       "sourceSha256": "812ae7cc9bb2f523ed1f3cb0200c04a9dec69afac6cbfa29656c7137be4f05b6",
@@ -134,8 +134,8 @@
       "text": "Dry-run the issue-time checks on a document body without creating anything"
     },
     "/paths/~1invoices~1validate/post/description": {
-      "sourceSha256": "ca0cab10d133d72f7639762403f29b9ee71fea6fa1cf429c29f64a3738c00f89",
-      "text": "Non-persistent: the body is evaluated as a draft inside a transaction that is rolled back, so nothing is created or sent: no draft, contact, item, number, revision, financial operation, fiscalization, eRačun or external request. Evaluated now: the total's sign, seller identity, working hours, the VAT status rule, the buyer gate (from stored VIES evidence only), the KPD gate and the advances: the requested `settle_advances[]` planned on the rolled-back draft and the issue's advance checks (amounts, a fully reversed or exhausted advance, BT-23), and `pass_through` (the combinations of `N` lines that issuing refuses). When none of them refuses, the issue itself is tried and rolled back (`issue`): the settlement stornos, every check made while the number is claimed, and the numbers (`numbering`); a refusal carries the code that issuing would answer. Nothing is stored and no number is used. Reported as `not_evaluated` in `checks[]`: the delivery route, the fiscalization beyond its readiness, and `issue` and `numbering` when another check already refuses. `would_issue` is therefore `null`, and never `true` on a partial check; issuing repeats every check. `numbering` `passed` reserves no number. The rate class and limits are those of every write; while another document of the company is being issued, the answer waits for it, as a write does. A VAT category that contradicts its rate is `422 validation_failed` here as on every write."
+      "sourceSha256": "cf5800bd4c419abef7ccc1434a753b3c539ecb81156a6f5c38cb52faf69868b6",
+      "text": "Non-persistent: the body is evaluated as a draft inside a transaction that is rolled back, so nothing is created or sent: no draft, contact, item, number, revision, financial operation, fiscalization, eRačun or external request. Evaluated now: the total's sign, seller identity, working hours, the VAT status rule, the buyer gate (from stored VIES evidence only), the KPD gate and the advances: the requested `settle_advances[]` planned on the rolled-back draft and the issue's advance checks (amounts, a fully reversed or exhausted advance, BT-23), and `pass_through` (the combinations of `N` lines that issuing refuses; in DEMO, a final invoice that settles advances may carry `N` lines beside its own supplies). When none of them refuses, the issue itself is tried and rolled back (`issue`): the settlement stornos, every check made while the number is claimed, and the numbers (`numbering`); a refusal carries the code that issuing would answer. Nothing is stored and no number is used. Reported as `not_evaluated` in `checks[]`: the delivery route, the fiscalization beyond its readiness, and `issue` and `numbering` when another check already refuses. `would_issue` is therefore `null`, and never `true` on a partial check; issuing repeats every check. `numbering` `passed` reserves no number. The rate class and limits are those of every write; while another document of the company is being issued, the answer waits for it, as a write does. A VAT category that contradicts its rate is `422 validation_failed` here as on every write."
     },
     "/components/schemas/Contact/description": {
       "sourceSha256": "dc77e29cd07c9231afa7337a0fd53cbdf08f83219e4c2f7272a3ab149415f59a",
@@ -224,6 +224,10 @@
     "/components/schemas/Error/properties/error/properties/details/items/properties/reason/description": {
       "sourceSha256": "0cb6b30c34e20db185c0652aea28ad88677d036b8f4eb0d3df6ef0aae280a686",
       "text": "r24, with `fx_rate_unavailable`, `fx_source_not_official` and `eracun_currency_eur`: why there is no rate (see the error handling documentation: exchange rates)"
+    },
+    "/tags/11/description": {
+      "sourceSha256": "c803d1b356ca3bc36ca8457b2564a772988b7addab476630ecb85769d8a79eb8",
+      "text": "Files for other programs, made from issued documents: first the Synesis eIRA book of issued invoices, and the UBL 2.1 XML of issued documents (`ubl`)."
     }
   }
 }
