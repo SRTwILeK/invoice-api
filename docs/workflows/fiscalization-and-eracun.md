@@ -1,6 +1,6 @@
 # Fiscalization and eRačun
 
-> **Status: implemented** in the current contract revision (2026-12-21.r39, released). Whether your server offers
+> **Status: implemented** in the current contract revision (2026-12-22.r41, released). Whether your server offers
 > these operations for your key right now is answered by [`GET /capabilities`](../capabilities.md).
 
 EasyInvoice issues documents under Croatian rules. Two external processes can follow an issue:

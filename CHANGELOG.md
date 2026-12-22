@@ -27,6 +27,10 @@ Changes of the EasyInvoice API itself are recorded in the [API changelog](docs/a
 
 ### Added (API-DEV-M04, in review)
 
+- **Published contract revision 2026-12-22.r41**, the revision of the production release of 2026-12-22 (by its deployment
+  check, not by a reply of the server), on the owner's instruction; it includes r40. 73 operations: the new
+  `GET /invoices/{id}/lifecycle` (r41), and PDFs of issued documents and PDF reports through the export operations (r40).
+
 - **Published contract revision 2026-12-21.r39**, the revision of the production release of 2026-12-21 (by its deployment check,
   not by a reply of the server), on the owner's instruction; it includes r38 and r28 to r37 (r34 was never released).
   r39 adds CSV and XLSX of the lists and reports to the export operations; r38 and r28 to r37: 72 operations (five new): exports for other programs

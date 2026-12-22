@@ -51,9 +51,10 @@ Found by the M04 audit. They block neither M04 nor its acceptance; nothing here 
 | Text the PDF cannot print | `unsupported_characters` at issue, the validate check `printable_text`, the inherited warning on corrections (r28) | |
 | Margin-scheme documents in DEMO | issue, full settlement, storno and full credit note with simulated fiscalization or eRačun; storno or full credit refused by a margin rule: `422 margin_scheme_refused` (r29) | `margin.domestic-refused` SKIPs where DEMO issues |
 | Pass-through line on a final invoice with advances, in DEMO | `N` beside the final's own supplies; an advance never settles the `N` amount (`409 over_settled`) (r32) | |
-| Exports | formats, validate, export, partial export, `export_blocked`, `partial_mismatch` (r33, r37); CSV and XLSX of the lists and reports, `filters`, `csv_unrepresentable`, `xlsx_row_limit` (r39) | `smoke` reads the formats with `exports.run` |
+| Exports | formats, validate, export, partial export, `export_blocked`, `partial_mismatch` (r33, r37); CSV and XLSX of the lists and reports, `filters`, `csv_unrepresentable`, `xlsx_row_limit` (r39); `pdf-documents`, `pdf-report` and the PDF blockers (r40) | `smoke` reads the formats with `exports.run` |
 | A line at 0 % without a category | the item's 0 % treatment, the company default, `400 validation_failed` (`required`) (r35) | |
 | The place of issue | `GET /numbering/places`, `issuing_device` on drafts, its refusals, the reply fields (r36) | `smoke` reads the places |
+| The document lifecycle | `GET /invoices/{id}/lifecycle`, the `include` parts and their scopes, an integration-model key's restricted view, the limits (r41) | `smoke` reads it for a listed document |
 | An advance whose money was never received | `409 advance_unpaid`, `cause` and `unpaid` on `advance_exhausted` (r38) | needs an advance taken over from another program |
 
 ## Rules

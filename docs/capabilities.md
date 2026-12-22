@@ -20,7 +20,7 @@ Use it:
 {
   "company": { "public_id": "a1b2c3d4e5", "state": "active", "country": "HR", "vat_status": "registered" },
   "environment": "demo",
-  "api": { "version": "1", "contract": "2026-12-21.r39", "platform_switch": "on", "company_switch": "on" },
+  "api": { "version": "1", "contract": "2026-12-22.r41", "platform_switch": "on", "company_switch": "on" },
   "key": { "id": 42, "integration": { "id": 7, "name": "example-webshop" }, "access_model": "integration",
            "scopes": [], "expires_at": null },
   "legal": { "operate": true, "pending_documents": [] },

@@ -2,7 +2,7 @@
 
 > **Status:** the permission model is **implemented**: deny by default, scopes on keys, access models, the
 > scope-free operations `GET /me` and `GET /capabilities`. Every scope below is **implemented** in the current,
-> released contract revision (2026-12-21.r39). Whether its operations are usable on your server is answered by
+> released contract revision (2026-12-22.r41). Whether its operations are usable on your server is answered by
 > [`GET /capabilities`](capabilities.md).
 
 ## Scopes
@@ -33,7 +33,7 @@ A key holds an explicit list of scopes. The rules:
 | `contacts.write` | create, update, VIES check | implemented |
 | `items.read` | list, search, read, lookup by external reference or SKU | implemented |
 | `items.write` | create, update | implemented |
-| `invoices.read` | list, search, read, related documents, lookup by external reference; drafts included | implemented |
+| `invoices.read` | list, search, read, related documents, the document lifecycle (`GET /invoices/{id}/lifecycle`; each `include` part needs its own scope), lookup by external reference; drafts included | implemented |
 | `invoices.draft.create` | `POST /invoices`, `POST /invoices/validate` | implemented |
 | `invoices.draft.update` | `PUT /invoices/{id}` on a draft | implemented |
 | `invoices.draft.delete` | `DELETE /invoices/{id}` on a draft | implemented |
@@ -58,7 +58,7 @@ A key holds an explicit list of scopes. The rules:
 | `reports.sales.read` | `GET /reports/sales` | implemented |
 | `reports.tax.read` | `GET /reports/vat` | implemented |
 | `reports.receivables.read` | `GET /reports/receivables` | implemented |
-| `exports.run` | `GET /exports/formats`, `GET /exports/formats/{format}`, `POST /exports/validate`, `POST /exports` (company-model keys); the data source's own scope is needed beside it (`invoices.read` for issued documents and the invoice list; the scope of the list or report for the CSV and XLSX sources, see the [API changelog](api-changelog.md#contract-revision-2026-12-21r39)). In no preset: add it to a key explicitly | implemented |
+| `exports.run` | `GET /exports/formats`, `GET /exports/formats/{format}`, `POST /exports/validate`, `POST /exports` (company-model keys); the data source's own scope is needed beside it (`invoices.read` for issued documents and the invoice list, `documents.pdf.read` for the PDFs of issued documents; the scope of the list or report for the CSV, XLSX and PDF report sources, see the [API changelog](api-changelog.md#contract-revision-2026-12-21r39-released-2026-12-22)). In no preset: add it to a key explicitly | implemented |
 | `margin_scheme.read` | a document's margin-scheme record, `GET /reports/margin-scheme` | implemented |
 | `margin_scheme.write` | margin-scheme lines and items, purchase costs on drafts | implemented |
 | `margin_scheme.correct` | `POST /invoices/{id}/margin-scheme/costs` (the cost correction of an issued margin invoice) | implemented |

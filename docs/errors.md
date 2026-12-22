@@ -1,7 +1,7 @@
 # Error handling
 
 > **Status:** the error envelope, `X-Request-Id`, the authentication, environment, switch, rate limit and routing
-> errors, and the codes of every operation of the current contract revision (2026-12-21.r39, released) are
+> errors, and the codes of every operation of the current contract revision (2026-12-22.r41, released) are
 > **implemented**.
 
 ## The error envelope
@@ -141,7 +141,8 @@ Never retry a write without an `Idempotency-Key`: the first attempt may have suc
 | 422 | `invalid_setting`, `invalid_selection` | a setting of the format, or the selection (for example more than 5000 documents, or a filter or period the list refuses), is invalid | no |
 
 The report of `export_blocked` names each blocker, for example `too_many_documents`, `ubl_malformed`, `csv_unrepresentable`
-(the chosen Windows-1250 encoding cannot hold a character) or `xlsx_row_limit` (a sheet past 1 048 575 data rows).
+(the chosen Windows-1250 encoding cannot hold a character), `xlsx_row_limit` (a sheet past 1 048 575 data rows),
+`pdf_imported_api` (the API hands over no imported original) or `pdf_not_issued`.
 
 The specification lists, per operation, the codes specific to it (`x-errors`). Every operation can additionally
 answer the common codes listed in the specification's description.

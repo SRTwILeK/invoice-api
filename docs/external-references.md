@@ -1,7 +1,7 @@
 # External references
 
 > **Status: implemented** for contacts, items and documents (drafts) in the current contract revision
-> (2026-12-21.r39, released): create-or-return, lookups, claims and the rules below, references on payments, and
+> (2026-12-22.r41, released): create-or-return, lookups, claims and the rules below, references on payments, and
 > create-and-issue.
 
 Your system has its own identifiers: a booking, an order, a ticket. An **external reference** (`external_ref`)

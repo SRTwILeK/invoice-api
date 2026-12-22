@@ -1,6 +1,6 @@
 # Invoice workflows
 
-> **Status: implemented** in the current contract revision (2026-12-21.r39, released): drafts of every kind,
+> **Status: implemented** in the current contract revision (2026-12-22.r41, released): drafts of every kind,
 > validation, issuing and create-and-issue, storno, credit and debit notes, payments, advances and their
 > settlement, and margin-scheme documents. Check [`GET /capabilities`](../capabilities.md) for what your server
 > offers today.

@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: EasyInvoice public REST API
-  version: 2026-12-21.r39
+  version: 2026-12-22.r41
   summary: "Preview specification: implemented and planned operations; planned operations are not usable yet and may change."
   description: |-
     The EasyInvoice public REST API.
@@ -16,7 +16,7 @@ info:
 
     **Operation status.** `x-status: available` marks an operation implemented in this contract revision. `x-status: planned` marks an operation that is designed but not implemented yet; its shape may still change. Neither value says whether an operation is deployed or enabled on a particular server, for a particular company or key: the server's `GET /capabilities` reply answers that. This specification describes the contract; it is not a promise of availability in production.
 
-    **Operations in this revision.** The identity and capability reads (`GET /me`, `GET /capabilities`); the read surface (company, bank accounts, reference data, contacts, items, documents with their related documents and payments, PDF and UBL downloads); contact and item create and update, the VIES check, invoice, quote and proforma drafts (create, replace, delete, validate) and external-reference claims; issuing (issue a draft, create-and-issue), storno, full and partial credit notes, debit notes, apply-credit, payments (record, delete), the fiscalization and eRačun status of a document and the calling integration's operations; advance invoices and their settlement on a final invoice; one manual fiscalization attempt, the eRačun send and retry and the retry of an operation's external step (each `202` with the operation); the informational sales, VAT, receivables and margin-scheme reports; margin-scheme lines, items, purchase costs and the cost correction of an issued margin invoice; the bank ledger (accounts, transactions, one transaction with its outgoing-invoice match candidates) and the reconciliation of bank credits with outgoing invoices (preview, apply with the preview's token, reverse); the attendance records (read only). Reports, the bank ledger and attendance are for company-model keys only. Every other operation is `x-status: planned`. Webhooks are planned and not part of this revision: follow an operation with `GET /operations/{operation_id}`.
+    **Operations in this revision.** The identity and capability reads (`GET /me`, `GET /capabilities`); the read surface (company, bank accounts, reference data, contacts, items, documents with their related documents, their lifecycle and payments, PDF and UBL downloads); contact and item create and update, the VIES check, invoice, quote and proforma drafts (create, replace, delete, validate) and external-reference claims; issuing (issue a draft, create-and-issue), storno, full and partial credit notes, debit notes, apply-credit, payments (record, delete), the fiscalization and eRačun status of a document and the calling integration's operations; advance invoices and their settlement on a final invoice; one manual fiscalization attempt, the eRačun send and retry and the retry of an operation's external step (each `202` with the operation); the informational sales, VAT, receivables and margin-scheme reports; margin-scheme lines, items, purchase costs and the cost correction of an issued margin invoice; the bank ledger (accounts, transactions, one transaction with its outgoing-invoice match candidates) and the reconciliation of bank credits with outgoing invoices (preview, apply with the preview's token, reverse); the attendance records (read only); the places of issue; exports for other programs (eIRA, UBL, CSV, XLSX and PDF). Reports, the bank ledger and attendance are for company-model keys only. Every other operation is `x-status: planned`. Webhooks are planned and not part of this revision: follow an operation with `GET /operations/{operation_id}`.
 
     **Features.** `x-feature` names the company feature an operation needs: `public_api` for the API itself, `bank` for the bank operations, `attendance` for the attendance reads, `eracun` for the eRačun send and retry (the eRačun reads stay available while it is off). The `margin_scheme` feature gates no route: while it is off, new margin lines, items and documents are refused (`403 feature_disabled`), and a document's margin record, its cost correction and the margin report stay usable. A feature that is off answers `403 feature_disabled` naming it.
 
@@ -1633,6 +1633,88 @@ paths:
                       $ref: "#/components/schemas/RelatedDocument"
         default:
           $ref: "#/components/responses/Error"
+  /invoices/{id}/lifecycle:
+    get:
+      tags:
+        - invoices
+      summary: The document lifecycle — every document linked to this one, the links, and on request the payments, advances, fiscalization and eRačun states and the events (read-only)
+      description: |
+        The whole group of documents connected to `id` through their stored links (a proforma converted into an invoice, an
+        advance settled on a final with its settlement storno, stornos, credit and debit notes), walked from any member to the
+        same documents and links; at most 200 documents and 25 levels (`completeness.truncated`). Only stored links: nothing is
+        inferred from names, amounts or dates; a new invoice issued after a storno has no stored link. Read-only.
+
+        Every optional part is returned only when `include` names it, and only for a key with its scope: an `include` value
+        without its scope is refused (`403 forbidden`, `required_scopes`), never dropped. Events follow the same rule: with
+        `events`, the document events; payment events also need `payments`, applied advances `advances`, fiscalization events
+        `fiscalization`, eRačun events `eracun`. An event family not asked for is absent.
+
+        An integration-model key walks only its own documents: an unowned start document answers `404 not_found` like a
+        missing one, an unowned member is neither returned nor walked through, and no link, payment, event or figure names
+        it. `completeness.restricted` is always `true` for such a key, whatever the data. The figures of a document are
+        those of `GET /invoices/{id}`; an advance's figures are given to such a key only for advances it owns outright.
+
+        Events are the recorded facts (`source: recorded`) or facts read from a document's present state because their own
+        record is missing (`source: derived`); nothing is invented, and an absent event proves nothing. Times are UTC
+        (`occurred_at`); where only a day is stored, `occurred_on` carries it and `occurred_at` is null. Equal times keep a
+        fixed order. An event's `id` is opaque and stays the same across reads (it changes only if the company's encryption key is
+        replaced; see `LifecycleEvent.id`). `advance.applied` carries `payment_id` only with `include=payments` (payments.read). eRačun `accepted` is FINA's acceptance,
+        not the delivery to the recipient. In DEMO, simulated fiscalization and eRačun steps are states with
+        `simulated: true`; no event is made for them.
+
+        The three `limited` flags differ: `payments.limited` — more than 1,000 payment rows, the newest 1,000 are listed;
+        `events.limited` — more events of the families asked for than 1,000 (or a source of those families held more than is
+        read), the newest are listed, other families and events never passed on are not counted; `advances.limited` — more than 50
+        advances, then no advance figures at all (not a partial list).
+      operationId: invoiceLifecycle
+      x-scopes:
+        - invoices.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+      x-conditional-scopes:
+        description: each `include` value needs its own scope; an include without the scope is refused with 403 forbidden + required_scopes (never silently dropped)
+        include:
+          payments:
+            - payments.read
+          advances:
+            - advances.read
+          fiscalization:
+            - fiscalization.read
+          eracun:
+            - eracun.read
+          events:
+            - invoices.read
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - name: include
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - payments
+                - advances
+                - fiscalization
+                - eracun
+                - events
+          style: form
+          explode: false
+          description: the optional parts (default none)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentLifecycle"
+        default:
+          $ref: "#/components/responses/Error"
   /invoices/{id}/pdf:
     get:
       tags:
@@ -2359,7 +2441,7 @@ paths:
       tags:
         - exports
       summary: The export formats and the data sources they export (r33)
-      description: "Every format of the export engine with the data source it exports, its settings (with the company's default; the API never reads a person's own preference) and whether this key also holds the data source's own scope (`available`; `required_scopes`). A company-model key only. Since r39 the CSV (`csv`) and Excel (`xlsx`) of the application's lists and reports are formats too, each of its own data source behind the scope of the data it shows: `invoice_list` (invoices.read), `vat_overview` (reports.tax.read), `margin_report` and `margin_calculation`, XLSX only (margin_scheme.read), `statistics_summary` and `kpd_revenue` (reports.sales.read), `receivables` (reports.receivables.read), `bank_entries` (bank.transactions.read), `items` (items.read), `contacts` (contacts.read)."
+      description: "Every format of the export engine with the data source it exports, its settings (with the company's default; the API never reads a person's own preference) and whether this key also holds the data source's own scope (`available`; `required_scopes`). A company-model key only. Since r39 the CSV (`csv`) and Excel (`xlsx`) of the application's lists and reports are formats too, each of its own data source behind the scope of the data it shows: `invoice_list` (invoices.read), `vat_overview` (reports.tax.read), `margin_report` and `margin_calculation`, XLSX only (margin_scheme.read), `statistics_summary` and `kpd_revenue` (reports.sales.read), `receivables` (reports.receivables.read), `bank_entries` (bank.transactions.read), `items` (items.read), `contacts` (contacts.read). Since r40 the PDFs: `pdf-documents` of `issued_documents` (documents.pdf.read), the issued documents' own PDFs, one PDF for one document, else a ZIP; `pdf-report`, the PDF report of `invoice_list`, `vat_overview`, `margin_calculation`, `receivables` and `kpd_revenue` (each behind its source's scope), the same report the application's list prints."
       operationId: exportFormats
       x-scopes:
         - exports.run
@@ -2430,6 +2512,8 @@ paths:
         source:
           outgoing_documents:
             - invoices.read
+          issued_documents:
+            - documents.pdf.read
       x-environments:
         - demo
         - prod
@@ -2470,7 +2554,7 @@ paths:
       tags:
         - exports
       summary: Make an export file (r33)
-      description: "The file, after the same check as POST /exports/validate: `200` with the format's media type (eIRA: `text/plain; charset=<the chosen encoding>`), `Content-Disposition: attachment; filename=\"eIRA.txt\"`, `X-Export-Sha256`, `X-Export-Records`, `X-Export-Skipped`, `X-Export-Excluded`; one audit row in the company. Complete by default: when anything blocks it, `422 export_blocked`, the error carrying the whole report (`blocked`, `validation`, `skipped`, `partial`, …). A partial export is a separate, explicit request: `partial: {exclude: [ids]}` with exactly the ids of the check's `partial.exclude`; the server computes that set again and answers `422 partial_mismatch` (with the new report, nothing made) when it differs — a document changed since the check, an id missing or added. The file then holds the ready documents only (`X-Export-Excluded`: how many were left out; the audit row marks the run partial and names each excluded document with its reasons). A blocker that concerns no single document is never excludable, and no file is made with zero documents. It creates no business record, so no Idempotency-Key is needed; repeating it gives the same bytes for the same data. Synesis eIRA: one fixed-width record per issued invoice, credit or debit note (235 bytes, or 194 in the extended variant), CR LF after every record; amounts in EUR (a document in another currency at its frozen exchange rate); a character the chosen encoding cannot hold, an unconfirmed fiscal state, an estimated or later-corrected margin, an unconfirmed VAT category and a missing exchange rate are blockers — never guessed, replaced or corrected. UBL (`ubl`, r37): the UBL 2.1 / EN 16931 XML of each issued invoice, credit or debit note, byte for byte what GET /invoices/{id}/ubl gives — one document named in `ids` is that XML (`application/xml`, the document's own file name), several documents or a period are one ZIP (`application/zip`, `ubl_<from>_<to>_<date>.zip` or `ubl_<date>.zip`), at most 5000 documents, the engine's limit (more: `422 invalid_selection` for `ids`, the blocker `too_many_documents` for a period — never cut); an imported document in a period is left out and listed (`skipped`, reason `imported`), named in `ids` it is the blocker `ubl_imported`; what this export checked (`checks`): the XML was made, is well-formed and is a UBL 2.1 Invoice or CreditNote — a document that fails is the blocker `ubl_malformed`, one that cannot be made `ubl_unavailable`; the UBL schema (XSD) and the EN 16931 / HR CIUS rules are not run in an export and are reported `not_checked`, never as passed (GET /invoices/{id}/ubl, one document's own download, still runs them and refuses a document that fails, `409 conflict` with `ubl_invalid`); POST /exports/validate uses the same check as the export that follows. CSV and XLSX (`csv`, `xlsx`, r39): the application's list or report as its page downloads it, byte for byte — the same columns, order, types, words in the export language and file name (`<list>_…_<date>.csv`) — for the sources listed in GET /exports/formats; `period` (the source's period: month, quarter, year, from / to, or as_of / year where the source reads them) and `filters` (the list's own filters, as its page sends them) select the rows, `ids` only names the margin invoices of `margin_calculation`. CSV: `text/csv` (UTF-8 with BOM by default; `charset=windows-1250` when chosen), settings separator comma | semicolon | tab, decimal auto | dot | comma, encoding utf-8-bom | utf-8 | windows-1250, header, language, date_format; text a spreadsheet could read as a formula (`=`, `+`, `-`, `@` …) starts with an apostrophe. XLSX: numbers and dates as numbers and dates, text as text cells (an OIB, an IBAN, a leading zero stay text), one sheet per table; settings language, date_format. `X-Export-Records` and `X-Export-Rows`: the data rows; `X-Export-Sheets`: the sheets. No row limit of their own: every row of the selection, or the source's own refusal naming its limit (the incoming list is no API source). It is a file for another program, never a sending to FINA or any authority."
+      description: "The file, after the same check as POST /exports/validate: `200` with the format's media type (eIRA: `text/plain; charset=<the chosen encoding>`), `Content-Disposition: attachment; filename=\"eIRA.txt\"`, `X-Export-Sha256`, `X-Export-Records`, `X-Export-Skipped`, `X-Export-Excluded`; one audit row in the company. Complete by default: when anything blocks it, `422 export_blocked`, the error carrying the whole report (`blocked`, `validation`, `skipped`, `partial`, …). A partial export is a separate, explicit request: `partial: {exclude: [ids]}` with exactly the ids of the check's `partial.exclude`; the server computes that set again and answers `422 partial_mismatch` (with the new report, nothing made) when it differs — a document changed since the check, an id missing or added. The file then holds the ready documents only (`X-Export-Excluded`: how many were left out; the audit row marks the run partial and names each excluded document with its reasons). A blocker that concerns no single document is never excludable, and no file is made with zero documents. It creates no business record, so no Idempotency-Key is needed; repeating it gives the same bytes for the same data. Synesis eIRA: one fixed-width record per issued invoice, credit or debit note (235 bytes, or 194 in the extended variant), CR LF after every record; amounts in EUR (a document in another currency at its frozen exchange rate); a character the chosen encoding cannot hold, an unconfirmed fiscal state, an estimated or later-corrected margin, an unconfirmed VAT category and a missing exchange rate are blockers — never guessed, replaced or corrected. UBL (`ubl`, r37): the UBL 2.1 / EN 16931 XML of each issued invoice, credit or debit note, byte for byte what GET /invoices/{id}/ubl gives — one document named in `ids` is that XML (`application/xml`, the document's own file name), several documents or a period are one ZIP (`application/zip`, `ubl_<from>_<to>_<date>.zip` or `ubl_<date>.zip`), at most 5000 documents, the engine's limit (more: `422 invalid_selection` for `ids`, the blocker `too_many_documents` for a period — never cut); an imported document in a period is left out and listed (`skipped`, reason `imported`), named in `ids` it is the blocker `ubl_imported`; what this export checked (`checks`): the XML was made, is well-formed and is a UBL 2.1 Invoice or CreditNote — a document that fails is the blocker `ubl_malformed`, one that cannot be made `ubl_unavailable`; the UBL schema (XSD) and the EN 16931 / HR CIUS rules are not run in an export and are reported `not_checked`, never as passed (GET /invoices/{id}/ubl, one document's own download, still runs them and refuses a document that fails, `409 conflict` with `ubl_invalid`); POST /exports/validate uses the same check as the export that follows. CSV and XLSX (`csv`, `xlsx`, r39): the application's list or report as its page downloads it, byte for byte — the same columns, order, types, words in the export language and file name (`<list>_…_<date>.csv`) — for the sources listed in GET /exports/formats; `period` (the source's period: month, quarter, year, from / to, or as_of / year where the source reads them) and `filters` (the list's own filters, as its page sends them) select the rows, `ids` only names the margin invoices of `margin_calculation`. CSV: `text/csv` (UTF-8 with BOM by default; `charset=windows-1250` when chosen), settings separator comma | semicolon | tab, decimal auto | dot | comma, encoding utf-8-bom | utf-8 | windows-1250, header, language, date_format; text a spreadsheet could read as a formula (`=`, `+`, `-`, `@` …) starts with an apostrophe. XLSX: numbers and dates as numbers and dates, text as text cells (an OIB, an IBAN, a leading zero stay text), one sheet per table; settings language, date_format. `X-Export-Records` and `X-Export-Rows`: the data rows; `X-Export-Sheets`: the sheets. No row limit of their own: every row of the selection, or the source's own refusal naming its limit (the incoming list is no API source). PDF (r40): `pdf-documents` of `issued_documents` (`ids` or a period; documents.pdf.read) hands over each issued document's own PDF, the PDF GET /invoices/{id}/pdf gives (`settings.language`: `document`, the document's first language, or one of its languages; another is the blocker `pdf_language`); one document named in `ids` is that PDF (`application/pdf`), several documents or a period one ZIP (`application/zip`), every document once, a repeated file name numbered; an imported document is the blocker `pdf_imported_api` (the API hands over no imported original), a draft named in `ids` `pdf_not_issued`, a PDF that cannot be made `pdf_unavailable`; at most 5000 documents. `pdf-report` of `invoice_list`, `vat_overview`, `margin_calculation`, `receivables` and `kpd_revenue`: the PDF report the application's list prints, from the same rows as its CSV / XLSX (settings language, date_format); `X-Export-Rows` and `X-Export-Sheets` as for a table. It is a file for another program, never a sending to FINA or any authority."
       operationId: exportRun
       x-scopes:
         - exports.run
@@ -2479,6 +2563,8 @@ paths:
         source:
           outgoing_documents:
             - invoices.read
+          issued_documents:
+            - documents.pdf.read
       x-environments:
         - demo
         - prod
@@ -2508,7 +2594,7 @@ paths:
               $ref: "#/components/schemas/ExportRequest"
       responses:
         "200":
-          description: "the file: text/plain for synesis-eira; application/xml for ubl, one document; application/zip for ubl, several documents or a period; text/csv for csv; the XLSX media type for xlsx"
+          description: "the file: text/plain for synesis-eira; application/xml for ubl, one document; application/zip for ubl, several documents or a period; text/csv for csv; the XLSX media type for xlsx; application/pdf for pdf-report, and for pdf-documents of one document; application/zip for pdf-documents of several documents or a period (each document once, a repeated file name numbered, skipped.txt naming what the selection left out)"
           headers:
             X-Export-Sha256:
               schema:
@@ -2550,6 +2636,10 @@ paths:
                 type: string
                 format: binary
             application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+            application/pdf:
               schema:
                 type: string
                 format: binary
@@ -5619,6 +5709,7 @@ components:
           type: string
           examples:
             - outgoing_documents
+            - issued_documents
             - invoice_list
             - contacts
         format:
@@ -5628,6 +5719,8 @@ components:
             - ubl
             - csv
             - xlsx
+            - pdf-documents
+            - pdf-report
         period:
           type: object
           additionalProperties: true
@@ -5691,7 +5784,7 @@ components:
       properties:
         code:
           type: string
-          description: stable, e.g. fiscal_f2_unconfirmed, margin_estimated, unrepresentable, sum_mismatch, imported_skipped, ubl_malformed, ubl_unavailable, ubl_imported, too_many_documents, csv_unrepresentable, csv_decimal_separator, xlsx_row_limit
+          description: stable, e.g. fiscal_f2_unconfirmed, margin_estimated, unrepresentable, sum_mismatch, imported_skipped, ubl_malformed, ubl_unavailable, ubl_imported, too_many_documents, csv_unrepresentable, csv_decimal_separator, xlsx_row_limit, pdf_imported_api, pdf_language, pdf_not_issued, pdf_missing, pdf_corrupt, pdf_unavailable, report_unavailable
         message:
           type: string
         document:
@@ -7327,6 +7420,636 @@ components:
           $ref: "#/components/schemas/Decimal"
         currency:
           type: string
+    DocumentLifecycle:
+      type: object
+      required:
+        - start
+        - documents
+        - links
+        - counts
+        - completeness
+      properties:
+        start:
+          type: integer
+          description: the document the lifecycle was asked for
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/LifecycleDocument"
+          description: by issue date, then id; drafts last
+        links:
+          type: array
+          items:
+            $ref: "#/components/schemas/LifecycleLink"
+          description: by from, to, type
+        counts:
+          type: object
+          required:
+            - direct
+            - group
+          properties:
+            direct:
+              type: integer
+              description: the documents linked to `start` itself
+            group:
+              type: integer
+              description: the documents returned
+        completeness:
+          $ref: "#/components/schemas/LifecycleCompleteness"
+        payments:
+          type: object
+          x-scope: payments.read
+          description: |
+            with include=payments: the payment rows of money received, by payment date. It is NOT an itemisation of every
+            `documents[].payment.composition.received`: an advance's own money, recorded when the advance was issued, counts in that
+            advance's `received` but is not an item here, and applied advances and credits are `advances_applied` / `credits_applied`,
+            never items. Example (the reply of an advance of 500.00 EUR paid at its issue, and its final): the advance shows
+            `payment.composition.received: "500.00"` and no item in `payments.items`; the final's items are the receipts recorded on it
+            (in that example 300.00 + 10.00 + 20.00 + 200.00 = its `composition.received` 530.00). Use the document's `payment` for
+            figures, the items for the individual receipts
+          required:
+            - items
+            - limited
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/LifecyclePayment"
+            limited:
+              type: boolean
+              description: "more than 1000 payment rows: the newest 1000 are given (the figures in documents[].payment stay complete)"
+        advances:
+          type: object
+          x-scope: advances.read
+          description: "with include=advances: each issued advance's own figures"
+          required:
+            - items
+            - limited
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/LifecycleAdvance"
+            limited:
+              type: boolean
+              description: "more than 50 advances in the group: NO figures are given at all (items empty), never a partial list"
+        events:
+          type: object
+          description: "with include=events: the families of `types`, oldest first"
+          required:
+            - items
+            - types
+            - limited
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/LifecycleEvent"
+            types:
+              type: array
+              items:
+                type: string
+                enum:
+                  - document
+                  - payment
+                  - advance
+                  - fiscalization
+                  - eracun
+            limited:
+              type: boolean
+              description: more events of the families of `types` exist than are given (the newest 1000), or a source of those families held more than is read; events of other families and events never passed on are not counted
+    LifecycleDocument:
+      type: object
+      required:
+        - id
+        - kind
+        - role
+        - type_code
+        - status
+        - number
+        - external_number
+        - date_issued
+        - currency
+        - gross
+        - origins
+        - import
+      properties:
+        id:
+          type: integer
+        kind:
+          $ref: "#/components/schemas/DocumentKind"
+        role:
+          type: string
+          enum:
+            - invoice
+            - final
+            - advance
+            - storno
+            - settlement_storno
+            - credit_note
+            - debit_note
+            - proforma
+            - quote
+          description: the document's place in the flow
+        type_code:
+          $ref: "#/components/schemas/DocumentTypeCode"
+        status:
+          type: string
+          enum:
+            - issued
+            - draft
+        number:
+          type:
+            - string
+            - "null"
+          description: null on a draft
+        external_number:
+          type:
+            - string
+            - "null"
+          description: an imported document's own number in the other program
+        date_issued:
+          type:
+            - string
+            - "null"
+          format: date
+          description: null on a draft
+        currency:
+          type: string
+        gross:
+          $ref: "#/components/schemas/Decimal"
+        origins:
+          type: array
+          items:
+            type: string
+            enum:
+              - quick_sale
+              - recurring
+              - api
+              - import
+          description: where the document came from; never a link
+        import:
+          type:
+            - object
+            - "null"
+          description: an imported document's provenance; null for a document issued here
+          properties:
+            program:
+              type: string
+            imported_on:
+              type:
+                - string
+                - "null"
+              format: date
+            payment_basis:
+              type:
+                - string
+                - "null"
+              enum:
+                - source
+                - review
+                - none
+                - issue_date
+                - null
+              description: where the import's payment facts come from; null = not recorded. A basis is no proof of payment
+        payment:
+          type:
+            - object
+            - "null"
+          x-scope: payments.read
+          description: "with include=payments, issued documents: the figures of GET /invoices/{id} `payment`, with what amount_paid is made of"
+          required:
+            - paid_status
+            - amount_paid
+            - outstanding
+            - overpaid
+            - currency
+            - composition
+          properties:
+            paid_status:
+              type: string
+              enum:
+                - paid
+                - partial
+                - unpaid
+                - overdue
+                - credit
+                - reversed
+                - converted
+                - accepted
+                - declined
+                - expired
+                - sent
+                - open
+              description: as PaymentRollup.paid_status
+            amount_paid:
+              $ref: "#/components/schemas/Decimal"
+            outstanding:
+              $ref: "#/components/schemas/Decimal"
+            overpaid:
+              type:
+                - string
+                - "null"
+            currency:
+              type: string
+            composition:
+              type: object
+              required:
+                - received
+                - advances_applied
+                - credits_applied
+              properties:
+                received:
+                  $ref: "#/components/schemas/Decimal"
+                advances_applied:
+                  $ref: "#/components/schemas/Decimal"
+                credits_applied:
+                  $ref: "#/components/schemas/Decimal"
+        credit_applied:
+          type:
+            - boolean
+            - "null"
+          x-scope: payments.read
+          description: "with include=payments, credit notes only: applied to what is owed"
+        fiscalization:
+          type:
+            - object
+            - "null"
+          x-scope: fiscalization.read
+          description: "with include=fiscalization: the state in the words of GET /invoices/{id}/fiscalization; null where the document has no fiscal record"
+          required:
+            - status
+            - deadline_state
+            - environment
+            - simulated
+          properties:
+            status:
+              type: string
+              enum:
+                - prepared
+                - pending
+                - confirmed
+                - action_required
+                - technically_expired
+                - not_required
+                - review
+                - not_configured
+                - external_unverified
+                - external_recorded
+            deadline_state:
+              type:
+                - string
+                - "null"
+              enum:
+                - ok
+                - approaching
+                - missed
+                - null
+            environment:
+              type:
+                - string
+                - "null"
+              enum:
+                - PROD
+                - TEST
+                - DEMO
+                - null
+              description: "with simulated false: Porezna's environment (PROD / TEST); DEMO only with simulated true"
+            simulated:
+              type: boolean
+              description: this API's DEMO environment simulated the step (no Porezna)
+        eracun:
+          type:
+            - object
+            - "null"
+          x-scope: eracun.read
+          description: "with include=eracun: the delivery's state; `accepted` is FINA's acceptance, not the delivery to the recipient; null where nothing was sent"
+          required:
+            - state
+            - operation
+            - environment
+            - simulated
+          properties:
+            state:
+              type: string
+              enum:
+                - queued
+                - in_flight
+                - unknown
+                - accepted
+                - rejected
+                - failed
+            operation:
+              type: string
+              enum:
+                - send
+                - report
+            environment:
+              type:
+                - string
+                - "null"
+              enum:
+                - PROD
+                - DEMO
+                - null
+              description: "with simulated false: FINA's own environment (FINA's DEMO is its test service, not this API's DEMO); with simulated true: this API's DEMO"
+            simulated:
+              type: boolean
+              description: this API's DEMO environment simulated the step (no FINA)
+    LifecycleLink:
+      type: object
+      required:
+        - from
+        - to
+        - type
+      properties:
+        from:
+          type: integer
+        to:
+          type: integer
+        type:
+          type: string
+          enum:
+            - storno
+            - credit_note
+            - debit_note
+            - settlement_storno
+            - conversion
+            - advance_settlement
+            - final_storno
+            - deposit_line
+          description: "in its business direction: a storno, credit or debit note → the document it corrects; a settlement storno → its advance; a proforma or quote → the invoice made from it; a final → an advance settled on it, and → its settlement storno; an old final → the deposit invoice its line deducted"
+        amount:
+          $ref: "#/components/schemas/Decimal"
+          x-scope: advances.read
+          description: advance_settlement with include=advances
+        state:
+          type: string
+          x-scope: advances.read
+          description: advance_settlement with include=advances
+        storno_id:
+          type:
+            - integer
+            - "null"
+          x-scope: advances.read
+          description: "advance_settlement with include=advances: its settlement storno, when it is in `documents`"
+    LifecycleCompleteness:
+      type: object
+      required:
+        - complete
+        - truncated
+        - restricted
+        - limits
+        - anomalies
+        - external_references
+      properties:
+        complete:
+          type: boolean
+          description: "not truncated and no damaged link — of the graph this key may see. With `restricted: true` it says only that the visible documents and links are whole; `complete: true` with `restricted: true` does NOT mean that the whole business lifecycle is visible (documents of other channels are left out without a sign)"
+        truncated:
+          type: boolean
+          description: the walk stopped at a limit; no total is claimed for the group
+        restricted:
+          type: boolean
+          description: "true for every integration-model key, whatever the data: only its own (and their family's) documents are walked; read `complete` as the completeness of that view"
+        limits:
+          type: object
+          properties:
+            documents:
+              type: integer
+            levels:
+              type: integer
+        anomalies:
+          type: array
+          items:
+            type: object
+            required:
+              - type
+            properties:
+              type:
+                type: string
+                enum:
+                  - missing_document
+                  - self_reference
+                  - cycle
+              document_id:
+                type: integer
+              missing_id:
+                type: integer
+              link:
+                type: string
+              document_ids:
+                type: array
+                items:
+                  type: integer
+        external_references:
+          type: array
+          description: "an imported document's original that is not in the app: its number, a reference only"
+          items:
+            type: object
+            required:
+              - document_id
+              - number
+            properties:
+              document_id:
+                type: integer
+              number:
+                type: string
+    LifecyclePayment:
+      type: object
+      required:
+        - id
+        - document_id
+        - amount
+        - currency
+        - paid_on
+        - date_confirmed
+        - source
+        - method
+        - bank_confirmed
+      properties:
+        id:
+          type: integer
+          description: the payment's id, as in GET /invoices/{id}/payments
+        document_id:
+          type: integer
+        amount:
+          $ref: "#/components/schemas/Decimal"
+        currency:
+          type: string
+        paid_on:
+          type: string
+          format: date
+          description: the payment date — not when it was recorded
+        date_confirmed:
+          type: boolean
+          description: "false: the date came with an import or was written at an issue; nobody confirmed it"
+        source:
+          type: string
+          enum:
+            - recorded
+            - imported
+            - at_issue
+          description: recorded by a person or an integration; taken over with an imported document; written when another document was issued
+        method:
+          type: string
+          enum:
+            - cash
+            - bank
+            - card
+            - other
+        bank_confirmed:
+          type: boolean
+          description: a bank statement of the company proves the payment — the fact alone
+    LifecycleAdvance:
+      type: object
+      required:
+        - document_id
+        - original
+        - paid
+        - settled
+        - cancelled
+        - remaining
+        - unpaid
+        - takeover
+        - at_takeover
+        - usable_at_takeover
+        - takeover_basis
+      properties:
+        document_id:
+          type: integer
+        original:
+          $ref: "#/components/schemas/Decimal"
+        paid:
+          $ref: "#/components/schemas/Decimal"
+        settled:
+          $ref: "#/components/schemas/Decimal"
+        cancelled:
+          $ref: "#/components/schemas/Decimal"
+        remaining:
+          $ref: "#/components/schemas/Decimal"
+          description: what is left to settle
+        unpaid:
+          $ref: "#/components/schemas/Decimal"
+        takeover:
+          type: boolean
+          description: taken over from another program
+        at_takeover:
+          $ref: "#/components/schemas/Decimal"
+        usable_at_takeover:
+          $ref: "#/components/schemas/Decimal"
+        takeover_basis:
+          type:
+            - string
+            - "null"
+          enum:
+            - source
+            - review
+            - none
+            - issue_date
+            - null
+    LifecycleEvent:
+      type: object
+      required:
+        - id
+        - type
+        - document_id
+        - occurred_at
+        - occurred_on
+        - source
+        - resolved
+        - actor
+        - data
+      properties:
+        id:
+          type: string
+          pattern: ^ev_[0-9a-f]{32}$
+          description: "opaque and stable across reads and include combinations; it never contains an internal id. It is derived from the company's encryption key: if that key is ever replaced (an operator's restore onto a new key), every event id changes once — de-duplicate by id within one key's lifetime. The API itself never replaces or repairs the key"
+        type:
+          type: string
+          enum:
+            - document.draft_created
+            - document.issued
+            - document.revised
+            - document.issued_elsewhere
+            - document.imported
+            - payment.recorded
+            - payment.imported
+            - payment.advance_issue
+            - payment.prepaid
+            - payment.changed
+            - credit.applied
+            - advance.applied
+            - fiscalization.confirmed
+            - fiscalization.failed
+            - fiscalization.recorded_externally
+            - eracun.accepted
+            - eracun.reported
+            - eracun.rejected
+            - eracun.failed
+            - eracun.report_failed
+            - eracun.cancelled
+        document_id:
+          type: integer
+        occurred_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: UTC; null where only a day is stored
+        occurred_on:
+          type:
+            - string
+            - "null"
+          format: date
+          description: the day, where only a day is stored; else null
+        source:
+          type: string
+          enum:
+            - recorded
+            - derived
+          description: "derived: read from the document's present state because the event's own record is missing"
+        resolved:
+          type: boolean
+          description: a failure made good by a later success of the same document, operation and environment
+        actor:
+          type: string
+          enum:
+            - user
+            - integration
+            - system
+            - unknown
+          description: who caused it, by kind only; unknown = not recorded
+        data:
+          type: object
+          description: "only these keys, by type: document.revised revision; document.imported program; payment.*, credit.applied, advance.applied payment_id (where it is a payment row, and only with include=payments), amount, currency, paid_on; fiscalization.* environment, jir, code; eracun.* environment, operation, code (the authority's error code on a failure)"
+          properties:
+            revision:
+              type: integer
+            program:
+              type: string
+            payment_id:
+              type: integer
+            amount:
+              $ref: "#/components/schemas/Decimal"
+            currency:
+              type: string
+            paid_on:
+              type: string
+              format: date
+            environment:
+              type: string
+              description: "the authority's own environment: Porezna PROD / TEST, FINA PROD / DEMO (FINA's test service — events are only recorded facts, never this API's simulated steps)"
+            jir:
+              type: string
+            operation:
+              type: string
+              enum:
+                - send
+                - report
+            code:
+              type: string
+          additionalProperties: false
     PaymentWrite:
       type: object
       required:

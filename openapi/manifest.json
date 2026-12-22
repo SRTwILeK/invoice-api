@@ -3,8 +3,8 @@
   "title": "EasyInvoice public REST API",
   "api": {
     "version": "v1",
-    "contractRevision": "2026-12-21.r39",
-    "sourceSha256": "ed824eeae3d54abf42c8a07e863553ecf2fb3d5b84fe50faefe903728d6669d5"
+    "contractRevision": "2026-12-22.r41",
+    "sourceSha256": "337d728de51a61d9773872c90c26840b32c36e3892a23518c27d7967b9a1481c"
   },
   "release": {
     "status": "released",
@@ -31,21 +31,21 @@
       "files": {
         "yaml": {
           "path": "openapi.yaml",
-          "sha256": "66c2065c0adcaabecc0bdf8a851d7bfb5b19a102331eef2e137b4144a8cecae9"
+          "sha256": "867068c7982a7622fbdb7c993a0d9fc779af203443d7bca1494c19854f559a9c"
         },
         "json": {
           "path": "openapi.json",
-          "sha256": "5a06be2d7a2e12cdb0e390d1a15e5461c4cf2c0fd7c279812483d1dfb1f7137a"
+          "sha256": "c2f443620aa5e75054810d38941a005330cb0bb9988bc3dad0f727980e6548cb"
         }
       },
       "openapi": "3.1.0",
-      "pathCount": 63,
-      "operationCount": 72,
-      "availableOperationCount": 72,
+      "pathCount": 64,
+      "operationCount": 73,
+      "availableOperationCount": 73,
       "plannedOperationCount": 0,
-      "schemaCount": 89,
+      "schemaCount": 96,
       "componentCounts": {
-        "schemas": 89,
+        "schemas": 96,
         "parameters": 8,
         "responses": 4,
         "securitySchemes": 1
@@ -56,21 +56,21 @@
       "files": {
         "yaml": {
           "path": "openapi-preview.yaml",
-          "sha256": "8408179a24a69a8807c3593be75379364a0890baae7525ee988ed46d04d2e4f0"
+          "sha256": "479387f2d73153f4c8d43131c4aac960839a1e0a7a9d31e3c769681419a60722"
         },
         "json": {
           "path": "openapi-preview.json",
-          "sha256": "0a1cbd60496e8929340f960717a89127ba51a36f3ed29a2e3e78afb9d00de812"
+          "sha256": "aed38a55593e17470ec69a09364e0f2a6b7c776bcdca9de3a080c94895e6e269"
         }
       },
       "openapi": "3.1.0",
-      "pathCount": 63,
-      "operationCount": 72,
-      "availableOperationCount": 72,
+      "pathCount": 64,
+      "operationCount": 73,
+      "availableOperationCount": 73,
       "plannedOperationCount": 0,
-      "schemaCount": 108,
+      "schemaCount": 115,
       "componentCounts": {
-        "schemas": 108,
+        "schemas": 115,
         "parameters": 11,
         "responses": 5,
         "securitySchemes": 1
@@ -361,6 +361,15 @@
       "operationId": "invoiceRelated",
       "method": "GET",
       "path": "/invoices/{id}/related",
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
+      "released": true
+    },
+    {
+      "operationId": "invoiceLifecycle",
+      "method": "GET",
+      "path": "/invoices/{id}/lifecycle",
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,

@@ -3,10 +3,49 @@
 Changes of the EasyInvoice public API contract, newest first. Changes of the developer tools in this repository are
 in [CHANGELOG.md](../CHANGELOG.md). How versions work: [API versioning](versioning.md).
 
-## Contract revision 2026-12-21.r39
+## Contract revision 2026-12-22.r41
+
+The revision of the production release of 2026-12-22 (by its deployment check), published on the owner's instruction;
+the release specification is **released**. It includes r40, described below. 73 operations (one new); no new scope.
+
+**New: the document lifecycle.** `GET /invoices/{id}/lifecycle` (`invoices.read`) returns every document linked to the
+document through its stored links (a proforma converted into an invoice, an advance settled on a final with its
+settlement storno, stornos, credit and debit notes), the same group from any member, with `links`, `counts` and
+`completeness`. At most 200 documents and 25 levels (`completeness.truncated`). Only stored links count: nothing is
+inferred from names, amounts or dates, so a new invoice issued after a storno is not linked. Read only.
+
+- **Optional parts** by `include`, each behind its own scope: `payments` (`payments.read`), `advances` (`advances.read`),
+  `fiscalization` (`fiscalization.read`), `eracun` (`eracun.read`), `events` (`invoices.read`; each event family also
+  needs its part). An `include` value without its scope is refused with `403 forbidden` and `required_scopes`, never
+  dropped.
+- **Integration-model keys** walk only their own documents: an unowned start document is `404 not_found`, unowned
+  members are neither returned nor walked through, and `completeness.restricted` is always `true`.
+- **Events** are recorded facts (`source: recorded`) or facts read from a document's present state (`source: derived`);
+  times are UTC, or a day alone in `occurred_on`. Event ids are opaque and stable. eRačun `accepted` is FINA's
+  acceptance, not the delivery to the recipient. DEMO's simulated steps are states with `simulated: true`, without events.
+- **Limits:** at most 1,000 payment rows and 1,000 events (the newest; `limited`), and advance figures only up to 50
+  advances.
+- Unchanged: `GET /invoices/{id}/related`, `include=related` and every existing reply.
+
+## Contract revision 2026-12-22.r40 (not released on its own; part of r41)
+
+**New: PDFs through the export operations.** No new operation or scope.
+
+- `pdf-documents` of the new data source `issued_documents` (`documents.pdf.read`): each issued document's own PDF, the
+  one `GET /invoices/{id}/pdf` gives. One document in `ids` is that PDF (`application/pdf`); several documents or a period
+  are one ZIP (`application/zip`), each document once, a repeated file name numbered; at most 5000 documents. Setting
+  `language`: `document` (the document's first language) or one of its languages.
+- `pdf-report` of `invoice_list`, `vat_overview`, `margin_calculation`, `receivables` and `kpd_revenue`, each behind its
+  source's scope: the PDF report the list prints, from the same rows as its CSV and XLSX (settings `language`,
+  `date_format`; headers `X-Export-Rows`, `X-Export-Sheets`).
+- New blockers: `pdf_imported_api` (the API hands over no imported original), `pdf_language`, `pdf_not_issued`,
+  `pdf_missing`, `pdf_corrupt`, `pdf_unavailable`, `report_unavailable`.
+- Unchanged: every earlier format and source, and `GET /invoices/{id}/pdf` on the wire.
+
+## Contract revision 2026-12-21.r39 (released 2026-12-22)
 
 The revision of the production release of 2026-12-21 (by its deployment check), published on the owner's instruction;
-the release specification is **released**. It includes r38 and, with it, r28 to r37, described in the next section. No
+the release specification was **released** on 2026-12-22. It includes r38 and, with it, r28 to r37, described in the next section. No
 new operation, scope or required field: 72 operations as in r38.
 
 **New: CSV and XLSX of the lists and reports.** The export operations (`GET /exports/formats`, `POST /exports/validate`,
