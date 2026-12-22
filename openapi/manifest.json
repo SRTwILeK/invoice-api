@@ -3,8 +3,8 @@
   "title": "EasyInvoice public REST API",
   "api": {
     "version": "v1",
-    "contractRevision": "2026-12-20.r27",
-    "sourceSha256": "4abefd721a9184fe72592e0beb9fadc763347d8e60a3c8763a7ada720c6cbb2a"
+    "contractRevision": "2026-12-21.r39",
+    "sourceSha256": "ed824eeae3d54abf42c8a07e863553ecf2fb3d5b84fe50faefe903728d6669d5"
   },
   "release": {
     "status": "released",
@@ -31,21 +31,21 @@
       "files": {
         "yaml": {
           "path": "openapi.yaml",
-          "sha256": "a0dd4da30b23ed659954085438e435cef51452f3e186e1a9ab920ec0cb1dc5f9"
+          "sha256": "66c2065c0adcaabecc0bdf8a851d7bfb5b19a102331eef2e137b4144a8cecae9"
         },
         "json": {
           "path": "openapi.json",
-          "sha256": "0fa1f16d0ab0fba5d954c11dc82d36e38e9d4f91b273d204dafc6b5202edaca1"
+          "sha256": "5a06be2d7a2e12cdb0e390d1a15e5461c4cf2c0fd7c279812483d1dfb1f7137a"
         }
       },
       "openapi": "3.1.0",
-      "pathCount": 58,
-      "operationCount": 67,
-      "availableOperationCount": 67,
+      "pathCount": 63,
+      "operationCount": 72,
+      "availableOperationCount": 72,
       "plannedOperationCount": 0,
-      "schemaCount": 83,
+      "schemaCount": 89,
       "componentCounts": {
-        "schemas": 83,
+        "schemas": 89,
         "parameters": 8,
         "responses": 4,
         "securitySchemes": 1
@@ -56,21 +56,21 @@
       "files": {
         "yaml": {
           "path": "openapi-preview.yaml",
-          "sha256": "dc86f9c60419f147d8c68d20242d99525af6c30a9f3448094148170b32fc8196"
+          "sha256": "8408179a24a69a8807c3593be75379364a0890baae7525ee988ed46d04d2e4f0"
         },
         "json": {
           "path": "openapi-preview.json",
-          "sha256": "a39b74168007013ee166328f41e2f7807ee1ef42ef0698ae3fa15803268e6965"
+          "sha256": "0a1cbd60496e8929340f960717a89127ba51a36f3ed29a2e3e78afb9d00de812"
         }
       },
       "openapi": "3.1.0",
-      "pathCount": 58,
-      "operationCount": 67,
-      "availableOperationCount": 67,
+      "pathCount": 63,
+      "operationCount": 72,
+      "availableOperationCount": 72,
       "plannedOperationCount": 0,
-      "schemaCount": 102,
+      "schemaCount": 108,
       "componentCounts": {
-        "schemas": 102,
+        "schemas": 108,
         "parameters": 11,
         "responses": 5,
         "securitySchemes": 1
@@ -118,6 +118,15 @@
       "operationId": "referenceData",
       "method": "GET",
       "path": "/reference-data/{set}",
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
+      "released": true
+    },
+    {
+      "operationId": "numberingPlaces",
+      "method": "GET",
+      "path": "/numbering/places",
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,
@@ -505,6 +514,42 @@
       "operationId": "operationRetry",
       "method": "POST",
       "path": "/operations/{operation_id}/retry",
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
+      "released": true
+    },
+    {
+      "operationId": "exportFormats",
+      "method": "GET",
+      "path": "/exports/formats",
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
+      "released": true
+    },
+    {
+      "operationId": "exportFormatGet",
+      "method": "GET",
+      "path": "/exports/formats/{format}",
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
+      "released": true
+    },
+    {
+      "operationId": "exportValidate",
+      "method": "POST",
+      "path": "/exports/validate",
+      "status": "available",
+      "lifecycle": "implemented",
+      "inReleaseSpecification": true,
+      "released": true
+    },
+    {
+      "operationId": "exportRun",
+      "method": "POST",
+      "path": "/exports",
       "status": "available",
       "lifecycle": "implemented",
       "inReleaseSpecification": true,

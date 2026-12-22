@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: EasyInvoice public REST API
-  version: 2026-12-20.r27
+  version: 2026-12-21.r39
   summary: "Release specification: only the operations implemented in this contract revision."
   description: |-
     The EasyInvoice public REST API.
@@ -63,6 +63,8 @@ tags:
   - name: operations
     description: asynchronous operations
   - name: reports
+  - name: exports
+    description: "Files for other programs, made from issued documents: first the Synesis eIRA book of issued invoices, and the UBL 2.1 XML of issued documents (`ubl`)."
   - name: margin scheme
     description: margin-scheme (TAMS) reads; x-feature margin_scheme
   - name: bank
@@ -218,6 +220,36 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReferenceSet"
+        default:
+          $ref: "#/components/responses/Error"
+  /numbering/places:
+    get:
+      tags:
+        - reference
+      summary: The places of issue — business premises and their issuing devices
+      description: |
+        r36. This environment's business premises and their issuing devices, in the order of the company's numbering
+        settings. A device's `key` is the value of `issuing_device` on a draft (InvoiceWrite). Read only: it reserves
+        nothing and holds no counter, series or next number — a number exists only once Issue gives it. `mode` is how
+        the premises counts its numbers this year (`P`: one sequence for the premises, `N`: one per device),
+        `next_mode` next year. A company that issues at one place has one premises with one default device.
+      operationId: numberingPlaces
+      x-scopes:
+        - reference_data.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - validation_failed
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberingPlaces"
         default:
           $ref: "#/components/responses/Error"
   /contacts:
@@ -768,7 +800,7 @@ paths:
       tags:
         - invoices
       summary: Create a draft (upsert by external_ref)
-      description: "Creates a draft of the requested kind. Every total is computed by the server; no client total is accepted. Kinds: `invoice`, `advance` (an advance invoice, type 386; needs `advances.create`), `quote` and `proforma`; `credit_note` and `debit_note` answer `422 unsupported_kind`, as they are created from their parent document. `settle_advances[]` (needs `advances.settle`) plans the settlement of issued advances on an ordinary invoice draft (the final invoice) together with the draft: every listed advance is planned, or the request is refused and nothing is created (`advance_exhausted`, `over_settled`, `advance_mismatch`, `currency_mismatch`, or `not_found` for an advance the key cannot see). An omitted `amount` takes the default: as much as the advance and the supply allow. The draft is checked for shape and amounts when it is created; the issue-time checks (buyer readiness, KPD, seller identity, fiscalization rules, advances) are reported by `POST /invoices/validate` or at issue. With `external_ref`, a repeat with equivalent business intent returns the existing document (200, `X-EasyInvoice-Existing: true`); a materially different one is `409 external_ref_conflict` (see the external references documentation: equivalence); the reference of a deleted draft is `409 external_ref_exists`."
+      description: "Creates a draft of the requested kind. Every total is computed by the server; no client total is accepted. Kinds: `invoice`, `advance` (an advance invoice, type 386; needs `advances.create`), `quote` and `proforma`; `credit_note` and `debit_note` answer `422 unsupported_kind`, as they are created from their parent document. `settle_advances[]` (needs `advances.settle`) plans the settlement of issued advances on an ordinary invoice draft (the final invoice) together with the draft: every listed advance is planned, or the request is refused and nothing is created (`advance_exhausted`, `advance_unpaid`, `over_settled`, `advance_mismatch`, `currency_mismatch`, or `not_found` for an advance the key cannot see). An omitted `amount` takes the default: as much as the advance and the supply allow. The draft is checked for shape and amounts when it is created; the issue-time checks (buyer readiness, KPD, seller identity, fiscalization rules, advances) are reported by `POST /invoices/validate` or at issue. With `external_ref`, a repeat with equivalent business intent returns the existing document (200, `X-EasyInvoice-Existing: true`); a materially different one is `409 external_ref_conflict` (see the external references documentation: equivalence); the reference of a deleted draft is `409 external_ref_exists`."
       operationId: invoiceCreate
       x-scopes:
         - invoices.draft.create
@@ -788,6 +820,7 @@ paths:
         - language_unsupported
         - unsupported_media_type
         - advance_exhausted
+        - advance_unpaid
         - over_settled
         - advance_mismatch
         - currency_mismatch
@@ -798,6 +831,9 @@ paths:
         - idempotent_reply_unavailable
         - margin_scheme_refused
         - feature_disabled
+        - issuing_device_unknown
+        - issuing_device_inactive
+        - mode_n_fiscal
       x-conditional-scopes:
         description: "added to x-scopes by the server from the request body or the target document (see the permissions documentation: conditional scopes)"
         kind:
@@ -853,7 +889,7 @@ paths:
       tags:
         - invoices
       summary: Dry-run the issue-time checks on a document body without creating anything
-      description: "Non-persistent: the body is evaluated as a draft inside a transaction that is rolled back, so nothing is created or sent: no draft, contact, item, number, revision, financial operation, fiscalization, eRačun or external request. Evaluated now: the total's sign, seller identity, working hours, the VAT status rule, the buyer gate (from stored VIES evidence only), the KPD gate and the advances: the requested `settle_advances[]` planned on the rolled-back draft and the issue's advance checks (amounts, a fully reversed or exhausted advance, BT-23), and `pass_through` (the combinations of `N` lines that issuing refuses). When none of them refuses, the issue itself is tried and rolled back (`issue`): the settlement stornos, every check made while the number is claimed, and the numbers (`numbering`); a refusal carries the code that issuing would answer. Nothing is stored and no number is used. Reported as `not_evaluated` in `checks[]`: the delivery route, the fiscalization beyond its readiness, and `issue` and `numbering` when another check already refuses. `would_issue` is therefore `null`, and never `true` on a partial check; issuing repeats every check. `numbering` `passed` reserves no number. The rate class and limits are those of every write; while another document of the company is being issued, the answer waits for it, as a write does. A VAT category that contradicts its rate is `422 validation_failed` here as on every write."
+      description: "Non-persistent: the body is evaluated as a draft inside a transaction that is rolled back, so nothing is created or sent: no draft, contact, item, number, revision, financial operation, fiscalization, eRačun or external request. Evaluated now: the total's sign, seller identity, working hours, the VAT status rule, the buyer gate (from stored VIES evidence only), the KPD gate and the advances: the requested `settle_advances[]` planned on the rolled-back draft and the issue's advance checks (amounts, a fully reversed or exhausted advance, BT-23), and `pass_through` (the combinations of `N` lines that issuing refuses; in DEMO, a final invoice that settles advances may carry `N` lines beside its own supplies). When none of them refuses, the issue itself is tried and rolled back (`issue`): the settlement stornos, every check made while the number is claimed, and the numbers (`numbering`); a refusal carries the code that issuing would answer. Nothing is stored and no number is used. Reported as `not_evaluated` in `checks[]`: the delivery route, the fiscalization beyond its readiness, and `issue` and `numbering` when another check already refuses. `would_issue` is therefore `null`, and never `true` on a partial check; issuing repeats every check. `numbering` `passed` reserves no number. The rate class and limits are those of every write; while another document of the company is being issued, the answer waits for it, as a write does. A VAT category that contradicts its rate is `422 validation_failed` here as on every write."
       operationId: invoiceValidate
       x-scopes:
         - invoices.draft.create
@@ -871,6 +907,9 @@ paths:
         - unsupported_media_type
         - legal_pending
         - feature_disabled
+        - issuing_device_unknown
+        - issuing_device_inactive
+        - mode_n_fiscal
       x-conditional-scopes:
         description: "added to x-scopes by the server from the request body or the target document (see the permissions documentation: conditional scopes)"
         kind:
@@ -947,6 +986,7 @@ paths:
         - language_unsupported
         - amount_invalid
         - advance_exhausted
+        - advance_unpaid
         - over_settled
         - advance_mismatch
         - currency_mismatch
@@ -958,6 +998,10 @@ paths:
         - simulation_not_allowed
         - restore_reconciliation
         - margin_scheme_refused
+        - price_basis_unsupported
+        - issuing_device_unknown
+        - issuing_device_inactive
+        - mode_n_fiscal
       x-conditional-scopes:
         description: "added to x-scopes by the server from the request body or the target document (see the permissions documentation: conditional scopes)"
         kind:
@@ -1092,6 +1136,9 @@ paths:
         - feature_disabled
         - price_basis_unsupported
         - currency_mismatch
+        - issuing_device_unknown
+        - issuing_device_inactive
+        - mode_n_fiscal
       description: "A full replacement of the draft's content. `If-Match` is required (`400 validation_failed` without it) and is checked under the update's write lock; a stale value answers `409 version_conflict`. An issued document answers `409 not_a_draft`, an imported one `409 conflict` (details code `imported`). An advance draft needs `advances.create`. `settle_advances` is refused here (`validation_failed`, `not_available`): a draft's settlements are changed with `POST` and `DELETE /invoices/{id}/advances`, and `PUT` keeps them. A credit or debit note draft (created from its parent document) is replaced like any draft: the body restates its kind, which never changes, and the parent link, exchange rate and buyer snapshot follow the application's rules. The document `note` follows the full replacement: a value given is stored; `null`, an empty or whitespace-only string, or an omitted `note` removes the stored note."
       x-conditional-scopes:
         description: by the draft's kind, and by `margin_costs` or a margin-scheme line in the body
@@ -1233,7 +1280,7 @@ paths:
       tags:
         - invoices
       summary: Issue a draft
-      description: "Issues the draft with the same checks and steps as issuing in the EasyInvoice web application: seller identity, working hours, VAT status, buyer readiness and VIES, KPD, the fiscalization rules, advance settlement; then the number is claimed and, where required, the protective code (ZKI) is computed; then the exchange rate is frozen, the document is sealed, one interactive fiscalization attempt is made, the PDF and UBL are produced, and the delivery route and the eRačun submission are recorded. Requires `Idempotency-Key`. The number is final when 201 is returned."
+      description: "Issues the draft with the same checks and steps as issuing in the EasyInvoice web application: seller identity, working hours, VAT status, buyer readiness and VIES, KPD, the fiscalization rules, advance settlement; then the number is claimed and, where required, the protective code (ZKI) is computed; then the exchange rate is frozen, the document is sealed, one interactive fiscalization attempt is made, the PDF and UBL are produced, and the delivery route and the eRačun submission are recorded. Requires `Idempotency-Key`. The number is final when 201 is returned. The place of issue is the one the draft names (`issuing_device`, chosen with `POST` or `PUT /invoices`; when none is named, the company default) and it is checked again here. This request takes no `issuing_device`: a body that names it, even as `null`, is refused with `422 validation_failed` (details code `not_applicable`), never ignored. A retry with the same Idempotency-Key answers the same number and place of issue."
       operationId: invoiceIssue
       x-scopes:
         - invoices.issue
@@ -1265,6 +1312,7 @@ paths:
         - over_credit
         - already_reversed
         - advance_exhausted
+        - advance_unpaid
         - over_settled
         - advance_mismatch
         - currency_mismatch
@@ -1276,6 +1324,8 @@ paths:
         - restore_reconciliation
         - margin_scheme_refused
         - price_basis_unsupported
+        - issuing_device_inactive
+        - mode_n_fiscal
       x-conditional-scopes:
         description: "by the draft's kind and its planned settlements (see the permissions documentation: conditional scopes)"
         kind:
@@ -1651,6 +1701,7 @@ paths:
                 type: string
         default:
           $ref: "#/components/responses/Error"
+      description: "The document's UBL 2.1 / EN 16931 XML, made by the same export engine as POST /exports with the format `ubl` (r37; the reply is unchanged): the stored eRačun original when there is a valid one, otherwise the document rendered by the same generator. A document that does not meet its rules is `409 conflict` with every finding in `details`; an imported document, a draft, a quote or a proforma is `409 conflict` too. Each download writes one export audit row (r37)."
   /invoices/{id}/payments:
     parameters:
       - $ref: "#/components/parameters/id"
@@ -1880,8 +1931,8 @@ paths:
         (409 `already_submitted`). Answers `202` with the operation (type `eracun.send`, its one `eracun` step read
         from the queue and the submission ledger) and `attempt`: `attempted`, `already_delivered` (FINA accepted it:
         nothing sent), `in_progress` (a delivery is running or scheduled: nothing sent, poll) or `resumed`.
-        Refused, nothing sent: 409 `conflict` with `details[0].code` — `route_changed` (FINA's register shows the
-        buyer cannot receive eRačun: the route became reporting; a new request reports it), `route_NO_ERACUN` /
+        Refused, nothing sent: 409 `conflict` with `details[0].code` — `route_changed` (FINA refused a send
+        because the buyer cannot receive eRačun: the route became reporting; a new request reports it), `route_NO_ERACUN` /
         `route_NON_DOMESTIC` / `route_CLASSIC_FISCALIZATION` / `route_MANUAL_REVIEW` / `not_sendable` (eRačun does not
         apply), `already_submitted`, `queued`, `invalid_document`, `draft`; 403 `capability_unavailable` with the
         FINA readiness code (`FINA_DISABLED`, `OPERATION_NOT_READY`, `FINA_TRAFFIC_OFF`, certificate and delegated
@@ -2017,7 +2068,8 @@ paths:
         The settlements of an ordinary invoice (the final invoice) as the application records them: per
         advance the amount, the state (`planned` → `storno_draft` while its storno is made →
         `storno_issued` → `settled` once the final is issued) and the settlement storno (381); what each
-        advance still holds; `room` (draft only) — what the final's gross leaves to settle. An advance the
+        advance still holds; `room` (draft only) — what the final's gross leaves to settle (r32: its pass-through
+        amount, N, is never settled by an advance and is left out). An advance the
         key cannot see keeps only its id. Another kind of document is 422 unsupported_kind.
       operationId: advancesGet
       x-scopes:
@@ -2048,7 +2100,10 @@ paths:
         amount is as much as the advance and the supply allow. Nothing is issued and no payment is
         recorded: the settlement storno (381) is made when the final is issued. Refused: an advance the
         key cannot see (404), not an issued advance (validation_failed, advance_not_an_advance), more than
-        the advance holds (409 advance_exhausted with `remaining`), more than the final's gross leaves
+        the advance holds (409 advance_exhausted with `remaining`; r37: `cause` used_up — nothing is left,
+        insufficient — less than asked, with `unpaid` when part of it was never received), nothing usable
+        because the money was never received (r37: 409 advance_unpaid with `unpaid`; an advance taken over
+        from another program), more than the final's gross leaves
         (409 over_settled), another buyer's advance (409 advance_mismatch), another currency (422
         currency_mismatch), a settlement already started (409 settlement_incomplete).
       operationId: advancePlan
@@ -2069,6 +2124,7 @@ paths:
         - not_a_draft
         - unsupported_kind
         - advance_exhausted
+        - advance_unpaid
         - over_settled
         - advance_mismatch
         - currency_mismatch
@@ -2077,7 +2133,6 @@ paths:
         - legal_pending
         - environment_reset
         - restore_reconciliation
-        - price_basis_unsupported
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
       requestBody:
@@ -2295,6 +2350,207 @@ paths:
       responses:
         "202":
           $ref: "#/components/responses/OperationAccepted"
+        default:
+          $ref: "#/components/responses/Error"
+  /exports/formats:
+    get:
+      tags:
+        - exports
+      summary: The export formats and the data sources they export (r33)
+      description: "Every format of the export engine with the data source it exports, its settings (with the company's default; the API never reads a person's own preference) and whether this key also holds the data source's own scope (`available`; `required_scopes`). A company-model key only. Since r39 the CSV (`csv`) and Excel (`xlsx`) of the application's lists and reports are formats too, each of its own data source behind the scope of the data it shows: `invoice_list` (invoices.read), `vat_overview` (reports.tax.read), `margin_report` and `margin_calculation`, XLSX only (margin_scheme.read), `statistics_summary` and `kpd_revenue` (reports.sales.read), `receivables` (reports.receivables.read), `bank_entries` (bank.transactions.read), `items` (items.read), `contacts` (contacts.read)."
+      operationId: exportFormats
+      x-scopes:
+        - exports.run
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - forbidden
+      x-access-models:
+        - company
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportFormatList"
+        default:
+          $ref: "#/components/responses/Error"
+  /exports/formats/{format}:
+    get:
+      tags:
+        - exports
+      summary: One export format with its settings (r33)
+      operationId: exportFormatGet
+      x-scopes:
+        - exports.run
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - forbidden
+        - not_found
+      x-access-models:
+        - company
+      parameters:
+        - name: format
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9-]{1,40}$
+          example: synesis-eira
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportFormat"
+        default:
+          $ref: "#/components/responses/Error"
+  /exports/validate:
+    post:
+      tags:
+        - exports
+      summary: Check an export without making the file (r33)
+      description: "The same check the file goes through: every blocker and every warning at once, each with a stable `code`, an English `message`, the `document` it concerns and the `field`; the documents left out of the file (`skipped`, with the `reason`); the number of records and the column totals. Nothing is written, nothing is audited. A document named in `ids` is never left out silently: it is in the file or named by a blocker. `partial` is the partial-export plan: the documents with a blocker of their own (`exclude`, `excluded` with their `codes`), the number of documents a partial file would hold (`exportable`) and its column totals; `available` when every blocker concerns a document and at least one document is ready. With `partial` in the body, the same exclusion check as POST /exports (`422 partial_mismatch`). Informational (`notice`). Needs `exports.run` and the data source's own scope (`outgoing_documents` → `invoices.read`; a list's or report's table: see GET /exports/formats). A table's check counts its `rows` and `sheets` (`documents` is null: a list's rows are not the engine's documents); its only blockers are its format's (CSV in Windows-1250: `csv_unrepresentable`, the sheet and row named), its warning `csv_decimal_separator` (a comma both separates fields and marks decimals: still exact, the decimals quoted); an XLSX sheet past the format's 1 048 575 data rows is the blocker `xlsx_row_limit` (the sheet named; never a cut sheet)."
+      operationId: exportValidate
+      x-scopes:
+        - exports.run
+      x-conditional-scopes:
+        description: the data source's own scope
+        source:
+          outgoing_documents:
+            - invoices.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - bad_request
+        - validation_failed
+        - partial_mismatch
+        - invalid_partial
+        - partial_unsupported
+        - unknown_provider
+        - unknown_format
+        - incompatible_format
+        - invalid_setting
+        - invalid_selection
+        - unsupported_media_type
+        - legal_pending
+      x-access-models:
+        - company
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportReport"
+        default:
+          $ref: "#/components/responses/Error"
+  /exports:
+    post:
+      tags:
+        - exports
+      summary: Make an export file (r33)
+      description: "The file, after the same check as POST /exports/validate: `200` with the format's media type (eIRA: `text/plain; charset=<the chosen encoding>`), `Content-Disposition: attachment; filename=\"eIRA.txt\"`, `X-Export-Sha256`, `X-Export-Records`, `X-Export-Skipped`, `X-Export-Excluded`; one audit row in the company. Complete by default: when anything blocks it, `422 export_blocked`, the error carrying the whole report (`blocked`, `validation`, `skipped`, `partial`, …). A partial export is a separate, explicit request: `partial: {exclude: [ids]}` with exactly the ids of the check's `partial.exclude`; the server computes that set again and answers `422 partial_mismatch` (with the new report, nothing made) when it differs — a document changed since the check, an id missing or added. The file then holds the ready documents only (`X-Export-Excluded`: how many were left out; the audit row marks the run partial and names each excluded document with its reasons). A blocker that concerns no single document is never excludable, and no file is made with zero documents. It creates no business record, so no Idempotency-Key is needed; repeating it gives the same bytes for the same data. Synesis eIRA: one fixed-width record per issued invoice, credit or debit note (235 bytes, or 194 in the extended variant), CR LF after every record; amounts in EUR (a document in another currency at its frozen exchange rate); a character the chosen encoding cannot hold, an unconfirmed fiscal state, an estimated or later-corrected margin, an unconfirmed VAT category and a missing exchange rate are blockers — never guessed, replaced or corrected. UBL (`ubl`, r37): the UBL 2.1 / EN 16931 XML of each issued invoice, credit or debit note, byte for byte what GET /invoices/{id}/ubl gives — one document named in `ids` is that XML (`application/xml`, the document's own file name), several documents or a period are one ZIP (`application/zip`, `ubl_<from>_<to>_<date>.zip` or `ubl_<date>.zip`), at most 5000 documents, the engine's limit (more: `422 invalid_selection` for `ids`, the blocker `too_many_documents` for a period — never cut); an imported document in a period is left out and listed (`skipped`, reason `imported`), named in `ids` it is the blocker `ubl_imported`; what this export checked (`checks`): the XML was made, is well-formed and is a UBL 2.1 Invoice or CreditNote — a document that fails is the blocker `ubl_malformed`, one that cannot be made `ubl_unavailable`; the UBL schema (XSD) and the EN 16931 / HR CIUS rules are not run in an export and are reported `not_checked`, never as passed (GET /invoices/{id}/ubl, one document's own download, still runs them and refuses a document that fails, `409 conflict` with `ubl_invalid`); POST /exports/validate uses the same check as the export that follows. CSV and XLSX (`csv`, `xlsx`, r39): the application's list or report as its page downloads it, byte for byte — the same columns, order, types, words in the export language and file name (`<list>_…_<date>.csv`) — for the sources listed in GET /exports/formats; `period` (the source's period: month, quarter, year, from / to, or as_of / year where the source reads them) and `filters` (the list's own filters, as its page sends them) select the rows, `ids` only names the margin invoices of `margin_calculation`. CSV: `text/csv` (UTF-8 with BOM by default; `charset=windows-1250` when chosen), settings separator comma | semicolon | tab, decimal auto | dot | comma, encoding utf-8-bom | utf-8 | windows-1250, header, language, date_format; text a spreadsheet could read as a formula (`=`, `+`, `-`, `@` …) starts with an apostrophe. XLSX: numbers and dates as numbers and dates, text as text cells (an OIB, an IBAN, a leading zero stay text), one sheet per table; settings language, date_format. `X-Export-Records` and `X-Export-Rows`: the data rows; `X-Export-Sheets`: the sheets. No row limit of their own: every row of the selection, or the source's own refusal naming its limit (the incoming list is no API source). It is a file for another program, never a sending to FINA or any authority."
+      operationId: exportRun
+      x-scopes:
+        - exports.run
+      x-conditional-scopes:
+        description: the data source's own scope
+        source:
+          outgoing_documents:
+            - invoices.read
+      x-environments:
+        - demo
+        - prod
+      x-status: available
+      x-feature: public_api
+      x-errors:
+        - bad_request
+        - validation_failed
+        - export_blocked
+        - partial_mismatch
+        - invalid_partial
+        - partial_unsupported
+        - unknown_provider
+        - unknown_format
+        - incompatible_format
+        - invalid_setting
+        - invalid_selection
+        - unsupported_media_type
+        - legal_pending
+      x-access-models:
+        - company
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportRequest"
+      responses:
+        "200":
+          description: "the file: text/plain for synesis-eira; application/xml for ubl, one document; application/zip for ubl, several documents or a period; text/csv for csv; the XLSX media type for xlsx"
+          headers:
+            X-Export-Sha256:
+              schema:
+                type: string
+                pattern: ^[0-9a-f]{64}$
+            X-Export-Records:
+              schema:
+                type: string
+            X-Export-Skipped:
+              schema:
+                type: string
+            X-Export-Excluded:
+              schema:
+                type: string
+              description: documents left out by a confirmed partial export (0 for a complete one)
+            X-Export-Rows:
+              schema:
+                type: string
+              description: "csv / xlsx only: the data rows of the file, every sheet"
+            X-Export-Sheets:
+              schema:
+                type: string
+              description: "csv / xlsx only: the sheets (tables) of the file"
+          content:
+            text/plain:
+              schema:
+                type: string
+                format: binary
+            application/xml:
+              schema:
+                type: string
+                format: binary
+            application/zip:
+              schema:
+                type: string
+                format: binary
+            text/csv:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
         default:
           $ref: "#/components/responses/Error"
   /reports/sales:
@@ -3380,6 +3636,20 @@ components:
                   date:
                     type: string
                     description: "r24, as reason: the document's date"
+            remaining:
+              type:
+                - string
+                - "null"
+              description: "advance_exhausted / advance_unpaid / over_settled: what the advance can still give (a decimal string; null where not known)"
+            cause:
+              type: string
+              enum:
+                - used_up
+                - insufficient
+              description: "r37, advance_exhausted only: used_up — nothing is left (settled, credited or reversed); insufficient — less is usable than was asked"
+            unpaid:
+              $ref: "#/components/schemas/Decimal"
+              description: "r37, advance_unpaid and advance_exhausted (insufficient): the part the advance still holds that was never received"
             required_scopes:
               type: array
               items:
@@ -3601,6 +3871,31 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/PaymentMethod"
+            price_basis:
+              type: object
+              description: "r30: the price bases a draft may be written with, and the ones a document is issued with in this environment. `gross` is missing from `issue` in PROD until the production release of prices including VAT. r31: `correct`, the bases the lines of a credit or debit note are written with (always its parent's)"
+              properties:
+                write:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - net
+                      - gross
+                issue:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - net
+                      - gross
+                correct:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - net
+                      - gross
         limits:
           $ref: "#/components/schemas/Limits"
         demo:
@@ -4928,6 +5223,310 @@ components:
                     type:
                       - string
                       - "null"
+    ExportFormatList:
+      type: object
+      required:
+        - formats
+      properties:
+        formats:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/ExportFormat"
+              - type: object
+                properties:
+                  source:
+                    type: string
+                    description: the data source, e.g. outgoing_documents (the issued invoices, credit and debit notes)
+                  required_scopes:
+                    type: array
+                    items:
+                      type: string
+                  available:
+                    type: boolean
+                    description: this key also holds the data source's own scope
+    ExportFormat:
+      type: object
+      required:
+        - id
+        - name
+        - media_type
+        - settings
+      properties:
+        id:
+          type: string
+          examples:
+            - synesis-eira
+            - ubl
+        name:
+          type: string
+        description:
+          type: string
+        media_type:
+          type: string
+        extension:
+          type: string
+        capabilities:
+          type: object
+          additionalProperties: true
+        settings:
+          type: array
+          items:
+            type: object
+            required:
+              - name
+              - kind
+              - default
+            properties:
+              name:
+                type: string
+              kind:
+                type: string
+                enum:
+                  - select
+                  - bool
+                  - text
+              label:
+                type: string
+              description:
+                type: string
+              default:
+                type: string
+                description: the company's default ("0" / "1" for bool)
+              options:
+                type: array
+                items:
+                  type: string
+    ExportRequest:
+      type: object
+      required:
+        - source
+        - format
+      additionalProperties: false
+      properties:
+        source:
+          type: string
+          examples:
+            - outgoing_documents
+            - invoice_list
+            - contacts
+        format:
+          type: string
+          examples:
+            - synesis-eira
+            - ubl
+            - csv
+            - xlsx
+        period:
+          type: object
+          additionalProperties: true
+          description: "ONE of month (YYYY-MM), quarter (YYYY-Qn), year (YYYY) or from + to (YYYY-MM-DD), at most 366 days; none and no ids = the previous month. A list's or report's table reads the period its page reads (statistics_summary: year; receivables: as_of; kpd_revenue, bank_entries: from / to)"
+          properties:
+            month:
+              type: string
+            quarter:
+              type: string
+            year:
+              type: string
+            from:
+              type: string
+              format: date
+            to:
+              type: string
+              format: date
+            as_of:
+              type: string
+              format: date
+        filters:
+          type: object
+          additionalProperties:
+            type:
+              - string
+              - integer
+              - boolean
+              - array
+          description: "csv / xlsx of a list or report only (else 400): the list's own filters as its page sends them (contacts, items: q; bank_entries: account_id, direction, status …; invoice_list: the issued-document filters of the accountant's tab); a filter value the list refuses is 422 invalid_selection with the list's message"
+        ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 5000
+          description: explicit documents instead of a period; each one is in the file or named by a blocker. Of the tables only margin_calculation (its margin invoices) takes ids (else 400)
+        settings:
+          type: object
+          additionalProperties:
+            type:
+              - string
+              - boolean
+          description: "overrides of the format's settings (eIRA: variant standard | extended, encoding ascii | windows-1250 | cp852 | iso-8859-2, placeholder_tax_id 11 digits, include_imported; ubl: none; csv: language auto | hr | en | hu, date_format auto | dmy | dmy_dots | iso | mdy_text, separator comma | semicolon | tab, decimal auto | dot | comma, encoding utf-8-bom | utf-8 | windows-1250, header; xlsx: language, date_format)"
+        partial:
+          type: object
+          additionalProperties: false
+          required:
+            - exclude
+          description: "a partial export (only for a format whose capabilities say `partial`): the ids of the check's `partial.exclude`, all of them; never remembered, never a default"
+          properties:
+            exclude:
+              type: array
+              minItems: 1
+              items:
+                type: integer
+                minimum: 1
+    ExportMessage:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: stable, e.g. fiscal_f2_unconfirmed, margin_estimated, unrepresentable, sum_mismatch, imported_skipped, ubl_malformed, ubl_unavailable, ubl_imported, too_many_documents, csv_unrepresentable, csv_decimal_separator, xlsx_row_limit
+        message:
+          type: string
+        document:
+          type:
+            - object
+            - "null"
+          properties:
+            id:
+              type: integer
+            number:
+              type: string
+        field:
+          type:
+            - string
+            - "null"
+        params:
+          type: object
+          additionalProperties: true
+    ExportReport:
+      type: object
+      required:
+        - blocked
+        - validation
+        - records
+        - skipped
+        - notice
+      additionalProperties: true
+      properties:
+        blocked:
+          type: boolean
+        validation:
+          type: object
+          properties:
+            blockers:
+              type: array
+              items:
+                $ref: "#/components/schemas/ExportMessage"
+            warnings:
+              type: array
+              items:
+                $ref: "#/components/schemas/ExportMessage"
+        documents:
+          type:
+            - integer
+            - "null"
+          description: documents in the selection; null for a list's or report's table (csv, xlsx), which counts rows
+        records:
+          type: integer
+          description: records the file holds (0 while blocked); a table's data rows
+        rows:
+          type:
+            - integer
+            - "null"
+          description: "csv / xlsx: the data rows of every sheet; null for a document format"
+        sheets:
+          type:
+            - array
+            - "null"
+          items:
+            type: object
+            required:
+              - name
+              - rows
+            properties:
+              name:
+                type: string
+              rows:
+                type: integer
+          description: "csv / xlsx: each sheet (table) with its rows; null for a document format"
+        skipped:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              number:
+                type: string
+              date:
+                type: string
+                format: date
+              reason:
+                type: string
+                enum:
+                  - imported
+        totals:
+          type: object
+          additionalProperties:
+            type: string
+          description: "the column totals as decimal strings (eIRA: total, pass_through, base5, vat5, base13, vat13, base25, vat25, exempt)"
+        settings:
+          type: object
+          additionalProperties:
+            type: string
+        partial:
+          type: object
+          description: the partial-export plan of this check (see POST /exports)
+          properties:
+            available:
+              type: boolean
+              description: "a partial export can be made: something blocks, every blocker concerns a document, at least one document is ready"
+            exportable:
+              type: integer
+              description: documents the file would hold (a complete file, or the partial one)
+            exclude:
+              type: array
+              items:
+                type: integer
+              description: the ids to send as partial.exclude, sorted
+            excluded:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  number:
+                    type: string
+                  date:
+                    type:
+                      - string
+                      - "null"
+                    format: date
+                  codes:
+                    type: array
+                    items:
+                      type: string
+            totals:
+              type:
+                - object
+                - "null"
+              additionalProperties:
+                type: string
+              description: the column totals of the partial file, while one is available
+        checks:
+          type:
+            - object
+            - "null"
+          additionalProperties:
+            type: string
+            enum:
+              - checked
+              - not_checked
+          description: "what the format checked in each document of this export (r37; UBL: xml_generated, xml_well_formed, ubl_document_type checked; ubl_schema_xsd, en16931_rules, hr_cius_rules not_checked); null for a format without document checks (eIRA). A check reported not_checked did not run: the export claims nothing about it"
+        notice:
+          type: string
     Report:
       type: object
       description: One of the application's reports (sales summary, VAT summary, aged receivables, margin-scheme report). Money as decimal strings. A report can contain fields not listed here; clients must ignore unknown fields.
@@ -5278,8 +5877,13 @@ components:
             - "null"
           enum:
             - TM
+            - E
+            - Z
+            - AE
+            - K
+            - G
             - null
-          description: "r16: TM = a margin-scheme item (needs margin_scheme.write; refused feature_disabled while the margin_scheme feature is off, unless the item already is one); null = none; omitted = unchanged. A pick of a TM item makes a margin line (rate 0, category TM); its catalogue cost pre-fills the line's estimated purchase cost when the request names no margin_costs (r17)."
+          description: "r16: TM = a margin-scheme item (needs margin_scheme.write; refused feature_disabled while the margin_scheme feature is off, unless the item already is one); null = none; omitted = unchanged. A pick of a TM item makes a margin line (rate 0, category TM); its catalogue cost pre-fills the line's estimated purchase cost when the request names no margin_costs (r17). r35: or the item's 0 % VAT treatment — E exempt, Z zero-rated, AE reverse charge, K intra-EU supply, G export — accepted only with `vat_rate` \"0\" (`invalid` otherwise); a stored one is dropped when the rate moves off 0 %. A pick of the item at its own 0 % takes this treatment, else the company default; with neither the line must state its `vat_category` (`required`). A document priced incl. VAT accepts only E and Z of them."
         vat_rate:
           type:
             - string
@@ -5377,8 +5981,13 @@ components:
           enum:
             - TM
             - "N"
+            - E
+            - Z
+            - AE
+            - K
+            - G
             - null
-          description: "r16: the treatment a pick of the item takes — TM margin scheme, N pass-through"
+          description: "r16: the treatment a pick of the item takes — TM margin scheme, N pass-through; r35: or its 0 % VAT treatment (E, Z, AE, K, G), meaningful with a 0 % `vat_rate`"
         vat_rate:
           type:
             - string
@@ -5460,7 +6069,7 @@ components:
           description: not stored on a draft in this release (the recipient is the contact's e-mail); a value is refused (validation_failed, not_available)
     LineWrite:
       type: object
-      description: "description, quantity and unit_price are required unless the line names an item (item_id, item_external_ref — the calling integration's own reference — or item_sku; at most one), which fills description (the document's first language), units, unit price, SKU, category, cost and KPD exactly as the web form's pick; explicit fields override. An expanding bundle is refused; a margin-scheme item (r16) makes a margin line (rate 0, category TM; r17: its catalogue cost pre-fills an estimated purchase cost unless the document names margin_costs); quantity defaults to 1."
+      description: "description, quantity and the price (`unit_price`; r30: `unit_price_gross` on a `gross` document) are required unless the line names an item (item_id, item_external_ref — the calling integration's own reference — or item_sku; at most one), which fills description (the document's first language), units, unit price, SKU, category, cost and KPD exactly as the web form's pick; explicit fields override. An expanding bundle is refused; a margin-scheme item (r16) makes a margin line (rate 0, category TM; r17: its catalogue cost pre-fills an estimated purchase cost unless the document names margin_costs); quantity defaults to 1."
       properties:
         item_id:
           type:
@@ -5487,6 +6096,10 @@ components:
           description: A unit label in any language, matched case-insensitively against the company's unit catalogue (`GET /reference-data/units`), for example "night", "noćenje", "éjszaka", "Nacht" or "notte" (the Night unit, e-invoice unitCode E48), and stored with all its catalogue labels; an unmatched label is stored as given (unitCode C62).
         unit_price:
           $ref: "#/components/schemas/Decimal"
+          description: "the unit price excluding VAT. Refused on a `gross` document: 422 validation_failed, details code price_basis_mismatch"
+        unit_price_gross:
+          $ref: "#/components/schemas/Decimal"
+          description: "r30: the unit price including VAT, up to 4 decimals, on a `gross` document only (r31: also on the lines of a credit or debit note of a `gross` document, which carry their parent's basis); on a net one, 422 validation_failed, details code price_basis_mismatch. Omitted for an item: the item's own price including VAT, or its net price plus the VAT of this line's rate"
         discount_percent:
           type:
             - string
@@ -5646,6 +6259,19 @@ components:
           $ref: "#/components/schemas/DocumentKind"
         external_ref:
           $ref: "#/components/schemas/ExternalRef"
+        price_basis:
+          type: string
+          enum:
+            - net
+            - gross
+          default: net
+          description: "r30: what the lines' prices are. `net`: excluding VAT (`unit_price`). `gross`: including VAT (`unit_price_gross`): the sum of the lines, less the discounts, is the total to the cent, and the VAT of each rate is taken out of it. Documents in EUR only; a margin-scheme line and a 0 % category other than N, E or Z (exempt and zero-rated lines are net = gross, VAT 0, r35) are refused (422 validation_failed, details code price_basis_currency / price_basis_margin / price_basis_zero_rate). PUT: state it on a draft whose prices include VAT (omitted: 409 price_basis_unsupported, nothing changed); the basis changes only by replacing the lines, prices are never converted; a credit or debit note draft keeps its parent's basis"
+        issuing_device:
+          type:
+            - string
+            - "null"
+          maxLength: 64
+          description: "r36: the place of issue — a device `key` from GET /numbering/places; the server decides the number, its series and P / N at Issue, as for the web editor's choice. Only for documents numbered by place (kind `invoice`, `advance`); on any other kind, and on a credit or debit note draft (which is issued at the place of the document it corrects), a non-null value is 422 validation_failed (details code not_applicable). POST: OMITTED or null = the company's default device (a later change of the default does not move an existing draft: it is pinned to the device that was the default). PUT: OMITTED = the draft keeps the device it names; null = back to the company's default; a key = that device. Not taken by POST /invoices/{id}/issue, storno, credit or debit notes: there the field is refused even as null (422 validation_failed, not_applicable). Checked in this environment's register when stored and again at Issue: an unknown key is 422 issuing_device_unknown, a closed device or premises 409 issuing_device_inactive — nothing is stored when refused. A device whose premises counts per device (N) under direct fiscalization is refused at Issue with 409 mode_n_fiscal. Storing a draft reserves no number. With external_ref, a named device is part of the equivalence."
         buyer:
           $ref: "#/components/schemas/Buyer"
         currency:
@@ -5745,6 +6371,81 @@ components:
             maxLength: 500
           maxProperties: 20
           description: "opaque client data (keys at most 40, values at most 500 characters) — not stored in this release: a non-empty object is refused (validation_failed, not_available); a later milestone adds its storage"
+    NumberingPlaces:
+      type: object
+      description: "r36: the places of issue (GET /numbering/places). No counter, series or next number."
+      required:
+        - year
+        - premises
+      properties:
+        year:
+          type: integer
+          description: the year `mode` describes (today's, in the company's time zone)
+        premises:
+          type: array
+          items:
+            type: object
+            required:
+              - code
+              - name
+              - status
+              - mode
+              - next_mode
+              - devices
+            properties:
+              code:
+                type: string
+                description: the premises mark printed in numbers (OznPosPr)
+              name:
+                type: string
+              status:
+                type: string
+                enum:
+                  - active
+                  - closed
+              mode:
+                type: string
+                enum:
+                  - P
+                  - "N"
+                description: "this year: P — one sequence for the premises; N — one per device"
+              next_mode:
+                type: string
+                enum:
+                  - P
+                  - "N"
+                description: the mode planned for next year
+              devices:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - key
+                    - code
+                    - name
+                    - status
+                    - default
+                    - usable
+                  properties:
+                    key:
+                      type: string
+                      description: the value a draft names as `issuing_device`
+                    code:
+                      type: string
+                      description: the device mark printed in numbers (OznNapUr)
+                    name:
+                      type: string
+                    status:
+                      type: string
+                      enum:
+                        - active
+                        - closed
+                    default:
+                      type: boolean
+                      description: "the company's default device: a draft that names none is issued here"
+                    usable:
+                      type: boolean
+                      description: "the device and its premises are active: a draft may name it"
     IssueOptions:
       type: object
       properties:
@@ -5771,6 +6472,30 @@ components:
           type:
             - string
             - "null"
+        issuing_device:
+          type:
+            - string
+            - "null"
+          description: "r36: a draft — the device key it names, null = the company's default at Issue; an issued document — the device it was issued at, frozen (null on a document issued before places of issue existed, or imported)"
+        premises_code:
+          type:
+            - string
+            - "null"
+          description: "r36: the business premises mark printed in the number, frozen at Issue; null on a draft"
+        device_code:
+          type:
+            - string
+            - "null"
+          description: "r36: the issuing device mark printed in the number, frozen at Issue; null on a draft"
+        sequence_mode:
+          type:
+            - string
+            - "null"
+          enum:
+            - P
+            - "N"
+            - null
+          description: "r36: how the number was counted, frozen at Issue — P: one sequence per premises, N: one per device; null on a draft"
         external_ref:
           type:
             - string
@@ -5787,7 +6512,7 @@ components:
           enum:
             - net
             - gross
-          description: "`net`: the unit prices exclude VAT (every document before r20, every document the API writes); `gross`: they include VAT (a document made in the web application with prices including VAT). The totals keep their meaning on both: `net` is the taxable amount, `gross` the payable one; on a `gross` document the VAT of each rate is taken out of that rate's gross (vat = gross × rate / (100 + rate)). A line's `discount_amount` is in the document's basis. PUT /invoices/{id}, POST /invoices/{id}/advances, a partial credit note with `lines` and a debit note refuse a `gross` document with 409 price_basis_unsupported; storno, full credit notes, partial credit notes without `lines`, payments and reads work as on any document; issuing a `gross` document (issue, storno, a full credit note) is refused in PROD with 409 price_basis_unsupported (details[0].code price_basis_not_enabled) until the production release of prices including VAT — DEMO issues it."
+          description: "`net`: the unit prices exclude VAT (the default); `gross`: they include VAT (a document made so in the web application, or since r30 through the API). The totals keep their meaning on both: `net` is the taxable amount, `gross` the payable one; on a `gross` document the VAT of each rate is taken out of that rate's gross (vat = gross × rate / (100 + rate)). A line's `discount_amount` is in the document's basis. A PUT that does not state `price_basis`, a partial credit note with `lines` and a debit note refuse a `gross` document with 409 price_basis_unsupported; advances and their settlement (r30), storno, full credit notes, partial credit notes without `lines`, payments and reads work as on any document; issuing a `gross` document (issue, an advance, a final invoice with its advances, storno, a full credit note) is refused in PROD with 409 price_basis_unsupported (details[0].code price_basis_not_enabled) until the production release of prices including VAT — DEMO issues it."
         buyer:
           $ref: "#/components/schemas/BuyerRead"
         seller_snapshot:
@@ -6081,6 +6806,28 @@ components:
         fx_warning:
           type: string
           description: "r24: a quote or proforma in another currency was issued without an exchange rate; absent otherwise"
+        warnings:
+          type: array
+          description: "r28, only when there are any: a storno, credit note or settlement storno keeps a text of the document it corrects that the PDF cannot print; the PDF shows ? for these characters"
+          items:
+            type: object
+            required:
+              - invoice_id
+              - field
+              - code
+              - message
+            properties:
+              invoice_id:
+                type: integer
+                description: the issued correction
+              field:
+                type: string
+              code:
+                type: string
+                enum:
+                  - unsupported_characters_inherited
+              message:
+                type: string
         settle_warning:
           type: string
           description: "full credit note: why settle_parent could not be applied (the credit note itself is issued)"
@@ -6712,7 +7459,7 @@ components:
           type:
             - string
             - "null"
-          description: "draft only: what the final's gross leaves to settle (gross − settlements − prepaid_received); null once issued"
+          description: "draft only: what the final's gross leaves to settle (gross − pass_through − settlements − prepaid_received; r32: an advance never settles a pass-through amount); null once issued"
         prepaid_received:
           $ref: "#/components/schemas/Decimal"
         settlements:

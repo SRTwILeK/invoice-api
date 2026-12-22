@@ -127,6 +127,7 @@ export async function startRunnerMock(options: Partial<Pick<RunnerMock, "scopes"
     if (p === "/company") return need("company.read") ?? { status: 200, body: { public_id: "a1b2c3d4e5", name: "Example Trade d.o.o.", base_currency: "EUR" } };
     if (p === "/bank-accounts") return need("company.read") ?? { status: 200, body: { items: [{ iban: "HR0000000000000000000", currency: "EUR", primary: true }] } };
     if ((m = /^\/reference-data\/([a-z-]+)$/.exec(p))) return need("reference_data.read") ?? { status: 200, body: { set: m[1], items: [{ code: "25" }], next_cursor: null } };
+    if (p === "/numbering/places") return need("reference_data.read") ?? { status: 200, body: { year: 2026, premises: [{ code: "SHOP1", name: "Example shop", status: "active", mode: "P", next_mode: "P", devices: [{ key: "SHOP1-1", code: "1", name: "Till 1", status: "active", default: true, usable: true }] }] } };
     if (p === "/contacts") return need("contacts.read") ?? list([DATA.contact]);
     if ((m = /^\/contacts\/by-ref\/(.+)$/.exec(p))) return need("contacts.read") ?? one(DATA.contact, decodeURIComponent(m[1] as string), DATA.contact.external_ref);
     if ((m = /^\/contacts\/(\d+)$/.exec(p))) return need("contacts.read") ?? one(DATA.contact, m[1] as string, DATA.contact.id);

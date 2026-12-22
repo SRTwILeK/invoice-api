@@ -3,7 +3,90 @@
 Changes of the EasyInvoice public API contract, newest first. Changes of the developer tools in this repository are
 in [CHANGELOG.md](../CHANGELOG.md). How versions work: [API versioning](versioning.md).
 
-## Contract revision 2026-12-20.r27
+## Contract revision 2026-12-21.r39
+
+The revision of the production release of 2026-12-21 (by its deployment check), published on the owner's instruction;
+the release specification is **released**. It includes r38 and, with it, r28 to r37, described in the next section. No
+new operation, scope or required field: 72 operations as in r38.
+
+**New: CSV and XLSX of the lists and reports.** The export operations (`GET /exports/formats`, `POST /exports/validate`,
+`POST /exports`) gain the formats `csv` and `xlsx`, each for its own data source, behind the scope of the data it shows:
+
+| Data source | Scope beside `exports.run` |
+| --- | --- |
+| `invoice_list` (the issued documents of a period) | `invoices.read` |
+| `vat_overview` | `reports.tax.read` |
+| `margin_report`, `margin_calculation` (XLSX only; `ids` names its margin invoices) | `margin_scheme.read` |
+| `statistics_summary`, `kpd_revenue` | `reports.sales.read` |
+| `receivables` | `reports.receivables.read` |
+| `bank_entries` | `bank.transactions.read` |
+| `items` | `items.read` |
+| `contacts` | `contacts.read` |
+
+- The file is the web list's own download: the same columns, order, types, words in the export language and file name.
+- CSV settings: `language`, `date_format`, `separator` (comma, semicolon, tab), `decimal`, `encoding` (`utf-8-bom`, the
+  default, `utf-8`, `windows-1250`), `header`. XLSX settings: `language`, `date_format`. The company's defaults apply.
+- New request field `filters` (the list's own filters); `period` also takes `as_of`. `ids` is accepted only for
+  `margin_calculation`.
+- New report fields `rows` and `sheets`; **`documents` is `null` for a table**, so allow `null` there if you read it.
+  New headers `X-Export-Rows` and `X-Export-Sheets`; `X-Export-Records` counts a table's data rows.
+- New blockers `csv_unrepresentable` (Windows-1250 cannot hold a character) and `xlsx_row_limit` (a sheet past
+  1 048 575 data rows); new warning `csv_decimal_separator`. A filter or period the list refuses is
+  `422 invalid_selection`.
+- Unchanged: the eIRA and UBL formats of issued documents.
+
+## Contract revision 2026-12-21.r38 (published together with r39)
+
+The revision of the production release of 2026-12-21 before r39, accepted by the owner and published together with r39.
+It includes r28 to r37, described below; r34 was never released. The contract now has 72 operations (five new) and one new scope,
+`exports.run`. The public API is not commercially activated for any company yet.
+
+**Check your integration:**
+
+- **An advance whose money was never received is not settled.** Settling it is refused with `409 advance_unpaid`
+  (`remaining` `0.00`, `unpaid`); record the payment first. Only an advance taken over from another program can be in
+  that state. `advance_exhausted` gains the optional fields `cause` (`used_up` or `insufficient`) and `unpaid`; its
+  code, status and `remaining` are unchanged. Affected: `POST /invoices`, `POST /invoices/validate` and
+  `POST /invoices/issue` with `settle_advances`, `POST /invoices/{id}/advances` and `POST /invoices/{id}/issue`.
+- **Text the PDF cannot print is refused at issue (r28).** `POST /invoices/{id}/issue` and `POST /invoices/issue`
+  answer `422 validation_failed` with one `details` entry per field, code `unsupported_characters`, and issue nothing.
+  Before, the PDF showed "?". Latin, Greek, Cyrillic, Armenian and Georgian letters and the common signs are supported;
+  a tab or a line break is allowed. Fix the named field and send the request again with a new `Idempotency-Key`.
+  `POST /invoices/validate` has the new check `printable_text`. A storno, a credit note and the settlement storno of an
+  advance are still issued when they keep such a text of the corrected document; the reply's `warnings` then has
+  `unsupported_characters_inherited`.
+- **A line at 0 % needs its VAT category (r35).** A line that picks an item at a 0 % rate takes the item's own 0 %
+  treatment (`Item.vat_default`: `E`, `Z`, `AE`, `K` or `G`), else the company's default. With neither, and no
+  `vat_category` on the line, the request is `400 validation_failed` (`lines[i].vat_category` `required`); before, a
+  reverse charge was assumed. `vat_default` with a 0 % treatment is written only with `vat_rate` `"0"`.
+- **Margin-scheme refusals of a storno or full credit note (r29)** answer `422 margin_scheme_refused` with the reason
+  in `details[0].code`, as documented; before, `409 conflict` with `issue_refused`. Nothing is issued either way.
+
+**New:**
+
+- **Prices including VAT (r30, r31).** `price_basis` (`net`, the default, or `gross`) and `lines[].unit_price_gross` on
+  `POST /invoices`, `PUT /invoices/{id}`, `/invoices/validate` and `/invoices/issue`, for an invoice, quote, proforma and
+  advance, and on the lines of partial credit notes and debit notes of a `gross` document. **PROD does not issue such
+  documents yet** (`409 price_basis_unsupported`, `price_basis_not_enabled`); DEMO issues them
+  ([guide](workflows/invoices.md#prices-excluding-or-including-vat)). Requests without `price_basis` work as before.
+- **The place of issue (r36).** `GET /numbering/places` (scope `reference_data.read`) lists the business premises and
+  issuing devices. `issuing_device` on a draft of an invoice or advance chooses one; omitted, the company default
+  applies. `POST /invoices/{id}/issue` and the corrections take no `issuing_device`: naming it, even as `null`, is
+  `422 validation_failed` (`not_applicable`). New reply fields `issuing_device`, `premises_code`, `device_code`,
+  `sequence_mode`; new errors `issuing_device_unknown` (422), `issuing_device_inactive` (409), `mode_n_fiscal` (409).
+- **Exports (r33, r37).** `GET /exports/formats`, `GET /exports/formats/{format}`, `POST /exports/validate` and
+  `POST /exports` make files for other programs: the Synesis eIRA book of issued invoices and the UBL 2.1 XML of issued
+  documents. Company-model keys; the new scope `exports.run` is in no preset, so no existing key gains it, and the data
+  source's own scope (`invoices.read`) is needed beside it. A blocked export is `422 export_blocked` with the whole
+  report; a partial export names the excluded documents. It creates no business record and needs no Idempotency-Key.
+  It is a file for another program, never a sending to FINA or any authority. `GET /invoices/{id}/ubl` gives the same
+  bytes as before.
+- **In DEMO only:** margin-scheme documents can be issued end to end with simulated fiscalization or eRačun (r29), and
+  a final invoice that settles advances may carry a pass-through (`N`) line such as the tourist tax (r32). PROD still
+  refuses both. An advance never settles a pass-through amount, in both environments (`409 over_settled`).
+- Exempt (`E`) and zero-rated (`Z`) lines are accepted on a document whose prices include VAT (r35).
+
+## Contract revision 2026-12-20.r27 (released 2026-12-20)
 
 The owner accepted this revision; the release specification is **released**. There are the same 67 operations, scopes and
 fields as in r25. (There is no public r26.) The public API is not commercially activated for any company yet.

@@ -27,6 +27,15 @@ Changes of the EasyInvoice API itself are recorded in the [API changelog](docs/a
 
 ### Added (API-DEV-M04, in review)
 
+- **Published contract revision 2026-12-21.r39**, the revision of the production release of 2026-12-21 (by its deployment check,
+  not by a reply of the server), on the owner's instruction; it includes r38 and r28 to r37 (r34 was never released).
+  r39 adds CSV and XLSX of the lists and reports to the export operations; r38 and r28 to r37: 72 operations (five new): exports for other programs
+  (`exports.run`) and the places of issue (`GET /numbering/places`, `issuing_device`); prices including VAT on API
+  documents (PROD does not issue them yet); text the PDF cannot print is refused at issue; a line at 0 % needs its
+  category; `409 advance_unpaid`; margin-scheme and pass-through changes in DEMO. Documentation: the API changelog,
+  errors (exports, place of issue, new advance codes, the 0 % rule), the price basis guide, permissions, API status. The
+  Test Runner explains why the domestic margin refusal is SKIPPED on DEMO.
+
 - **Published contract revision 2026-12-20.r27** (accepted by the owner; not commercially activated; includes r22 to r25):
   a VAT category that contradicts the rate is refused, and a refused final invoice issues nothing; 67 operations as before.
 

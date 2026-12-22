@@ -4,13 +4,14 @@ The state of the EasyInvoice public REST API as published in this repository. It
 export. **It is not a statement about any particular server**: what a server can do for your key right now is what
 its [`GET /capabilities`](capabilities.md) reply says.
 
-Contract revision: **2026-12-20.r27** (OpenAPI 3.1.0, API `v1`), exported on 2026-12-20. Release status of the
-release specification: **released** (the owner accepted this revision on 2026-12-19). Released
+Contract revision: **2026-12-21.r39** (OpenAPI 3.1.0, API `v1`), exported on 2026-12-22. Release status of the
+release specification: **released** (published on the owner's instruction of 2026-12-21 as the revision production
+reports). Released
 means published as the public contract. It says nothing about deployment or activation on any server: only a
 server's `GET /capabilities` does.
 
-**Production status (2026-12-19).** Production verification is pending, and a production server may lack the latest
-operations (the bank ledger, the bank reconciliation and the attendance records). Issuing a document whose prices
+**Production status (2026-12-21).** The production release of 2026-12-21 carries this revision. Another server, or a
+later release, may run another one: `GET /capabilities` names it in `api.contract`. Issuing a document whose prices
 include VAT is refused in PROD for now ([price basis](workflows/invoices.md#prices-excluding-or-including-vat)). The
 public API is not commercially activated for any company yet; it is switched on company by
 company, on the owner's authorisation. Do not assume an operation is usable in production until your server's
@@ -20,12 +21,12 @@ company, on the owner's authorisation. Do not assume an operation is usable in p
 
 | | Count |
 | --- | --- |
-| Paths in the contract | 58 |
-| Operations in the contract | 67 |
-| Implemented (`x-status: available`) | **67** |
+| Paths in the contract | 63 |
+| Operations in the contract | 72 |
+| Implemented (`x-status: available`) | **72** |
 | Planned (`x-status: planned`) | 0 |
 | Planned webhooks (preview specification only) | 10 |
-| Schemas: release specification / preview specification | 83 / 102 |
+| Schemas: release specification / preview specification | 89 / 108 |
 
 ## Implemented operations
 
@@ -36,7 +37,7 @@ operation: [endpoint reference](reference.md).
 | --- | --- | --- |
 | Identity | `GET /me`, `GET /capabilities` | none (any valid key) |
 | Company | `GET /company`, `GET /bank-accounts` | `company.read` |
-| Reference data | `GET /reference-data/{set}` | `reference_data.read` |
+| Reference data | `GET /reference-data/{set}`; the places of issue, `GET /numbering/places` | `reference_data.read` |
 | Contacts | list and search, read, lookups; create (create-or-return by external reference), update, VIES check | `contacts.read`, `contacts.write` |
 | Items | list and search, read, lookups by external reference and SKU; create, update | `items.read`, `items.write` |
 | Documents: read | list and search, read, lookup by external reference, related documents, PDF, UBL | `invoices.read`, `documents.pdf.read`, `documents.ubl.read` |
@@ -48,6 +49,7 @@ operation: [endpoint reference](reference.md).
 | Fiscalization and eRačun | the state of a document, a manual fiscalization attempt, the eRačun send and retry | `fiscalization.read`, `fiscalization.retry`, `eracun.read`, `eracun.send`, `eracun.retry` |
 | Operations | list and read the integration's operations, retry an external step | none beyond the operation's own scopes |
 | Reports (company-model keys) | sales, VAT, aged receivables, margin scheme (informational) | `reports.sales.read`, `reports.tax.read`, `reports.receivables.read`, `margin_scheme.read` |
+| Exports (company-model keys) | the export formats; check an export; make the file (Synesis eIRA book of issued invoices, UBL 2.1 XML of issued documents, CSV and XLSX of the lists and reports) | `exports.run` plus the data source's own scope |
 | Margin scheme | a document's margin-scheme record, margin lines and purchase costs on drafts, the cost correction of an issued margin invoice | `margin_scheme.read`, `margin_scheme.write`, `margin_scheme.correct` |
 | Bank (company-model keys) | the accounts and transactions of imported bank statements, one transaction with its match candidates; reconcile credits with outgoing invoices (preview, apply, reverse) | `bank.transactions.read`, `bank.reconcile` |
 | Attendance (company-model keys) | employees, projects, monthly sheets (read only) | `attendance.read` |

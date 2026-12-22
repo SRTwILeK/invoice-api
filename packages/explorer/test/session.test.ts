@@ -170,7 +170,7 @@ describe("operations and request execution", () => {
     assert.ok(release.operations.every((o) => o.status === "available"));
     // The preview adds exactly the planned operations (r27 has none).
     assert.equal(preview.operations.length, release.operations.length + preview.operations.filter((o) => o.status === "planned").length);
-    assert.equal(release.contract.revision, "2026-12-20.r27");
+    assert.equal(release.contract.revision, "2026-12-21.r39");
   });
 
   it("executes GET /me: success with contract validation, request id, size and duration", async () => {

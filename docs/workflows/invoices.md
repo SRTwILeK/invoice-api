@@ -1,6 +1,6 @@
 # Invoice workflows
 
-> **Status: implemented** in the current contract revision (2026-12-20.r27, released): drafts of every kind,
+> **Status: implemented** in the current contract revision (2026-12-21.r39, released): drafts of every kind,
 > validation, issuing and create-and-issue, storno, credit and debit notes, payments, advances and their
 > settlement, and margin-scheme documents. Check [`GET /capabilities`](../capabilities.md) for what your server
 > offers today.
@@ -66,20 +66,25 @@ is copied into the document) or given inline.
 
 | `price_basis` | Unit prices | Made by |
 | --- | --- | --- |
-| `net` | exclude VAT; `unit_price_gross` is `null` on every line | the API (always) and the web application |
-| `gross` | include VAT; `unit_price_gross` is the price that counts, `unit_price` is the line's net divided by its quantity | the web application only |
+| `net` | exclude VAT (the default); `unit_price_gross` is `null` on every line | the API and the web application |
+| `gross` | include VAT; `unit_price_gross` is the price that counts, `unit_price` is the line's net divided by its quantity | the API (state `price_basis: gross` and `unit_price_gross` on each line) and the web application |
 
-The totals mean the same on both: `net` is the taxable amount, `gross` the amount to pay. A line's `discount_amount` is
-in the document's own basis.
+The totals mean the same on both: `net` is the taxable amount, `gross` the amount to pay. A `gross` document's total is
+the sum of its lines less the discounts, to the cent: 285.00 at 25 % is 228.00 + 57.00. A line's `discount_amount` is in
+the document's own basis.
 
-The API reads `gross` documents, records their payments and gives their PDF and UBL as usual. It refuses with
-`409 price_basis_unsupported`:
-
-- `PUT /invoices/{id}` and `POST /invoices/{id}/advances` on a `gross` draft;
-- a partial credit note with `lines`, and a debit note, for a `gross` document (a partial credit note without `lines`
-  works);
-- **in PROD, for now:** issuing a `gross` document, its storno and its full credit note (`details[0].code`
-  `price_basis_not_enabled`). DEMO issues them.
+- `price_basis` and `lines[].unit_price_gross` are accepted by `POST /invoices`, `PUT /invoices/{id}`,
+  `POST /invoices/validate` and `POST /invoices/issue`, for an invoice, quote, proforma and advance. `PUT` of a `gross`
+  draft must state `price_basis`; without it the reply is `409 price_basis_unsupported`.
+- A price in the other basis, or both prices on one line: `422 validation_failed` (`price_basis_mismatch`). Another
+  currency than EUR, a margin-scheme line, or a 0 % category other than exempt (`E`), zero-rated (`Z`) or pass-through
+  (`N`): `price_basis_currency`, `price_basis_margin`, `price_basis_zero_rate`.
+- Corrections keep their parent's basis: the `lines` of a partial credit note and of a debit note of a `gross` document
+  state `unit_price_gross`. A net price there is `422 validation_failed` (`price_basis_mismatch`).
+- A final invoice of either basis settles advances of either basis.
+- **In PROD, for now,** a `gross` document can be stored and validated but not issued: `409 price_basis_unsupported`
+  (`details[0].code` `price_basis_not_enabled`), no number used. The same holds for its corrections. DEMO issues them;
+  that promises nothing for production. `GET /capabilities` (`reference.price_basis`) tells what your server does.
 
 ### Other currencies
 

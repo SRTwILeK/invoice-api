@@ -383,7 +383,7 @@ export const marginSuite: SuiteDefinition = {
       const res = responseOf(ex);
       if (res?.status === 201) {
         recordInvoice(ctx, isObj(jsonOf(ex)?.invoice) ? (jsonOf(ex)?.invoice as Obj) : undefined);
-        return skip("not-configured", "The DEMO company's eRačun pipeline accepted a domestic margin invoice (FINA DEMO set up), so the refusal does not apply here.", { expected: "422 margin_scheme_refused", actual: "201 issued", exchange: ex });
+        return skip("not-configured", "DEMO issued the domestic margin invoice: from contract revision r29 DEMO issues margin documents with a simulated eRačun when the company is set up for eRačun, so the refusal does not apply here. PROD still refuses it.", { expected: "422 margin_scheme_refused", actual: "201 issued", exchange: ex });
       }
       return judgeRefusal(ex, { expected: `422 margin_scheme_refused, details ${ERACUN_REFUSALS.join(" / ")}: nothing issued`, statuses: [422], codes: ["margin_scheme_refused"], detailCodes: ERACUN_REFUSALS });
     }),

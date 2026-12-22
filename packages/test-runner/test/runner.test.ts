@@ -61,7 +61,7 @@ describe("suite discovery and selection", () => {
 });
 
 /** Read operations the read mock does not serve (smoke test id prefixes). */
-const NOT_SERVED = ["fiscalization", "eracun", "advance", "operation", "report", "margin", "bankAccountsLedger", "bankTransaction", "attendance"];
+const NOT_SERVED = ["fiscalization", "eracun", "advance", "operation", "report", "margin", "bankAccountsLedger", "bankTransaction", "attendance", "export"];
 
 describe("a full DEMO run", () => {
   it("passes against a server that offers every read, sends each request once and never writes", async () => {
@@ -72,7 +72,7 @@ describe("a full DEMO run", () => {
     assert.equal(report.run.outcome, "passed");
     assert.equal(exitCode(report), 0);
     // The read mock serves the identity, master-data and document reads only, and its example key holds none of the
-    // scopes of the later families (document steps, advances, operations, reports, margin scheme, bank, attendance):
+    // scopes of the later families (document steps, advances, operations, reports, margin scheme, bank, attendance, exports):
     // those reads are SKIPPED (never passed, never failed).
     const LATER = ["reports", "bank", "attendance"];
     for (const suite of LATER) {

@@ -1,7 +1,7 @@
 # Error handling
 
 > **Status:** the error envelope, `X-Request-Id`, the authentication, environment, switch, rate limit and routing
-> errors, and the codes of every operation of the current contract revision (2026-12-20.r27, released) are
+> errors, and the codes of every operation of the current contract revision (2026-12-21.r39, released) are
 > **implemented**.
 
 ## The error envelope
@@ -106,7 +106,8 @@ Never retry a write without an `Idempotency-Key`: the first attempt may have suc
 | 409 | `already_reversed` | storno of a reversed document, or credit of a fully credited one | no |
 | 409 | `over_credit` | a credit above the creditable remainder | no |
 | 409 | `fiscal_issue_now` | a consumer invoice dated another day without `confirm_issue_now` | no |
-| 409 | `advance_exhausted`, `over_settled`, `advance_mismatch` | advance settlement rules | no |
+| 409 | `advance_exhausted`, `over_settled`, `advance_mismatch` | advance settlement rules; `advance_exhausted` may carry `cause` (`used_up`: nothing is left; `insufficient`: less than asked) and `unpaid`. An advance never settles a pass-through (`N`) amount (`over_settled`) | no |
+| 409 | `advance_unpaid` | nothing of the advance is usable because what it still holds was never received (an advance taken over from another program); `remaining` `0.00`, `unpaid`. Record the payment first | after the payment |
 | 409 | `price_basis_unsupported` | the document's prices include VAT (`price_basis: gross`) and this operation cannot handle that; with `details[0].code` `price_basis_not_enabled`, PROD does not issue such documents yet ([price basis](workflows/invoices.md#prices-excluding-or-including-vat)) | no |
 | 409 | `invoice_locked` | the document is locked by a submission in progress | no |
 | 422 | `buyer_not_ready` | the buyer's data is not sufficient for this document | no |
@@ -118,12 +119,29 @@ Never retry a write without an `Idempotency-Key`: the first attempt may have suc
 | 422 | `empty_document` | a credit or debit note with a zero total | no |
 | 422 | `currency_mismatch` | a payment or advance in another currency than the document; also another `currency` in the update of a credit or debit note draft | no |
 | 422 | `reserved_reference`, `system_payment` | the payment reference or row is reserved for the system | no |
-| 422 | `margin_scheme_refused` | a margin-scheme rule refuses the document; `details` gives the reason (for example a missing purchase cost) | no |
-| 409 | `conflict` (`details[0].code` `pass_through_refused`) | issuing refuses pass-through (`N`) lines on an advance, on a final invoice that settles advances, beside `TM` lines, or alone; nothing is issued | after correction |
+| 422 | `margin_scheme_refused` | a margin-scheme rule refuses the document, also a storno or full credit note; `details[0].code` gives the reason (for example a missing purchase cost) | no |
+| 422 | `validation_failed` (`details[].code` `unsupported_characters`) | at issue, a field holds a character the PDF cannot print; one entry per field; nothing is issued. Fix the text and send again with a new `Idempotency-Key` | after correction |
+| 422 | `issuing_device_unknown` | the named place of issue (`issuing_device`) does not exist; see `GET /numbering/places` | no |
+| 409 | `issuing_device_inactive` | the place of issue or its premises is closed, also when it was closed after the draft named it | after correction |
+| 409 | `mode_n_fiscal` | the year's numbering mode N cannot be used under direct fiscalization | no |
+| 409 | `conflict` (`details[0].code` `pass_through_refused`) | issuing refuses pass-through (`N`) lines on an advance, on a final invoice that settles advances (PROD; DEMO accepts them beside the final's own supplies), beside `TM` lines, or alone; nothing is issued | after correction |
 | 409 | `margin_stale`, `margin_not_a_unit` | a cost correction from an outdated basis, or of a document that is not an issued margin invoice | no |
 | 409 | `conflict` (`details[0].code` `stale`) | a bank reconciliation whose preview token no longer matches; the error carries a fresh `preview` | after a new preview |
 | 422 | `reconciliation_refused` | the previewed bank reconciliation does not hold; one problem per `details` entry | no |
 | 503 | `restore_reconciliation` | after a platform restore, until the operator confirms the PROD data | later |
+
+### Exports
+
+| HTTP | Code | When | Retry |
+| --- | --- | --- | --- |
+| 422 | `export_blocked` | something blocks the export; the error carries the whole report (`blocked`, `validation`, `skipped`, `partial`) | after correction, or as a partial export |
+| 422 | `partial_mismatch` | the excluded documents of a partial export differ from the check's `partial.exclude`; the new report is returned and nothing is made | after a new check |
+| 422 | `invalid_partial`, `partial_unsupported` | the `partial` request is malformed, or the format offers no partial export | no |
+| 422 | `unknown_provider`, `unknown_format`, `incompatible_format` | the data source or format does not exist, or they do not fit together | no |
+| 422 | `invalid_setting`, `invalid_selection` | a setting of the format, or the selection (for example more than 5000 documents, or a filter or period the list refuses), is invalid | no |
+
+The report of `export_blocked` names each blocker, for example `too_many_documents`, `ubl_malformed`, `csv_unrepresentable`
+(the chosen Windows-1250 encoding cannot hold a character) or `xlsx_row_limit` (a sheet past 1 048 575 data rows).
 
 The specification lists, per operation, the codes specific to it (`x-errors`). Every operation can additionally
 answer the common codes listed in the specification's description.
@@ -150,6 +168,10 @@ entry per contradiction, with the `field` (`vat_category`, `lines[0].vat_categor
 | `vat_category_rate_mismatch` | `AE`, `E`, `Z`, `K`, `G`, `TM` or `N` with a rate above 0, or `S` at 0 % | correct the category or the rate, or leave the category out |
 | `vat_rate_required` | one of those categories without a rate, where the default rate is above 0; `N` always needs its own rate | send `"vat_rate": "0"` |
 | `line_only` | `TM` on the document (`N` there is `400` with the same code) | set it on the line |
+
+A line at 0 % without `vat_category` takes the 0 % treatment of its item (`Item.vat_default`: `E`, `Z`, `AE`, `K` or
+`G`), else the company's default. With neither, the request is `400 validation_failed` with `lines[i].vat_category`
+`required`: state the category.
 
 Nothing is stored and an existing draft is unchanged. Send the corrected request with a new `Idempotency-Key`. If the
 error names a `resource_id`, the document already exists: see
