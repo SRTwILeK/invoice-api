@@ -34,7 +34,7 @@ Official, free and open-source developer resources for the **EasyInvoice public 
 | [openapi/manifest.json](openapi/manifest.json) | contract revision, release status, operation lists, checksums |
 
 The files are generated from the authoritative API contract by one export run and are never edited by hand
-([publication rules](docs/publication.md)). Current release status: **released** (contract revision 2026-12-22.r41, 73 operations, published on the owner's
+([publication rules](docs/publication.md)). Current release status: **released** (contract revision 2026-12-25.r42, 73 operations, published on the owner's
 instruction). Released means published as the public contract, not deployed or enabled on a server:
 a server may run another revision (its `GET /capabilities` says which), and
 the API is not commercially activated for any company yet. See

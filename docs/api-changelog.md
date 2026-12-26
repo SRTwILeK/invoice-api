@@ -3,10 +3,30 @@
 Changes of the EasyInvoice public API contract, newest first. Changes of the developer tools in this repository are
 in [CHANGELOG.md](../CHANGELOG.md). How versions work: [API versioning](versioning.md).
 
-## Contract revision 2026-12-22.r41
+## Contract revision 2026-12-25.r42
+
+The revision of the production release of 2026-12-25 (by its deployment check), published on the owner's instruction;
+the release specification is **released**. 73 operations as in r41; no new operation or scope, and no field, scope or
+error code removed.
+
+- **New: what issuing accepts.** `GET /capabilities` has `reference.issue_cases`: 36 cases (buyer × document × lines), each
+  with `allowed` and `refusal`, the code a refused issue answers in `error.details[0].code`. Computed on every call by the
+  rules that refuse a document; `null` when it cannot be read (`issue` in `sources_unavailable`)
+  ([guide](capabilities.md#what-issuing-accepts)). The warnings of `invoices.issue`, `advances.create`, `advances.settle`
+  and `margin_scheme.write` come from the same cases.
+- **New refusal of issuing.** A company that must fiscalize and has not set who does it cannot issue an invoice, a storno
+  or a credit note to a private buyer: `422 fiscal_refused`, `details[0].code` `fiscal_execution_not_set`; no number is
+  used. Before, the document was issued and its operation stayed `attention_required` (fiscalization step
+  `not_configured`); documents issued that way keep that state.
+- **PROD issues documents with prices including VAT.** `reference.price_basis.issue` lists `gross` there too, and
+  `409 price_basis_unsupported` with `price_basis_not_enabled` is no longer answered while it does.
+- **PROD issues margin-scheme documents to consumers** of a company with direct fiscalization: an invoice, its full storno,
+  an advance, and the final invoice that settles it in full. Other shapes stay refused (`422 margin_scheme_refused`).
+
+## Contract revision 2026-12-22.r41 (released 2026-12-22)
 
 The revision of the production release of 2026-12-22 (by its deployment check), published on the owner's instruction;
-the release specification is **released**. It includes r40, described below. 73 operations (one new); no new scope.
+the release specification was **released** on 2026-12-22. It includes r40, described below. 73 operations (one new); no new scope.
 
 **New: the document lifecycle.** `GET /invoices/{id}/lifecycle` (`invoices.read`) returns every document linked to the
 document through its stored links (a proforma converted into an invoice, an advance settled on a final with its
@@ -106,7 +126,7 @@ It includes r28 to r37, described below; r34 was never released. The contract no
 - **Prices including VAT (r30, r31).** `price_basis` (`net`, the default, or `gross`) and `lines[].unit_price_gross` on
   `POST /invoices`, `PUT /invoices/{id}`, `/invoices/validate` and `/invoices/issue`, for an invoice, quote, proforma and
   advance, and on the lines of partial credit notes and debit notes of a `gross` document. **PROD does not issue such
-  documents yet** (`409 price_basis_unsupported`, `price_basis_not_enabled`); DEMO issues them
+  documents before r42** (`409 price_basis_unsupported`, `price_basis_not_enabled`); DEMO issues them
   ([guide](workflows/invoices.md#prices-excluding-or-including-vat)). Requests without `price_basis` work as before.
 - **The place of issue (r36).** `GET /numbering/places` (scope `reference_data.read`) lists the business premises and
   issuing devices. `issuing_device` on a draft of an invoice or advance chooses one; omitted, the company default

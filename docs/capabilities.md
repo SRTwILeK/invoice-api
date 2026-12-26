@@ -20,7 +20,7 @@ Use it:
 {
   "company": { "public_id": "a1b2c3d4e5", "state": "active", "country": "HR", "vat_status": "registered" },
   "environment": "demo",
-  "api": { "version": "1", "contract": "2026-12-22.r41", "platform_switch": "on", "company_switch": "on" },
+  "api": { "version": "1", "contract": "2026-12-25.r42", "platform_switch": "on", "company_switch": "on" },
   "key": { "id": 42, "integration": { "id": 7, "name": "example-webshop" }, "access_model": "integration",
            "scopes": [], "expires_at": null },
   "legal": { "operate": true, "pending_documents": [] },
@@ -50,7 +50,7 @@ Full synthetic example: [examples/responses/capabilities.json](../examples/respo
 | `key` | the key's id, integration, access model, scopes, optional restrictions, expiry, and rotation state during a grace period |
 | `legal` | `operate: false` means the company has not accepted the current terms: writes are refused with `403 legal_pending` until it does; `pending_documents` lists what is missing |
 | `capabilities` | one entry per capability id: a scope (`invoices.issue`) or a finer capability (such as `invoices.issue.consumer`) |
-| `reference` | the company's number templates, premises and device codes, currencies, languages, VAT rates and payment methods, where known |
+| `reference` | the company's number templates, premises and device codes, currencies, languages, VAT rates and payment methods, where known; the price bases (`price_basis`) and [what issuing accepts](#what-issuing-accepts) (`issue_cases`) |
 | `limits` | the effective [rate limits](rate-limits.md), the maximum request body size and the maximum page size |
 | `demo` | DEMO only: the environment's generation (it changes with every reset) and the accepted simulation values |
 | `computed_at` | when the reply was computed |
@@ -69,6 +69,24 @@ Full synthetic example: [examples/responses/capabilities.json](../examples/respo
 | `milestone` | informational only, may be absent; do not build on it. `available` is authoritative. |
 
 Unknown capability ids may appear in later versions; ignore what you do not know. Every entry has the shape above.
+
+## What issuing accepts
+
+`reference.issue_cases` (from revision r42) says which kinds of document issuing accepts in this environment now. The
+server asks the same rules that refuse a document, on every call. One entry per combination, 36 in all:
+
+| Field | Values |
+| --- | --- |
+| `buyer` | `consumer`, `domestic_business`, `foreign_business` |
+| `document` | `invoice`, `advance`, `final` (an invoice that settles advances) |
+| `lines` | `standard`, `margin` (a margin-scheme line, `TM`), `pass_through` (a line `N`, such as the tourist tax, beside a line of the seller's own supply), `margin_and_pass_through` |
+| `allowed` | whether issuing accepts this kind of document |
+| `refusal` | `null`, or the code a refused issue answers in `error.details[0].code`, for example `margin_fiscal_not_enabled` |
+
+- A case says nothing about a concrete document's data: `POST /invoices/validate` checks that.
+- The price basis is a rule of its own: `reference.price_basis.issue` lists the bases a document is issued with.
+- `null` means it could not be read (`issue` is then in `sources_unavailable`). A server with an older revision does not
+  send the field. Treat both as unknown, not as allowed.
 
 ## Rules worth knowing
 

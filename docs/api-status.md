@@ -4,15 +4,16 @@ The state of the EasyInvoice public REST API as published in this repository. It
 export. **It is not a statement about any particular server**: what a server can do for your key right now is what
 its [`GET /capabilities`](capabilities.md) reply says.
 
-Contract revision: **2026-12-22.r41** (OpenAPI 3.1.0, API `v1`), exported on 2026-12-22. Release status of the
+Contract revision: **2026-12-25.r42** (OpenAPI 3.1.0, API `v1`), exported on 2026-12-26. Release status of the
 release specification: **released** (published on the owner's instruction of 2026-12-21 as the revision production
 reports). Released
 means published as the public contract. It says nothing about deployment or activation on any server: only a
 server's `GET /capabilities` does.
 
-**Production status (2026-12-22).** The production release of 2026-12-22 carries this revision. Another server, or a
-later release, may run another one: `GET /capabilities` names it in `api.contract`. Issuing a document whose prices
-include VAT is refused in PROD for now ([price basis](workflows/invoices.md#prices-excluding-or-including-vat)). The
+**Production status (2026-12-25).** The production release of 2026-12-25 carries this revision. Another server, or a
+later release, may run another one: `GET /capabilities` names it in `api.contract`. From this revision
+PROD also issues documents whose prices include VAT ([price basis](workflows/invoices.md#prices-excluding-or-including-vat));
+which kinds of document issuing accepts is in [`reference.issue_cases`](capabilities.md#what-issuing-accepts). The
 public API is not commercially activated for any company yet; it is switched on company by
 company, on the owner's authorisation. Do not assume an operation is usable in production until your server's
 `GET /capabilities` says so.
@@ -26,7 +27,7 @@ company, on the owner's authorisation. Do not assume an operation is usable in p
 | Implemented (`x-status: available`) | **73** |
 | Planned (`x-status: planned`) | 0 |
 | Planned webhooks (preview specification only) | 10 |
-| Schemas: release specification / preview specification | 96 / 115 |
+| Schemas: release specification / preview specification | 97 / 116 |
 
 ## Implemented operations
 

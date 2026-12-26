@@ -41,7 +41,7 @@ Found by the M04 audit. They block neither M04 nor its acceptance; nothing here 
 | Replacing an item | `PUT /items/{id}` | creating one is covered |
 | An item's own VAT rate and price including VAT | `vat_rate`, `price_basis`, `unit_price_gross` on `POST /items` and `PUT /items/{id}` (r22) | the derived `rate` and the refusals; items priced excluding VAT are covered |
 | Pass-through lines and the Night unit | `vat_category: N`, the unit on a line (r13) | |
-| Documents priced including VAT | `price_basis: gross`, `unit_price_gross` on drafts, validate, issue and corrections; `422 price_basis_mismatch` and the other refusals; PROD `409 price_basis_unsupported` (r20, r30, r31) | the API can create such documents since r30; DEMO issues them |
+| Documents priced including VAT | `price_basis: gross`, `unit_price_gross` on drafts, validate, issue and corrections; `422 price_basis_mismatch` and the other refusals; `409 price_basis_unsupported` in PROD before r42 (r20, r30, r31, r42) | the API can create such documents since r30; DEMO issues them, PROD from r42 |
 | Documents in other currencies | `fx`, `fx_warning`, the rate refusals (r24) | the rate comes from the server and changes daily |
 | A correction repeated with other content | `409 external_ref_conflict` on credit and debit notes (r25) | the conflict of an invoice is covered |
 | Contradictory VAT category and rate | `TM` at 25 %, `S` at 0 %, `E` without a rate: 422, nothing created; a draft read and sent back is accepted (r27) | |
@@ -55,6 +55,7 @@ Found by the M04 audit. They block neither M04 nor its acceptance; nothing here 
 | A line at 0 % without a category | the item's 0 % treatment, the company default, `400 validation_failed` (`required`) (r35) | |
 | The place of issue | `GET /numbering/places`, `issuing_device` on drafts, its refusals, the reply fields (r36) | `smoke` reads the places |
 | The document lifecycle | `GET /invoices/{id}/lifecycle`, the `include` parts and their scopes, an integration-model key's restricted view, the limits (r41) | `smoke` reads it for a listed document |
+| What issuing accepts | `reference.issue_cases`: the 36 cases, agreement with what issue really answers; `422 fiscal_refused` with `fiscal_execution_not_set` (r42) | the refusal needs a company without a fiscalization setting |
 | An advance whose money was never received | `409 advance_unpaid`, `cause` and `unpaid` on `advance_exhausted` (r38) | needs an advance taken over from another program |
 
 ## Rules

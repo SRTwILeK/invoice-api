@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "EasyInvoice public REST API",
-    "version": "2026-12-22.r41",
+    "version": "2026-12-25.r42",
     "summary": "Preview specification: implemented and planned operations; planned operations are not usable yet and may change.",
     "description": "The EasyInvoice public REST API.\n\nBase path: `/api/v1/{environment}/`, where `environment` is `demo` or `prod`. Every request names its environment explicitly; the server has no default environment.\n\nAuthentication: `Authorization: Bearer inv_<env>_<company>.<secret>`. A key belongs to one company, one environment and one integration, and works only in its own environment.\n\nEvery reply carries an `X-Request-Id` header. Errors use one JSON envelope (`components.schemas.Error`) with a stable `code`. Writes that claim a document number, record a payment or start an external operation require an `Idempotency-Key` header. Money, quantities and rates are decimal strings; timestamps are RFC 3339 in UTC. Clients must ignore unknown fields in replies.\n\n**Operation status.** `x-status: available` marks an operation implemented in this contract revision. `x-status: planned` marks an operation that is designed but not implemented yet; its shape may still change. Neither value says whether an operation is deployed or enabled on a particular server, for a particular company or key: the server's `GET /capabilities` reply answers that. This specification describes the contract; it is not a promise of availability in production.\n\n**Operations in this revision.** The identity and capability reads (`GET /me`, `GET /capabilities`); the read surface (company, bank accounts, reference data, contacts, items, documents with their related documents, their lifecycle and payments, PDF and UBL downloads); contact and item create and update, the VIES check, invoice, quote and proforma drafts (create, replace, delete, validate) and external-reference claims; issuing (issue a draft, create-and-issue), storno, full and partial credit notes, debit notes, apply-credit, payments (record, delete), the fiscalization and eRačun status of a document and the calling integration's operations; advance invoices and their settlement on a final invoice; one manual fiscalization attempt, the eRačun send and retry and the retry of an operation's external step (each `202` with the operation); the informational sales, VAT, receivables and margin-scheme reports; margin-scheme lines, items, purchase costs and the cost correction of an issued margin invoice; the bank ledger (accounts, transactions, one transaction with its outgoing-invoice match candidates) and the reconciliation of bank credits with outgoing invoices (preview, apply with the preview's token, reverse); the attendance records (read only); the places of issue; exports for other programs (eIRA, UBL, CSV, XLSX and PDF). Reports, the bank ledger and attendance are for company-model keys only. Every other operation is `x-status: planned`. Webhooks are planned and not part of this revision: follow an operation with `GET /operations/{operation_id}`.\n\n**Features.** `x-feature` names the company feature an operation needs: `public_api` for the API itself, `bank` for the bank operations, `attendance` for the attendance reads, `eracun` for the eRačun send and retry (the eRačun reads stay available while it is off). The `margin_scheme` feature gates no route: while it is off, new margin lines, items and documents are refused (`403 feature_disabled`), and a document's margin record, its cost correction and the margin report stay usable. A feature that is off answers `403 feature_disabled` naming it.\n\n**Vendor extensions.** On operations: `x-status` (see above); `x-environments`, the environments the operation exists in; `x-scopes`, the scopes the key must hold, all of them (`[]` means any valid key); `x-conditional-scopes`, scopes the server additionally requires depending on the request or the target document; `x-errors`, operation-specific error codes on top of the common set; `x-feature`, the feature that must be enabled for the company; `x-access-models`, the key access models allowed to call the operation. On response properties: `x-scope`, the scope without which the property is omitted from the reply.\n\n**Common errors.** Every operation can answer `unauthorized`, `forbidden`, `environment_mismatch`, `ip_not_allowed`, `integration_disabled`, `company_state`, `feature_disabled`, `rate_limited`, `not_found`, `method_not_allowed`, `not_acceptable`, `api_disabled`, `maintenance`, `environment_resetting` and `internal`.\n\n**Rate limits** apply per key (60 requests per minute by default), in aggregate per company and per operation class; `429 rate_limited` comes with `Retry-After`.\n\n**DEMO** simulates fiscalization and eRačun; it never contacts the tax authority or FINA.\n\nDeveloper documentation: https://github.com/SRTwILeK/invoice-api (licensed under CC BY 4.0). This specification is licensed under MIT.",
     "license": {
@@ -6172,7 +6172,7 @@
               },
               "price_basis": {
                 "type": "object",
-                "description": "r30: the price bases a draft may be written with, and the ones a document is issued with in this environment. `gross` is missing from `issue` in PROD until the production release of prices including VAT. r31: `correct`, the bases the lines of a credit or debit note are written with (always its parent's)",
+                "description": "r30: the price bases a draft may be written with, and the ones a document is issued with in this environment. From r42 `gross` is in `issue` in PROD too. r31: `correct`, the bases the lines of a credit or debit note are written with (always its parent's)",
                 "properties": {
                   "write": {
                     "type": "array",
@@ -6204,6 +6204,16 @@
                       ]
                     }
                   }
+                }
+              },
+              "issue_cases": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "description": "r42: which kinds of document issuing accepts in this environment now, asked of the same rules that refuse one. It says nothing about a concrete document's data: POST /invoices/validate does. The price basis is a rule of its own (price_basis.issue). null: could not be read (`issue` in sources_unavailable)",
+                "items": {
+                  "$ref": "#/components/schemas/IssueCase"
                 }
               }
             }
@@ -6246,6 +6256,55 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "IssueCase": {
+        "type": "object",
+        "required": [
+          "buyer",
+          "document",
+          "lines",
+          "allowed",
+          "refusal"
+        ],
+        "properties": {
+          "buyer": {
+            "type": "string",
+            "enum": [
+              "consumer",
+              "domestic_business",
+              "foreign_business"
+            ]
+          },
+          "document": {
+            "type": "string",
+            "enum": [
+              "invoice",
+              "advance",
+              "final"
+            ],
+            "description": "final: an invoice that settles advances"
+          },
+          "lines": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "margin",
+              "pass_through",
+              "margin_and_pass_through"
+            ],
+            "description": "margin: a margin-scheme line (TM); pass_through: a line N, e.g. the tourist tax, beside a line of the seller's own supply"
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "refusal": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "the code of the refusal as in error.details[0].code, e.g. margin_fiscal_not_enabled"
           }
         }
       },

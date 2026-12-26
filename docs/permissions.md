@@ -2,7 +2,7 @@
 
 > **Status:** the permission model is **implemented**: deny by default, scopes on keys, access models, the
 > scope-free operations `GET /me` and `GET /capabilities`. Every scope below is **implemented** in the current,
-> released contract revision (2026-12-22.r41). Whether its operations are usable on your server is answered by
+> released contract revision (2026-12-25.r42). Whether its operations are usable on your server is answered by
 > [`GET /capabilities`](capabilities.md).
 
 ## Scopes

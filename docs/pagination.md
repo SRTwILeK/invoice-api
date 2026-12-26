@@ -1,6 +1,6 @@
 # Pagination and filtering
 
-> **Status: implemented** for the list operations of the current contract revision (2026-12-22.r41, released):
+> **Status: implemented** for the list operations of the current contract revision (2026-12-25.r42, released):
 > `GET /contacts`, `GET /items`, `GET /invoices`, `GET /reference-data/{set}` and `GET /operations`.
 > `GET /bank/transactions` is page-based instead (`page`, `limit`, with `total` and `has_more` in the reply).
 

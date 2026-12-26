@@ -4,7 +4,7 @@ Status: **REVIEW / AWAITING LIVE DEMO ACCEPTANCE**. Open: the owner's live DEMO 
 ([steps](../packages/test-runner/README.md#live-demo-acceptance)).
 
 **Current state (2026-12-19):** 23 suites (9 read-only, 14 business workflow suites on DEMO with opt-in), one engine for
-the CLI and the Explorer, the webhook tester. The suites run against the published contract, revision 2026-12-22.r41;
+the CLI and the Explorer, the webhook tester. The suites run against the published contract, revision 2026-12-25.r42;
 no candidate file is needed. Everything below is the record of how the milestone got here: statements in it
 (revisions, test counts, "not published") were true on their date. The last entry is
 [the functional audit](#functional-audit-2026-12-19).
@@ -394,6 +394,9 @@ candidate exists but is not accepted, so it is not published.
   suites needed no change of assertions; the domestic margin refusal's SKIP reason names the DEMO behaviour of r29.
 - **r40 and r41 (2026-12-22):** on the owner's instruction after the production deployment of 2026-12-22 and its check,
   the reviewed export brought `openapi/` to 2026-12-22.r41 (73 operations): the document lifecycle and PDF exports.
+- **r42 (2026-12-26):** on the owner's instruction, after the production deployment of 2026-12-25 and its check, the
+  reviewed export brought `openapi/` to 2026-12-25.r42 (73 operations): `reference.issue_cases`, the refusal
+  `fiscal_execution_not_set`, prices including VAT and consumer margin documents in PROD. The suites needed no change.
 - **Coverage gaps** are recorded in [M06](API-DEV-M06-business-test-suites.md#coverage-gaps-recorded-2026-12-19).
 
 ### Findings for the owner (for API-01)

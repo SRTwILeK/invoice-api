@@ -1,6 +1,6 @@
 # Invoice workflows
 
-> **Status: implemented** in the current contract revision (2026-12-22.r41, released): drafts of every kind,
+> **Status: implemented** in the current contract revision (2026-12-25.r42, released): drafts of every kind,
 > validation, issuing and create-and-issue, storno, credit and debit notes, payments, advances and their
 > settlement, and margin-scheme documents. Check [`GET /capabilities`](../capabilities.md) for what your server
 > offers today.
@@ -82,9 +82,9 @@ the document's own basis.
 - Corrections keep their parent's basis: the `lines` of a partial credit note and of a debit note of a `gross` document
   state `unit_price_gross`. A net price there is `422 validation_failed` (`price_basis_mismatch`).
 - A final invoice of either basis settles advances of either basis.
-- **In PROD, for now,** a `gross` document can be stored and validated but not issued: `409 price_basis_unsupported`
-  (`details[0].code` `price_basis_not_enabled`), no number used. The same holds for its corrections. DEMO issues them;
-  that promises nothing for production. `GET /capabilities` (`reference.price_basis`) tells what your server does.
+- DEMO and, from revision r42, PROD issue `gross` documents and their corrections. `GET /capabilities`
+  (`reference.price_basis.issue`) tells what your server does: where `gross` is missing, such a document can be stored
+  and validated but not issued (`409 price_basis_unsupported`, `details[0].code` `price_basis_not_enabled`; no number used).
 
 ### Other currencies
 

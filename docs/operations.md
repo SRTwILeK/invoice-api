@@ -1,6 +1,6 @@
 # Asynchronous operations
 
-> **Status: implemented** in the current contract revision (2026-12-22.r41, released), except webhooks, which are
+> **Status: implemented** in the current contract revision (2026-12-25.r42, released), except webhooks, which are
 > planned (see the end of this page).
 
 Issuing an invoice is local and immediate: the number is claimed and the document becomes final. What follows may

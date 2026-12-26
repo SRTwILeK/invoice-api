@@ -1,7 +1,7 @@
 # Error handling
 
 > **Status:** the error envelope, `X-Request-Id`, the authentication, environment, switch, rate limit and routing
-> errors, and the codes of every operation of the current contract revision (2026-12-22.r41, released) are
+> errors, and the codes of every operation of the current contract revision (2026-12-25.r42, released) are
 > **implemented**.
 
 ## The error envelope
@@ -108,14 +108,14 @@ Never retry a write without an `Idempotency-Key`: the first attempt may have suc
 | 409 | `fiscal_issue_now` | a consumer invoice dated another day without `confirm_issue_now` | no |
 | 409 | `advance_exhausted`, `over_settled`, `advance_mismatch` | advance settlement rules; `advance_exhausted` may carry `cause` (`used_up`: nothing is left; `insufficient`: less than asked) and `unpaid`. An advance never settles a pass-through (`N`) amount (`over_settled`) | no |
 | 409 | `advance_unpaid` | nothing of the advance is usable because what it still holds was never received (an advance taken over from another program); `remaining` `0.00`, `unpaid`. Record the payment first | after the payment |
-| 409 | `price_basis_unsupported` | the document's prices include VAT (`price_basis: gross`) and this operation cannot handle that; with `details[0].code` `price_basis_not_enabled`, PROD does not issue such documents yet ([price basis](workflows/invoices.md#prices-excluding-or-including-vat)) | no |
+| 409 | `price_basis_unsupported` | the document's prices include VAT (`price_basis: gross`) and this operation cannot handle that; with `details[0].code` `price_basis_not_enabled`, the server's environment does not issue such documents (PROD before revision r42) ([price basis](workflows/invoices.md#prices-excluding-or-including-vat)) | no |
 | 409 | `invoice_locked` | the document is locked by a submission in progress | no |
 | 422 | `buyer_not_ready` | the buyer's data is not sufficient for this document | no |
 | 422 | `kpd_required` | a line's KPD classification is missing | no |
 | 422 | `seller_identity_incomplete` | the company's own data is incomplete; `details` names the fields | later |
 | 422 | `vat_status_mismatch` | the document's VAT treatment contradicts the company's VAT status | no |
 | 422 | `working_hours` | issuing outside the company's working hours | later |
-| 422 | `fiscal_refused` | a fiscalization rule refuses the document; `details` gives the reason | depends |
+| 422 | `fiscal_refused` | a fiscalization rule refuses the document; `details` gives the reason. From r42 `fiscal_execution_not_set`: the company must fiscalize and has not set who does it, so an invoice, storno or credit note to a private buyer is not issued and no number is used | depends |
 | 422 | `empty_document` | a credit or debit note with a zero total | no |
 | 422 | `currency_mismatch` | a payment or advance in another currency than the document; also another `currency` in the update of a credit or debit note draft | no |
 | 422 | `reserved_reference`, `system_payment` | the payment reference or row is reserved for the system | no |

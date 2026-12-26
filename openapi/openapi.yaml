@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: EasyInvoice public REST API
-  version: 2026-12-22.r41
+  version: 2026-12-25.r42
   summary: "Release specification: only the operations implemented in this contract revision."
   description: |-
     The EasyInvoice public REST API.
@@ -3963,7 +3963,7 @@ components:
                 $ref: "#/components/schemas/PaymentMethod"
             price_basis:
               type: object
-              description: "r30: the price bases a draft may be written with, and the ones a document is issued with in this environment. `gross` is missing from `issue` in PROD until the production release of prices including VAT. r31: `correct`, the bases the lines of a credit or debit note are written with (always its parent's)"
+              description: "r30: the price bases a draft may be written with, and the ones a document is issued with in this environment. From r42 `gross` is in `issue` in PROD too. r31: `correct`, the bases the lines of a credit or debit note are written with (always its parent's)"
               properties:
                 write:
                   type: array
@@ -3986,6 +3986,13 @@ components:
                     enum:
                       - net
                       - gross
+            issue_cases:
+              type:
+                - array
+                - "null"
+              description: "r42: which kinds of document issuing accepts in this environment now, asked of the same rules that refuse one. It says nothing about a concrete document's data: POST /invoices/validate does. The price basis is a rule of its own (price_basis.issue). null: could not be read (`issue` in sources_unavailable)"
+              items:
+                $ref: "#/components/schemas/IssueCase"
         limits:
           $ref: "#/components/schemas/Limits"
         demo:
@@ -4012,6 +4019,43 @@ components:
           type: array
           items:
             type: string
+    IssueCase:
+      type: object
+      required:
+        - buyer
+        - document
+        - lines
+        - allowed
+        - refusal
+      properties:
+        buyer:
+          type: string
+          enum:
+            - consumer
+            - domestic_business
+            - foreign_business
+        document:
+          type: string
+          enum:
+            - invoice
+            - advance
+            - final
+          description: "final: an invoice that settles advances"
+        lines:
+          type: string
+          enum:
+            - standard
+            - margin
+            - pass_through
+            - margin_and_pass_through
+          description: "margin: a margin-scheme line (TM); pass_through: a line N, e.g. the tourist tax, beside a line of the seller's own supply"
+        allowed:
+          type: boolean
+        refusal:
+          type:
+            - string
+            - "null"
+          description: the code of the refusal as in error.details[0].code, e.g. margin_fiscal_not_enabled
     Capability:
       type: object
       required:
